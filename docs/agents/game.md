@@ -17,8 +17,8 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `load [save]`, `save [name]` (overwrites; both default to `SmrTest`).
   - `reload <mod>`: re-runs its `mod/` in place, reopens the infopanel.
   - `fixture`: new game, fixed seed, a dome: what smoke needs.
-  - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it.
-  - `verify [mod]`: `mise check`, cold restart, the links and no store copy of a repo mod enabled in the game, fixture, smoke, a log free of every mod's errors. A store copy loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe.
+  - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, after its generated payload's check (`mise check:payload`), which skips its steps with one FAIL line, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it.
+  - `verify [mod]`: `mise build`, `mise check`, cold restart, the links and no store copy of a repo mod enabled in the game, fixture, smoke, a log free of every mod's errors. A store copy loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe.
   - `link [mod [payload]]`: links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone.
   - `errors`, `dismiss` (closes popups that pause the game), `log [regex]`.
   - `watch file.lua`: runs a file starting `SmrPlay.Watch`, prints its lines until it ends: run it under Monitor.
@@ -35,4 +35,5 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
 - A Lua error in a mod raises a popup that pauses the game: `game.sh dismiss`. Reloading DevBridge kills it: restart instead. The bridge has no `MapForEach`: iterate `UICity.labels`, or query through `CurrentMap:` (`CurrentMap:MapCount(...)`), which counts no attached object.
 - The game log is buffered: a `print` lands after `FlushLogFile()`.
+- A mod's generated payload (`mise build`) loads at the game's start: restart after a rebuild.
 - `dxvk.conf` beside `Mars.exe` caps the game at 15 fps to keep the laptop cool; write it again after a Steam validate.

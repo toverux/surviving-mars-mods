@@ -54,7 +54,10 @@ Re-read `mods/<mod>/mod/metadata.lua` when the user hands back: their text is wh
 
 ## 6. Upload
 
+The stores get `mods/<mod>/mod/` as it is on disk: `mise check:payload <mod>` stops here on a generated payload missing or stale since step 2.
+
 ```
+mise check:payload <mod>
 cp mods/<mod>/mod/metadata.lua mods/<mod>/mod/items.lua /tmp/
 tools/game.sh restart && tools/game.sh wait
 bun tools/sm.ts -f dev/release.lua

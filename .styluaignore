@@ -4,3 +4,5 @@ dev/DevBridge/Inbox/
 # The Mod Editor writes these in its own layout, which tools/strings.ts edits by pattern.
 **/metadata.lua
 **/items.lua
+# Built by mods/train-lights/art/payload.py, which its stamp checks byte for byte.
+mods/train-lights/mod/SourceData/

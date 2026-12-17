@@ -7,8 +7,17 @@ return PlaceObj('ModDef', {
 	'version', 1,
 	'lua_revision', 411514,
 	'saved_with_revision', 411514,
+	'entities', {
+		"TrainLights_TrainEngine_Head",
+		"TrainLights_TrainEngine_HeadLow",
+		"TrainLights_TrainEngine_HeadDim",
+		"TrainLights_TrainEngine_Tail",
+		"TrainLights_TrainEngine_Day",
+		"TrainLights_TrainCarPassenger_Lit",
+	},
 	'code', {
 		"Code/Lib.lua",
+		"Code/Entities.lua",
 		"Code/Save.lua",
 		"Code/Core.lua",
 	},

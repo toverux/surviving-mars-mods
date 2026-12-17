@@ -4,3 +4,9 @@ dev/DevBridge/Inbox/
 art/work/
 mods/*/art/work/
 __pycache__/
+# Train Lights' lit entities, built by mods/train-lights/art/payload.py.
+mods/train-lights/mod/Entities/
+mods/train-lights/mod/Materials/
+mods/train-lights/mod/Textures/
+mods/train-lights/mod/Fallbacks/
+mods/train-lights/mod/SourceData/

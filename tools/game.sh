@@ -142,10 +142,22 @@ health() {
     | bun "$HERE/sm.ts" - 2>&1 || echo "FAIL health: no result"
 }
 
+# A mod's generated payload (mods/<mod>/art/payload.py): PASS when current, else one FAIL line,
+# a check that crashes included.
+payload() {
+  local script="$MODS/$1/art/payload.py" out status=0
+
+  [ -e "$script" ] || return 0
+  out="$(python3 "$script" --check)" || status=$?
+  [ $status = 0 ] || [[ $out == *FAIL* ]] || out+="${out:+$'\n'}FAIL payload: the check crashed"
+  echo "$out"
+  return $status
+}
+
 # Smoke runs paused under the play harness (dev/play.lua): a popup or disaster cannot reach it.
 # Each mod's mods/<mod>/smoke/sequence.sh calls step and sleep, its steps and waits its own, then
 # the health step runs on its namespace; the mods run in folder-name order, each one's lines under
-# its name.
+# its name. A mod whose generated payload is not current runs no step.
 smoke() {
   local folders failed="" out
   folders="$(mods_for "${1:-}")"
@@ -153,9 +165,11 @@ smoke() {
   bun "$HERE/sm.ts" -f "$ROOT/dev/play.lua" >/dev/null
   bun "$HERE/sm.ts" 'SmrPlay.Begin("pause") return true' >/dev/null
   for SMOKE_MOD in $folders; do
-    # shellcheck source=/dev/null # each mod's own sequence
-    out="$(. "$MODS/$SMOKE_MOD/smoke/sequence.sh")" || out+=$'\n'"FAIL sequence"
-    out+=$'\n'"$(health)"
+    if out="$(payload "$SMOKE_MOD")"; then
+      # shellcheck source=/dev/null # each mod's own sequence
+      out+="${out:+$'\n'}$(. "$MODS/$SMOKE_MOD/smoke/sequence.sh")" || out+=$'\n'"FAIL sequence"
+      out+=$'\n'"$(health)"
+    fi
     printf '== %s\n%s\n' "$SMOKE_MOD" "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
     case "$out" in *FAIL*) failed+=" $SMOKE_MOD" ;; esac
   done
@@ -267,6 +281,7 @@ verify() {
   local status=0
 
   [ -z "${1:-}" ] || need_mod "$1"
+  (cd "$ROOT" && mise build ${1:+"$1"}) || status=1
   (cd "$ROOT" && mise check ${1:+"$1"}) || status=1
   stop >/dev/null; start >/dev/null
   wait_bridge

@@ -1,5 +1,6 @@
 return {
 	PlaceObj('ModItemCode', { 'name', "Lib", 'CodeFileName', "Code/Lib.lua" }),
+	PlaceObj('ModItemCode', { 'name', "Entities", 'CodeFileName', "Code/Entities.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Save", 'CodeFileName', "Code/Save.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Core", 'CodeFileName', "Code/Core.lua" }),
 	PlaceObj('ModItemLocTable', { 'language', "Brazilian", 'filename', "Mod/TrainLights/Localization/Brazilian.csv" }),
