@@ -7,7 +7,7 @@
 Surviving Mars: Relaunched mods (repo `toverux/surviving-mars-mods`, checked out as `surviving-mars-mods`), one folder each under `mods/`, sharing the tooling, the dev bridge and a runtime library at the root.
 This file holds what is true for any mod.
 
-Mods: `when-built` (When Built, id `WhenBuilt`), `stub` (Stub, id `SmrStub`: never uploaded, the template a new mod copies).
+Mods: `when-built` (When Built, id `WhenBuilt`), `train-lights` (Train Lights, id `TrainLights`: in development), `stub` (Stub, id `SmrStub`: never uploaded, the template a new mod copies).
 
 Before working on a mod, read its `mods/<mod>/AGENTS.md`: its own rules, which this file leaves out.
 

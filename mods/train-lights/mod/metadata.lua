@@ -1,0 +1,25 @@
+return PlaceObj('ModDef', {
+	'title', "Train Lights",
+	'short_description', "Trains light up at night: a headlamp that lights the track, glowing lamps, red tail lamps and lit windows.",
+	'description', "At night, trains light up. The leading locomotive's headlamp lights the track and the ground ahead, its low lamps light the rail, the rear locomotive shows red tail lamps, and the passenger cars' windows glow warm.",
+	'id', "TrainLights",
+	'author', "toverux",
+	'version', 1,
+	'lua_revision', 411514,
+	'saved_with_revision', 411514,
+	'code', {
+		"Code/Lib.lua",
+		"Code/Save.lua",
+		"Code/Core.lua",
+	},
+	'loctables', {
+		{ filename = "Mod/TrainLights/Localization/Brazilian.csv", language = "Brazilian" },
+		{ filename = "Mod/TrainLights/Localization/French.csv", language = "French" },
+		{ filename = "Mod/TrainLights/Localization/German.csv", language = "German" },
+		{ filename = "Mod/TrainLights/Localization/Polish.csv", language = "Polish" },
+		{ filename = "Mod/TrainLights/Localization/Russian.csv", language = "Russian" },
+		{ filename = "Mod/TrainLights/Localization/Schinese.csv", language = "Schinese" },
+		{ filename = "Mod/TrainLights/Localization/Spanish.csv", language = "Spanish" },
+		{ filename = "Mod/TrainLights/Localization/Turkish.csv", language = "Turkish" },
+	},
+})

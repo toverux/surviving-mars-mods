@@ -37,4 +37,4 @@ An item about one mod carries its `mod: <folder>` label, and each mod's label is
 
 - Backend: `GitHub issues`
 - Tracker: `toverux/surviving-mars-mods`
-- Labels: `mod: when-built`
+- Labels: `mod: when-built`, `mod: train-lights`
