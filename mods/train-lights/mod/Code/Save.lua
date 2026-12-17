@@ -1,6 +1,7 @@
 -- Train Lights: the save bracket. A lit entity in a save loads without the mod as a grey cube, so
--- each dressed unit is saved in its stock entity, under a lit copy the game deletes on load.
--- Its lights stay attached: they are DeleteOnLoadGame.
+-- each dressed unit is saved as stock, under a lit copy the game deletes on load. Its lights stay
+-- attached: they are DeleteOnLoadGame. Its glows, saved as part of the object they attach to,
+-- move to the copy.
 
 local M = TrainLights
 
@@ -17,29 +18,75 @@ local function Cover(unit, saved)
   for i = 1, const.MaxColorizationMaterials do
     cover:SetColorizationMaterial(i, unit:GetColorizationMaterial(i))
   end
-  cover:SetSIModulation(unit:GetSIModulation())
   cover:SetCastLightShadow(saved.shadow)
   cover:SetScale(101)
   unit:Attach(cover)
+
+  for _, glow in ipairs(saved.glows) do
+    cover:Attach(glow.obj)
+    glow.obj:SetAttachOffset(glow.offset)
+  end
 end
 
--- An entity change resets the shadow flag: the unit keeps its own.
+-- A stock unit blocks its lights, which sit inside their housings: they cast no shadow meanwhile.
+-- An entity change puts the stock shadow flag back. A glow left on the unit is saved with it: one
+-- the copy failed to take goes, and the train is dressed again at the next update.
 local function Undress(unit, stock, undressed)
-  local saved = { lit = unit:GetEntity(), shadow = unit:GetCastLightShadow() }
+  local saved = {
+    lit = unit:GetEntity(),
+    shadow = unit:GetCastLightShadow(),
+    lights = {},
+    glows = {},
+  }
   undressed[unit] = saved
 
-  if not M.Guard("save cover", Cover, unit, saved) and IsValid(saved.cover) then
-    DoneObject(saved.cover)
+  unit:ForEachAttach(function(obj)
+    if not M.Ours(obj) then
+      return
+    elseif IsKindOf(obj, "ParSystemBase") then
+      saved.glows[#saved.glows + 1] = { obj = obj, offset = obj:GetAttachOffset() }
+    elseif obj:GetCastShadows() then
+      saved.lights[#saved.lights + 1] = obj
+    end
+  end)
+
+  if not M.Guard("save cover", Cover, unit, saved) then
+    for _, glow in ipairs(saved.glows) do
+      if IsValid(glow.obj) and glow.obj:GetParent() == unit then
+        DoneObject(glow.obj)
+      end
+    end
+
+    if IsValid(saved.cover) then
+      DoneObject(saved.cover)
+    end
+
+    saved.glows = {}
+    M.Redo(unit)
+  end
+
+  for _, light in ipairs(saved.lights) do
+    light:SetCastShadows(false)
   end
 
   unit:ChangeEntity(stock)
-  unit:SetCastLightShadow(saved.shadow)
 end
 
 -- The lit entity goes back before the cover goes, so no frame shows neither.
 local function Redress(unit, saved)
   unit:ChangeEntity(saved.lit)
   unit:SetCastLightShadow(saved.shadow)
+
+  for _, light in ipairs(saved.lights) do
+    if IsValid(light) then
+      light:SetCastShadows(true)
+    end
+  end
+
+  for _, glow in ipairs(saved.glows) do
+    unit:Attach(glow.obj)
+    glow.obj:SetAttachOffset(glow.offset)
+  end
 end
 
 -- Losing the save is worse than saving a lit unit: a failed swap never stops it, and no cover
@@ -56,7 +103,10 @@ function M.Persist(persist, ...)
   local results = table.pack(pcall(persist, ...))
 
   for unit, saved in pairs(undressed) do
-    M.Guard("save redress", Redress, unit, saved)
+    if not M.Guard("save redress", Redress, unit, saved) then
+      M.Redo(unit)
+    end
+
     if IsValid(saved.cover) then
       M.Guard("save uncover", DoneObject, saved.cover)
     end

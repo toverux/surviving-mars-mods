@@ -23,8 +23,22 @@ for (const dir of ['Lua', 'DLC', 'CommonLua']) {
   }
 }
 
-/** A file's text, empty when the game no longer has it, so a pin on it fails. */
-export const file = (path: string) => files.get(path) ?? '';
+/**
+ * A file's text, empty when the game no longer has it, so a pin on it fails. A file outside the
+ * code folders (a preset in Data/) is read from disk, and stays out of `files`.
+ */
+export function file(path: string): string {
+  const text = files.get(path);
+  if (text !== undefined) {
+    return text;
+  }
+
+  try {
+    return readFileSync(join(SOURCE, path), 'utf8');
+  } catch {
+    return '';
+  }
+}
 
 /** The text of `function name(...)` in a file, up to its closing `end` at a line start. */
 export function body(path: string, name: string): string {

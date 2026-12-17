@@ -1,17 +1,26 @@
--- Smoke test: the save bracket in a real in-memory save, on two stand-in units, read from inside
--- the serialisation through CanSaveGame. Each unit reads as "Entity+copies", the copies its lit
--- copies at 101%; the units cast no light shadow, which "s" would mark.
+-- Smoke test: the save bracket in a real in-memory save, on the fixture's two trains dressed at
+-- night (smoke/line.lua), read from inside the serialisation through CanSaveGame. A unit reads
+-- "<entity>+<copies><s> L<shadowed lights> G<glows>": its lit copies at 101%, s when it casts light
+-- shadows, the mod's lights casting shadows, and the mod's glows on it.
 --   reload     a reload putting the game's PersistGame back gets it wrapped again.
 --   missing    no PersistGame: the bracket is off, with one disabled entry.
---   bracketed  stock under one copy inside the save; dressed with none after, no copy left.
---   undress    one unit failing is one failure and one log line; the other saves stock.
---   cover      one copy failing is one failure and one log line; both save stock.
---   redress    one unit failing is one failure and one log line; the other ends dressed.
---   persist    an error in the serialisation comes back; both units end dressed, no copy left.
+--   bracketed  every unit stock, its shadow flag stock, under one copy that
+--              carries its glows, its lights shadowless, and every object of the mod deleted on
+--              load, inside the save; dressed as before after it, no copy left.
+--   undress    the lead failing is one failure and one log line; it saves lit, the rest stock.
+--   cover      the lead's copy failing is one failure and one log line; all save stock, the lead
+--              with its glows gone, which the next update puts back.
+--   redress    the lead failing is one failure and one log line; it ends stock, the rest dressed,
+--              and the next update dresses its train again.
+--   persist    an error in the serialisation comes back; all end dressed, no copy left.
 -- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = TrainLights
-local STOCK, LIT = "TrainEngine", "TrainCarPassenger"
+local line = TrainLightsLine
+
+if not (line and line.ready) or line.error then
+  return "FAIL save: no line: " .. tostring(line and line.error)
+end
 
 local lines = {}
 local function Expect(ok, what)
@@ -54,38 +63,90 @@ Expect(
 M.disabled[disabled + 1] = nil
 PersistGame, def.persist_wrapper, M.bracketed = wrapper, wrapper, true
 
+local hour, minute = UIColony.hour, UIColony.minute
+UIColony.hour, UIColony.minute = 22, 0
+M.UpdateAll()
+
+local trains = { HandleToObject[line.trains[1]], HandleToObject[line.trains[2]] }
 local units = {}
-for i = 1, 2 do
-  units[i] = PlaceObjectIn("Shapeshifter", CurrentMap)
-  units[i]:ChangeEntity(LIT)
-  units[i]:SetCastLightShadow(false)
-  M.dressed[units[i]] = STOCK
+for _, train in ipairs(trains) do
+  for _, entry in ipairs(train.train_units) do
+    units[#units + 1] = entry.obj
+  end
 end
+
+local lead = units[1]
 
 local function Looks()
   local looks = {}
   for i, unit in ipairs(units) do
-    local copies = 0
-    for _, attach in ipairs(unit:GetAttaches("Shapeshifter") or empty_table) do
-      if attach:GetEntity() == LIT and attach:GetScale() == 101 then
+    local copies, shadowed, glows = 0, 0, 0
+    unit:ForEachAttach(function(attach)
+      if IsKindOf(attach, "Shapeshifter") and attach:GetScale() == 101 then
         copies = copies + 1
+      elseif M.Ours(attach) and IsKindOf(attach, "Light") then
+        shadowed = shadowed + (attach:GetCastShadows() and 1 or 0)
+      elseif M.Ours(attach) then
+        glows = glows + 1
       end
-    end
+    end)
 
-    looks[i] = unit:GetEntity() .. "+" .. copies .. (unit:GetCastLightShadow() and "s" or "")
+    looks[i] = string.format(
+      "%s+%d%s L%d G%d",
+      unit:GetEntity(),
+      copies,
+      unit:GetCastLightShadow() and "s" or "",
+      shadowed,
+      glows
+    )
   end
 
-  return table.concat(looks, " ")
+  return looks
 end
 
-local DRESSED = LIT .. "+0 " .. LIT .. "+0"
+local DRESSED = Looks()
+local STOCK = {}
+for i, unit in ipairs(units) do
+  STOCK[i] = M.dressed[unit] .. "+1s L0 G0"
+end
 
--- Saves with fn run inside the serialisation; returns the save's error and the looks inside.
-local can_save, inside = CanSaveGame, nil
+-- The looks against want, but where other gives unit i's.
+local function Match(case, looks, want, other)
+  for i, look in ipairs(looks or empty_table) do
+    local expected = other and other[i] or want[i]
+    Expect(look == expected, case .. ": unit " .. i .. " " .. look .. ", not " .. expected)
+  end
+end
+
+-- Whether every object of the mod on the units is deleted on load: a light and a copy are, and a
+-- glow goes with its copy.
+local function Deleted()
+  for _, unit in ipairs(units) do
+    for _, attach in ipairs(unit:GetAttaches() or empty_table) do
+      local glow = IsKindOf(attach, "ParSystemBase")
+      if
+        M.Ours(attach)
+        and (glow and attach:GetParent() == unit or not glow and not ObjsToDeleteOnLoadGame[attach])
+      then
+        return false
+      end
+
+      if IsKindOf(attach, "Shapeshifter") and not ObjsToDeleteOnLoadGame[attach] then
+        return false
+      end
+    end
+  end
+
+  return true
+end
+
+-- Saves with fn run inside the serialisation; returns the save's error, and the looks and whether
+-- every object of the mod is deleted on load inside.
+local can_save, inside, deleted = CanSaveGame, nil, nil
 local function Save(case, fn)
-  inside = nil
+  inside, deleted = nil, nil
   CanSaveGame = function(...)
-    inside = Looks()
+    inside, deleted = Looks(), Deleted()
     if fn then
       fn()
     end
@@ -108,50 +169,54 @@ local function Save(case, fn)
     Expect(not IsValid(obj), case .. ": a copy is left")
   end
 
-  return err, inside
+  return err, inside, deleted
 end
 
 local reporting = config.DisableErrorReporting
 config.DisableErrorReporting = true
 
 -- bracketed
-local err, seen = Save("bracketed")
+local err, seen, gone = Save("bracketed")
 Expect(not err, "bracketed: the save failed: " .. tostring(err))
-Expect(seen == STOCK .. "+1 " .. STOCK .. "+1", "bracketed: inside the save " .. tostring(seen))
-Expect(Looks() == DRESSED, "bracketed: after the save " .. Looks())
+Match("bracketed inside", seen, STOCK)
+Expect(gone, "bracketed: an object of the mod is kept on load")
+Match("bracketed after", Looks(), DRESSED)
 
 -- undress
 local context = "save undress"
-rawset(units[1], "ChangeEntity", function(self)
+rawset(lead, "ChangeEntity", function(self)
   rawset(self, "ChangeEntity", nil)
   error("injected undress failure")
 end)
 err, seen = Save("undress")
 Expect(not err, "undress: the save failed: " .. tostring(err))
-Expect(seen == LIT .. "+1 " .. STOCK .. "+1", "undress: inside the save " .. tostring(seen))
-Expect(Looks() == DRESSED, "undress: after the save " .. Looks())
+Match("undress inside", seen, STOCK, { lead:GetEntity() .. "+1 L0 G0" })
+Match("undress after", Looks(), DRESSED)
 Expect(M.failures[context] == 1, "undress: not recorded once")
 Expect(Logged(context .. " failed"), "undress: no log line")
 M.failures[context] = nil
 
 -- cover
 context = "save cover"
-rawset(units[1], "Attach", function(self)
+rawset(lead, "Attach", function(self)
   rawset(self, "Attach", nil)
   error("injected cover failure")
 end)
 err, seen = Save("cover")
 Expect(not err, "cover: the save failed: " .. tostring(err))
-Expect(seen == STOCK .. "+0 " .. STOCK .. "+1", "cover: inside the save " .. tostring(seen))
-Expect(Looks() == DRESSED, "cover: after the save " .. Looks())
+Match("cover inside", seen, STOCK, { "TrainEngine+0s L0 G0" })
+Match("cover after", Looks(), DRESSED, { (DRESSED[1]:gsub("G%d+$", "G0")) })
+M.UpdateAll()
+Match("cover next update", Looks(), DRESSED)
 Expect(M.failures[context] == 1, "cover: not recorded once")
 Expect(Logged(context .. " failed"), "cover: no log line")
 M.failures[context] = nil
 
 -- redress
 context = "save redress"
-rawset(units[1], "ChangeEntity", function(self, entity)
-  if entity == LIT then
+local lit = lead:GetEntity()
+rawset(lead, "ChangeEntity", function(self, entity)
+  if entity == lit then
     rawset(self, "ChangeEntity", nil)
     error("injected redress failure")
   end
@@ -160,25 +225,23 @@ rawset(units[1], "ChangeEntity", function(self, entity)
 end)
 err = Save("redress")
 Expect(not err, "redress: the save failed: " .. tostring(err))
-Expect(Looks() == STOCK .. "+0 " .. LIT .. "+0", "redress: after the save " .. Looks())
+Match("redress after", Looks(), DRESSED, { "TrainEngine+0s L0 G0" })
 Expect(M.failures[context] == 1, "redress: not recorded once")
 Expect(Logged(context .. " failed"), "redress: no log line")
 M.failures[context] = nil
-units[1]:ChangeEntity(LIT)
-units[1]:SetCastLightShadow(false)
+M.UpdateAll()
+Match("redress next update", Looks(), DRESSED)
 
 -- persist
 err = Save("persist", function()
   error("injected persist failure")
 end)
 Expect(tostring(err):find("injected persist failure", 1, true), "persist: the save's error is lost")
-Expect(Looks() == DRESSED, "persist: after the save " .. Looks())
+Match("persist after", Looks(), DRESSED)
 
 config.DisableErrorReporting = reporting
 
-for _, unit in ipairs(units) do
-  M.dressed[unit] = nil
-  DoneObject(unit)
-end
+UIColony.hour, UIColony.minute = hour, minute
+M.UpdateAll()
 
 return #lines == 0 and "PASS save" or "FAIL save\n" .. table.concat(lines, "\n")

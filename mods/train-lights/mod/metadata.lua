@@ -19,6 +19,9 @@ return PlaceObj('ModDef', {
 		"Code/Lib.lua",
 		"Code/Entities.lua",
 		"Code/Save.lua",
+		"Code/Decision.lua",
+		"Code/Dresser.lua",
+		"Code/Driver.lua",
 		"Code/Core.lua",
 	},
 	'loctables', {
