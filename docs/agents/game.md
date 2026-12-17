@@ -23,6 +23,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `errors`, `dismiss` (closes popups that pause the game), `log [regex]`.
   - `watch file.lua`: runs a file starting `SmrPlay.Watch`, prints its lines until it ends: run it under Monitor.
   - `shot [name] [panel]`: prints a JPEG's path; `panel` crops the infopanel.
+- `bun tools/bench.ts <mod>`: what the mod costs a frame, on against off in its `bench/` scene. On mains only; it pins the CPU and lifts the frame cap, and puts both back on any exit, a killed run's on the next start. Its options are in its header.
 
 ## The dev loop
 
@@ -35,5 +36,6 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
 - A Lua error in a mod raises a popup that pauses the game: `game.sh dismiss`. Reloading DevBridge kills it: restart instead. The bridge has no `MapForEach`: iterate `UICity.labels`, or query through `CurrentMap:` (`CurrentMap:MapCount(...)`), which counts attached SpotLights too.
 - The game log is buffered: a `print` lands after `FlushLogFile()`.
+- Jump the clock with `Colony.hour` and `RestartGlobalGameTimeThread("DateTimeThread")`: `SetTimeOfDay(hour, 0)` crashes the game, its second argument being the hour's length.
 - A mod's generated payload (`mise build`) loads at the game's start: restart after a rebuild.
 - `dxvk.conf` beside `Mars.exe` caps the game at 15 fps to keep the laptop cool; write it again after a Steam validate.

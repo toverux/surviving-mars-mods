@@ -1,0 +1,180 @@
+-- Train Lights' benchmark scene (tools/bench.ts), after smoke/line.lua: smoke's line and four more
+-- beside it, ten passenger trains, all seen from one camera.
+--   day, night: frozen at noon and at 01:00.
+--   dusk: game time at fast speed from 17:00, across the lamps' and the headlamp's switch; each
+--   line's two trains meet head to head on its single track and stand still after the first runs.
+-- On is the mod at work, its updates timed. Off is every train undressed and the updates skipped,
+-- the hooks left in place, which only a train's composition or removal calls; with the mod not
+-- loaded, off does nothing. The other states are on less one part, so that each part's cost is
+-- measured apart: entities (no lamp), lights (no lit entity, so no glow), shadowless (the lamps
+-- cast no shadow) and glowless.
+
+local M = rawget(_G, "TrainLights")
+local B = SmrBench
+local ROWS = { 532, 544, 526, 520 }
+local EYE, AT = point(207000, 429000, 52751), point(207000, 459000, 19751)
+
+-- The mod's own, which the states replace.
+local OWN = M
+  and { UpdateAll = M.UpdateAll, Decide = M.Decide, Dress = M.Dress, bracketed = M.bracketed }
+
+local function View()
+  cameraMax.Activate(1)
+  cameraMax.SetCamera(EYE, AT, 0)
+end
+
+-- The clock jumps to hour as on a load (smoke/clock.lua), once game time runs.
+local function Jump(hour)
+  Colony.hour, Colony.day = hour, UIColony.day
+  RestartGlobalGameTimeThread("DateTimeThread")
+end
+
+-- Game time runs until the day thread applied the jump, then stops: a frozen scene stays put.
+local function Frozen(hour)
+  if UIColony.hour ~= hour then
+    Jump(hour)
+    SetGameSpeed(1)
+
+    while UIColony.hour ~= hour do
+      Sleep(10)
+    end
+
+    SetGameSpeed("pause")
+  end
+
+  View()
+
+  return "pause"
+end
+
+function B.cases.day()
+  return Frozen(12)
+end
+
+function B.cases.night()
+  return Frozen(1)
+end
+
+function B.cases.dusk()
+  SetGameSpeed("pause")
+  Jump(17)
+  View()
+
+  return const.fastGameSpeed
+end
+
+function B.states.off()
+  if not M then
+    return
+  end
+
+  for name, value in pairs(OWN) do
+    M[name] = value
+  end
+
+  M.UpdateAll = empty_func
+
+  for _, train in ipairs(UIColony.labels.Train) do
+    M.Dress(train)
+  end
+
+  table.clear(M.trains)
+end
+
+-- Dresses every train afresh with the mod's own, less what over replaces.
+local function On(over)
+  B.states.off()
+
+  for name, value in pairs(over or empty_table) do
+    M[name] = value
+  end
+
+  M.UpdateAll = B.Timed(OWN.UpdateAll)
+  M.Restart()
+end
+
+-- The mod's dress, then fn on each of the mod's attaches on the train's units.
+local function After(fn)
+  return function(train, targets)
+    local dressed = OWN.Dress(train, targets)
+
+    for _, entry in ipairs(train.train_units or empty_table) do
+      local ours = {}
+
+      entry.obj:ForEachAttach(function(obj)
+        if M.Ours(obj) then
+          ours[#ours + 1] = obj
+        end
+      end)
+
+      for _, obj in ipairs(ours) do
+        fn(obj)
+      end
+    end
+
+    return dressed
+  end
+end
+
+function B.states.on()
+  On()
+end
+
+function B.states.entities()
+  On {
+    Decide = function(facts)
+      local targets = OWN.Decide(facts)
+
+      targets.levels = { headlamp = 0, low = 0, tail = 0 }
+
+      return targets
+    end,
+  }
+end
+
+function B.states.lights()
+  On { bracketed = false }
+end
+
+function B.states.shadowless()
+  On {
+    Dress = After(function(obj)
+      if IsKindOf(obj, "SpotLight") then
+        obj:SetCastShadows(false)
+      end
+    end),
+  }
+end
+
+function B.states.glowless()
+  On {
+    Dress = After(function(obj)
+      if IsKindOf(obj, "ParSystemBase") then
+        DoneObject(obj)
+      end
+    end),
+  }
+end
+
+CreateRealTimeThread(function()
+  local line = TrainLightsLine
+
+  while not line.ready do
+    Sleep(100)
+  end
+
+  for _, r in ipairs(ROWS) do
+    local ok, err = sprocall(TrainLightsBuildLine, -67, r, line)
+
+    line.error = line.error or not ok and tostring(err) or err
+  end
+
+  SetGameSpeed("pause")
+  -- The camera shows the map once the game's own view has been on it.
+  ViewObjectMars(HandleToObject[line.trains[1]])
+  Sleep(500)
+  B.error = line.error
+  B.ready = not line.error
+end)
+
+return true

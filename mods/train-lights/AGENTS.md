@@ -20,11 +20,12 @@ Bare paths in this file start from `mods/train-lights/`.
 - `mod/Code/Core.lua`: the load banner.
 - `art/payload.py`: builds the lit entities into the payload (`art/AGENTS.md`); `mod/metadata.lua`'s `entities` lists them, and the game loads them itself.
 - `smoke/load.lua`: the namespace and its banner, beside When Built's. `smoke/entities.lua`: the lit entities as the game loaded them. `smoke/decision.lua`: the hour edges and the stagger as a table. `smoke/line.lua` builds two stations, their track and a passenger train at each, which `smoke/dress.lua`, `save.lua` (the bracket inside a real in-memory save, a failure injected at each step), `clock.lua` (game speeds across dusk and dawn), `loaded.lua` (after a real save and load) and `clear.lua` (a train removed at night, then the line) use in turn.
+- `bench/scene.lua`: the benchmark's scene, smoke's line and four more, its cases and the mod's states; `bench/bench.ts`: the cases' bars.
 - `checks/save.ts`: the game's save code the bracket rests on; `checks/lamps.ts`: the game rules the lamps rest on. Each pin's message says what to change.
 
 ## Commits
 
-Areas, scoped `train-lights/<area>`: `core`, `lamps` (`Code/Decision.lua`, `Driver.lua`, `Dresser.lua`), `entities` (`art/`, `Code/Entities.lua`), `save`, `store`, `smoke`, `checks`, `agents` (this file).
+Areas, scoped `train-lights/<area>`: `core`, `lamps` (`Code/Decision.lua`, `Driver.lua`, `Dresser.lua`), `entities` (`art/`, `Code/Entities.lua`), `save`, `store`, `smoke`, `bench`, `checks`, `agents` (this file).
 
 ## Save safety
 
@@ -41,6 +42,16 @@ A save holds no unit in a lit entity, only lit copies the game deletes on load, 
 - **Stage**: trains the mod dressed at night, then a save.
 - **Check**: after the load the trains are dressed again, with one set of lights each.
 - **Without the mod**: every unit in its stock entity with no light attached, and no cube on screen; the log names each lit entity the copies wear in one `[Entity Error]` line.
+
+## Benchmark
+
+`bun tools/bench.ts train-lights` (about 12 minutes); `--states on,entities,lights,shadowless,glowless --runs 6` measures each part apart (`bench/scene.lua`). 2026-12-17: RTX 4070 Laptop (driver 580.196.07), 1920×1080 windowed, Ultra with DLSS, on mains, CPU pinned at 2.0 GHz; GPU-bound (99%) in every case.
+
+| Case | Frame, off → on | On vs off (noise) | p99, off → on | Mod Lua a frame (longest call) | CPU a frame, off → on |
+|---|---|---|---|---|---|
+| day | 11.06 → 11.09 ms | +0.2% (±0.1%) | 12.59 → 12.59 ms | 0 | 15.8 → 15.7 ms |
+| night | 11.63 → 11.60 ms | −0.3% (±0.2%) | 13.12 → 13.07 ms | 0 | 18.2 → 19.4 ms |
+| dusk | 11.27 → 11.39 ms | +0.9% (±0.4%) | 15.25 → 15.54 ms | 67.7 µs (2.6 ms) | 19.8 → 20.3 ms |
 
 ## Decisions
 

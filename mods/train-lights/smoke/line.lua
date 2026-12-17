@@ -4,20 +4,22 @@
 -- the player's construction does: they are welded here. The network rebuild and the trains'
 -- GameInit need time to run, so all is built in a thread; smoke/dress.lua reads the result.
 -- Leaves TrainLightsLine = { objects, trains } in the bridge's env, as handles: they outlive a
--- load.
+-- load. TrainLightsBuildLine builds another such line, as the benchmark's scene does.
 
-local Q, R, LENGTH = -67, 538, 20
+local LENGTH = 20
 
-local line = { objects = {}, trains = {} }
-TrainLightsLine = line
+-- Builds a line whose track runs east from hex (q, r) into line = { objects, trains }; runs game
+-- time, so it is called from a real-time thread, one line at a time. Returns an error or nil.
+function TrainLightsBuildLine(q, r, line)
+  local stations = {}
 
--- A StationSmall at angle 0 has its connectors at (-3, -2) and (5, -2) hexes from its centre.
-local function Build()
-  for _, q in ipairs { Q - 5, Q + LENGTH + 3 } do
-    local site = PlaceConstructionSite(UICity, "StationSmall", point(HexToWorld(q, R + 2)), 0)
+  -- A StationSmall at angle 0 has its connectors at (-3, -2) and (5, -2) hexes from its centre.
+  for _, at in ipairs { q - 5, q + LENGTH + 3 } do
+    local site = PlaceConstructionSite(UICity, "StationSmall", point(HexToWorld(at, r + 2)), 0)
     local station = site:Complete(true)
 
     station:SetBase("electricity_consumption", 0)
+    stations[#stations + 1] = station
     line.objects[#line.objects + 1] = station.handle
   end
 
@@ -31,7 +33,7 @@ local function Build()
   end)
 
   local ok =
-    PlaceTrainTrackLine(UICity, Q, R, 0, LENGTH, false, false, nil, nil, nil, nil, nil, nil, {})
+    PlaceTrainTrackLine(UICity, q, r, 0, LENGTH, false, false, nil, nil, nil, nil, nil, nil, {})
   if not ok then
     return "the track was not placed"
   end
@@ -42,32 +44,35 @@ local function Build()
       line.objects[#line.objects + 1] = el.handle
     end
 
-    if el.r == R then
+    if el.r == r then
       ends[el.q] = el
     end
   end)
 
-  TrainTrackAddConnection(ends[Q], ends[Q + 1])
-  TrainTrackAddConnection(ends[Q + LENGTH], ends[Q + LENGTH - 1])
+  TrainTrackAddConnection(ends[q], ends[q + 1])
+  TrainTrackAddConnection(ends[q + LENGTH], ends[q + LENGTH - 1])
   MarkTrainNetworkDirty()
   Sleep(500)
 
-  for i = 1, 2 do
-    local station = HandleToObject[line.objects[i]]
+  for i, station in ipairs(stations) do
     local train = station:PlaceTrain("passenger", station:GetFreePlatform())
 
     if not train then
       return "no train placed at station " .. i
     end
 
-    line.trains[i] = train.handle
+    line.trains[#line.trains + 1] = train.handle
   end
 
   Sleep(1000)
 end
 
+local line = { objects = {}, trains = {} }
+
+TrainLightsLine = line
+
 CreateRealTimeThread(function()
-  local ok, err = sprocall(Build)
+  local ok, err = sprocall(TrainLightsBuildLine, -67, 538, line)
 
   SetGameSpeed("pause")
   line.error = not ok and tostring(err) or err
