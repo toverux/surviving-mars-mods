@@ -218,14 +218,7 @@ for _, method in ipairs { "Activate", "RecreateCursorObj" } do
     method,
     "CursorRange" .. method,
     M.Guarded("cursor range", CursorRange),
-    function(original, hook)
-      return function(controller, ...)
-        local results = table.pack(original(controller, ...))
-        hook(controller)
-
-        return table.unpack(results, 1, results.n)
-      end
-    end
+    M.After
   )
 end
 

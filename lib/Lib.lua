@@ -115,6 +115,17 @@ function M.Hook(class_name, method, name, fn, wrap)
   return key
 end
 
+-- A wrap for M.Hook that calls the hook with the method's arguments once the original returns, and
+-- returns the original's results.
+function M.After(original, hook)
+  return function(...)
+    local results = table.pack(original(...))
+    hook(...)
+
+    return table.unpack(results, 1, results.n)
+  end
+end
+
 -- Adds method name to class_name, running fn under Guard and returning fallback when it fails. A
 -- method the game or another mod already defines is left alone, as a hook problem: mods avoid
 -- adding methods of the same name. Returns its key on the class, or nil when left alone.
