@@ -13,6 +13,14 @@ local NOSE = point(430, 0, 0)
 -- the targets it wears.
 M.trains = setmetatable({}, weak_keys_meta)
 
+-- Each map to the game time its last dust storm ended, for the storm's stagger after the game
+-- clears it; unknown after a load.
+M.calm = setmetatable({}, weak_keys_meta)
+
+-- Each map to the type of its dust storm, read while the storm runs and kept for its end's stagger,
+-- which the game runs with the storm cleared; unknown after a load until read again.
+M.storm_types = setmetatable({}, weak_keys_meta)
+
 -- The trains with a fade in progress, each to true, and the loop running them, with its ticks.
 M.fading = setmetatable({}, weak_keys_meta)
 M.fader = false
@@ -142,6 +150,38 @@ local function StationFacts(train, state, head, tail)
   return facts
 end
 
+-- The facts of the weather on map (Decision.lua): the minutes since its dust storm began, since the
+-- last one ended, and that storm's type.
+local function Weather(map)
+  local storm = HasDustStorm(map)
+  local calm = M.calm[map]
+
+  if storm then
+    M.storm_types[map] = storm.type
+  end
+
+  return storm and (GameTime() - storm.start_time) // const.MinuteDuration,
+    calm and (GameTime() - calm) // const.MinuteDuration,
+    M.storm_types[map]
+end
+
+-- The kinds of asteroid, by their normal lightmodel list: GetMapSunlight reads one with no light
+-- trait as always lit, though its lightmodel follows the time of day.
+local ASTEROIDS = {
+  Asteroid_DayEternal = "day",
+  Asteroid_NightEternal = "night",
+  Asteroid_DayNight = "daynight",
+}
+
+-- The kind of map, as M.MAPS.
+local function MapKind(map)
+  if GetEnvironment(map) == "Underground" then
+    return "underground"
+  end
+
+  return ASTEROIDS[map.LightmodelListNames.normal] or "surface"
+end
+
 -- A train's facts, new on first sight: a train at a platform or held at a signal stands.
 local function State(train)
   local state = M.trains[train]
@@ -194,6 +234,21 @@ function M.Update(train, clock)
     local ok, found = M.Guard("stations", StationFacts, train, state, head, units[#units].obj)
 
     facts = ok and found or facts
+  end
+
+  -- A failure reading the weather or the map kind leaves the train on the hours alone.
+  if M.storms then
+    local ok, storm, calm, storm_type = M.Guard("storms", Weather, CurrentMap)
+
+    if ok then
+      facts.storm, facts.calm, facts.storm_type = storm, calm, storm_type
+    end
+  end
+
+  if M.maps then
+    local ok, kind = M.Guard("maps", MapKind, CurrentMap)
+
+    facts.map = ok and kind or nil
   end
 
   facts.clock, facts.offset, facts.hours = clock, state.offset, M.HOURS
@@ -308,6 +363,8 @@ end
 -- On load the lights are gone (DeleteOnLoadGame) and the units are stock (the bracket): every
 -- train is dressed again from scratch.
 function M.Restart()
+  table.clear(M.calm)
+  table.clear(M.storm_types)
   table.clear(M.trains)
   table.clear(M.dressed)
   table.clear(M.fading)
@@ -324,24 +381,33 @@ local MOTION = {
   { "Train", "GotoStation", "Arrive", false },
 }
 
--- Checks the game's names the lamps read, one missing turning them off, and hooks the train
--- events, a missing target leaving its hook out; each a disabled entry. A motion hook or station
--- name missing turns the station facts off: the trains run as if always moving on open track.
-function M.HookTrains()
-  M.lamps, M.stations = false, false
-
-  for _, name in ipairs {
-    "GetTimeOfDay",
-    "DeleteOnLoadGame",
-    "PlaceParticles",
-    "TrainLocomotive",
-    "TrainEngine",
-  } do
+-- Whether every global of names is in this game, the first missing one disabling what.
+local function Present(what, names)
+  for _, name in ipairs(names) do
     if rawget(_G, name) == nil then
-      M.disabled[#M.disabled + 1] = { what = "lamps", why = "no " .. name }
+      M.disabled[#M.disabled + 1] = { what = what, why = "no " .. name }
 
-      return
+      return false
     end
+  end
+
+  return true
+end
+
+-- Checks the game's names the lamps read, one missing turning them off, and hooks the train events,
+-- a missing target leaving its hook out; each a disabled entry. A motion hook or station name
+-- missing turns the station facts off: the trains run as if always moving on open track. A storm or
+-- map kind name missing turns that fact off: the trains follow the hours there.
+function M.HookTrains()
+  M.lamps, M.stations, M.storms, M.maps = false, false, false, false
+
+  if
+    not Present(
+      "lamps",
+      { "GetTimeOfDay", "DeleteOnLoadGame", "PlaceParticles", "TrainLocomotive", "TrainEngine" }
+    )
+  then
+    return
   end
 
   -- On a cold start the class is still its definition here, which already holds the field.
@@ -354,8 +420,19 @@ function M.HookTrains()
   M.lamps = true
   M.Hook("Train", "OnTrainComposed", "Compose", M.Guarded("compose", M.Update), M.After)
   M.Hook("Train", "Done", "Remove", M.Guarded("remove", M.Forget), M.After)
-  -- The next hex re-dresses a reversed train without it.
+  -- The next hex re-dresses a reversed train without it, and a train out of a tunnel or onto
+  -- another map without them.
   M.Hook("TrainEngine", "ReverseInPlace", "Reverse", M.Guarded("reverse", M.Update), M.After)
+  -- Their methods' arguments are no clock.
+  local function Refresh(train)
+    M.Update(train)
+  end
+
+  M.Hook("Train", "TraverseTunnel", "Tunnel", M.Guarded("tunnel", Refresh), M.After)
+  M.Hook("Train", "OnTransferToMapDone", "Transfer", M.Guarded("transfer", Refresh), M.After)
+
+  M.storms = Present("storms", { "HasDustStorm", "GameTime" })
+  M.maps = Present("maps", { "GetEnvironment" })
 
   local stations = true
 
@@ -370,12 +447,7 @@ function M.HookTrains()
     end
   end
 
-  for _, name in ipairs { "TrainNodeAt", "point_unpack" } do
-    if stations and rawget(_G, name) == nil then
-      M.disabled[#M.disabled + 1] = { what = "stations", why = "no " .. name }
-      stations = false
-    end
-  end
+  stations = stations and Present("stations", { "TrainNodeAt", "point_unpack" })
 
   if stations and TrainEngine.drive_path == nil then
     M.disabled[#M.disabled + 1] = { what = "stations", why = "no TrainEngine.drive_path" }
@@ -398,6 +470,19 @@ end
 
 -- The trains of the map now in view were left as they were while it was out of view.
 function OnMsg.CurrentMapChangeDone()
+  M.UpdateAll()
+end
+
+-- A storm's start and end switch each train on its minute, the clock check bringing the later ones.
+function OnMsg.DustStorm()
+  M.UpdateAll()
+end
+
+function OnMsg.DustStormEnded(map)
+  if M.storms then
+    M.calm[map] = GameTime()
+  end
+
   M.UpdateAll()
 end
 

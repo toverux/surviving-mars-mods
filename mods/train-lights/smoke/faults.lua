@@ -6,9 +6,11 @@
 --   remove   Train.Done, hidden from the class's parents too, which hold another.
 --   persist  PersistGame: the bracket off, trains lit with lights alone.
 --   reverse  TrainEngine.ReverseInPlace: the station facts kept.
+--   tunnel, transfer  Train.TraverseTunnel and Train.OnTransferToMapDone.
 --   step, stop, depart, arrive, node  each motion hook, and TrainNodeAt: the station facts off.
---   route  TrainNodeAt throwing, as a changed route layout would: nothing disabled, the failure
---     recorded, and the train still lit.
+--   storms, maps  HasDustStorm and GetEnvironment: the storm and the map kind facts off.
+--   route, weather, kind  TrainNodeAt, HasDustStorm or GetEnvironment throwing, as a changed route
+--     layout, storm or map would: nothing disabled, the failure recorded, and the train still lit.
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -105,20 +107,43 @@ local function Without(class, method)
   end
 end
 
+-- A global replaced by value, nil to remove it, put back by the restore it returns.
+local function Set(name, value)
+  return function()
+    local was = _G[name]
+    _G[name] = value
+
+    return function()
+      _G[name] = was
+    end
+  end
+end
+
+-- A global removed.
+local function Unset(name)
+  return Set(name, nil)
+end
+
+-- A global throwing, as a changed layout of what it reads would.
+local function Throwing(name, what)
+  return Set(name, function()
+    error("injected " .. what .. " failure")
+  end)
+end
+
 Case("compose", "hook Train.OnTrainComposed: not in this game", Without(Train, "OnTrainComposed"))
 Case("remove", "hook Train.Done: not in this game", Without(Train, "Done"))
-Case("persist", "save bracket: PersistGame not in this game", function()
-  local wrapper = PersistGame
-  PersistGame = nil
-
-  return function()
-    PersistGame = wrapper
-  end
-end)
+Case("persist", "save bracket: PersistGame not in this game", Unset("PersistGame"))
 Case(
   "reverse",
   "hook TrainEngine.ReverseInPlace: not in this game",
   Without(TrainEngine, "ReverseInPlace")
+)
+Case("tunnel", "hook Train.TraverseTunnel: not in this game", Without(Train, "TraverseTunnel"))
+Case(
+  "transfer",
+  "hook Train.OnTransferToMapDone: not in this game",
+  Without(Train, "OnTransferToMapDone")
 )
 Case("step", "hook Train.Step: not in this game", Without(Train, "Step"), false)
 Case("stop", "hook TrainEngine.Flush: not in this game", Without(TrainEngine, "Flush"), false)
@@ -129,27 +154,21 @@ Case(
   false
 )
 Case("arrive", "hook Train.GotoStation: not in this game", Without(Train, "GotoStation"), false)
-Case("node", "stations: no TrainNodeAt", function()
-  local node = TrainNodeAt
-  TrainNodeAt = nil
-
-  return function()
-    TrainNodeAt = node
-  end
-end, false)
+Case("node", "stations: no TrainNodeAt", Unset("TrainNodeAt"), false)
+Case("storms", "storms: no HasDustStorm", Unset("HasDustStorm"))
+Case("maps", "maps: no GetEnvironment", Unset("GetEnvironment"))
 Expect(not M.failures.stations, "route: a stations failure before it")
-Case("route", "", function()
-  local node = TrainNodeAt
-  TrainNodeAt = function()
-    error("injected route failure")
-  end
-
-  return function()
-    TrainNodeAt = node
-  end
-end)
+Case("route", "", Throwing("TrainNodeAt", "route"))
 Expect(M.failures.stations, "route: no failure recorded")
 M.failures.stations = nil
+Expect(not M.failures.storms, "weather: a storms failure before it")
+Case("weather", "", Throwing("HasDustStorm", "weather"))
+Expect(M.failures.storms, "weather: no failure recorded")
+M.failures.storms = nil
+Expect(not M.failures.maps, "kind: a maps failure before it")
+Case("kind", "", Throwing("GetEnvironment", "map kind"))
+Expect(M.failures.maps, "kind: no failure recorded")
+M.failures.maps = nil
 
 UIColony.hour, UIColony.minute = hour, minute
 M.UpdateAll()

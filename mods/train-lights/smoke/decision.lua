@@ -10,6 +10,11 @@
 --             open-air kind, a running train lit; another mod's kind takes the default.
 --   fade      a fade in progress shows its eased level, the roof lens lit from half; none outside
 --             the headlamp's hours; none known jumps to the target, as after a reversal.
+--   storm     from the train's minute after a storm's start until its minute after the storm's
+--             end, a great storm lit as at night, any other type, or one unknown, as at dusk; the
+--             hours' state where it is brighter.
+--   maps      underground and eternal night always lit, eternal day never, a day/night asteroid
+--             by the hours.
 --   stagger   the same for a handle each time, ten handles spread.
 
 local M = TrainLights
@@ -106,6 +111,100 @@ local CASES = {
   { "fading in, roof lens dark", { fade = 20 }, "HeadLow Tail Lit | 36 100 100 100 | 20>100" },
   { "fading out of hours", { clock = At(19, 0), fade = 40 }, DUSK },
   { "after a reversal", { moving = false }, PARKED },
+  {
+    "normal storm by day, its start",
+    { clock = At(12, 0), storm = 0, storm_type = "normal" },
+    DUSK,
+  },
+  {
+    "great storm by day, its start",
+    { clock = At(12, 0), storm = 0, storm_type = "great" },
+    NIGHT,
+  },
+  {
+    "electrostatic storm by day",
+    { clock = At(12, 0), storm = 60, storm_type = "electrostatic" },
+    DUSK,
+  },
+  { "storm of unknown type by day", { clock = At(12, 0), storm = 60 }, DUSK },
+  {
+    "normal storm, late train before its minute",
+    { clock = At(12, 0), storm = 13, storm_type = "normal", offset = 14 },
+    DAY,
+  },
+  {
+    "normal storm, late train on its minute",
+    { clock = At(12, 0), storm = 14, storm_type = "normal", offset = 14 },
+    DUSK,
+  },
+  {
+    "great storm, late train before its minute",
+    { clock = At(12, 0), storm = 13, storm_type = "great", offset = 14 },
+    DAY,
+  },
+  {
+    "great storm, late train on its minute",
+    { clock = At(12, 0), storm = 14, storm_type = "great", offset = 14 },
+    NIGHT,
+  },
+  {
+    "great storm, standing",
+    { clock = At(12, 0), storm = 60, storm_type = "great", moving = false, fade = 0 },
+    PARKED,
+  },
+  {
+    "great storm, inside a tunnel",
+    { clock = At(12, 0), storm = 60, storm_type = "great", inside = "TrackTunnel", fade = 0 },
+    PARKED,
+  },
+  {
+    "normal storm, inside a tunnel",
+    { clock = At(12, 0), storm = 60, storm_type = "normal", inside = "TrackTunnel" },
+    DUSK,
+  },
+  { "normal storm at dusk", { clock = At(19, 0), storm = 60, storm_type = "normal" }, DUSK },
+  { "great storm at dusk", { clock = At(19, 0), storm = 60, storm_type = "great" }, NIGHT },
+  { "normal storm at night", { storm = 60, storm_type = "normal" }, NIGHT },
+  {
+    "great storm at night, before its minute",
+    { storm = 0, storm_type = "great", offset = 14 },
+    NIGHT,
+  },
+  { "normal storm ended by day", { clock = At(12, 0), calm = 0, storm_type = "normal" }, DAY },
+  { "great storm ended by day", { clock = At(12, 0), calm = 0, storm_type = "great" }, DAY },
+  {
+    "normal storm ended, late train before its minute",
+    { clock = At(12, 0), calm = 13, storm_type = "normal", offset = 14 },
+    DUSK,
+  },
+  {
+    "great storm ended, late train before its minute",
+    { clock = At(12, 0), calm = 13, storm_type = "great", offset = 14 },
+    NIGHT,
+  },
+  {
+    "great storm ended, late train on its minute",
+    { clock = At(12, 0), calm = 14, storm_type = "great", offset = 14 },
+    DAY,
+  },
+  { "normal storm ended at dusk", { clock = At(19, 0), calm = 0, storm_type = "normal" }, DUSK },
+  { "great storm ended at night", { calm = 0, storm_type = "great" }, NIGHT },
+  { "underground at noon", { clock = At(12, 0), map = "underground" }, NIGHT },
+  {
+    "underground, standing",
+    { clock = At(12, 0), map = "underground", moving = false, fade = 0 },
+    PARKED,
+  },
+  {
+    "underground, inside a tunnel",
+    { clock = At(12, 0), map = "underground", inside = "UndergroundTrainTunnel", fade = 0 },
+    PARKED,
+  },
+  { "eternal night at noon", { clock = At(12, 0), map = "night" }, NIGHT },
+  { "eternal day at midnight", { clock = At(0, 0), map = "day" }, DAY },
+  { "day/night asteroid at noon", { clock = At(12, 0), map = "daynight" }, DAY },
+  { "day/night asteroid at night", { map = "daynight" }, NIGHT },
+  { "surface at noon", { clock = At(12, 0), map = "surface" }, DAY },
 }
 
 local LIGHTING = "HeadLow Tail Lit | 0 100 100 100 | 0>100"

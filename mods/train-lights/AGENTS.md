@@ -9,20 +9,22 @@ Bare paths in this file start from `mods/train-lights/`.
 - **Lit entity**: a copy of a stock train entity, its mesh and material, with lit base colour and SI textures: the locomotive in four variants (`Head`, `HeadLow`, `Tail`, `Day`), the passenger car in one (`Lit`).
 - **Unknown**: a unit whose entity the mod has no lit copy of, read from the unit (`KNOWN`, `mod/Code/Dresser.lua`), likely another mod's model. An unknown locomotive makes its train **step aside**: nothing of the mod on it, tried again only when its targets change. An unknown car stays as drawn in a lit train. Each name is logged once a session.
 - **Bracket**: the wrapper on the game's `PersistGame` that saves each dressed unit in its stock entity, under a lit copy.
-- **Facts** and **targets**: what the driver knows of a train (the clock, its stagger offset, its motion, the stations around its lamps) and what the decision makes of them (each lamp's level, each unit's variant). A new rule extends both, and the dresser applies targets alone.
+- **Facts** and **targets**: what the driver knows of a train (the clock, its stagger offset, the storm and its type, the map kind, its motion, the stations around its lamps) and what the decision makes of them (each lamp's level, each unit's variant). A new rule extends both, and the dresser applies targets alone.
 - **Inside** and **ahead**: a lamp's hex in a station or tunnel (`TrainNodeAt`, a junction left out), and the next one on the train's route. A tunnel always counts, a station only where the train **stops**: the platform it stands at or leaves, or its route's end; one mid-route is open track. What each kind does to the headlamp is data (`M.STATIONS`): the hexes before and after it where it is dark. A kind without them, the open-air stations, leaves a running train lit.
+- **Storm**: a great storm lights a train as at night, any other type as at dusk (`M.STORMS`), the hours winning where they light more; the driver reads the type while the storm runs and keeps it for the end's stagger.
+- **Map kind**: underground and eternal-night asteroids always lit, eternal-day asteroids never, the rest by the hours and storms (`M.MAPS`); an asteroid's kind comes from its normal lightmodel list. Only the map in view has its trains updated: a train crossing to another map is dressed for it by the tunnel hooks when that map is in view, else at the switch to it.
 - **Fade**: the headlamp's level eased in place over real time by one loop, running only while a fade is in progress on the current map. A reversal, a load and a map switch jump to the target.
 
 ## Structure
 
 - `mod/Code/Save.lua`: the bracket, and `M.dressed`, the dressed units it brackets.
-- `mod/Code/Decision.lua`: facts to targets, pure: the lamps' hours, each train's stagger, its motion and stations, the headlamp's fade.
+- `mod/Code/Decision.lua`: facts to targets, pure: the lamps' hours, storms and map kinds, each train's stagger, its motion and stations, the headlamp's fade.
 - `mod/Code/Driver.lua`: the game's events and motion hooks to facts; it dresses a train when its targets change, runs the fade loop, and checks at load the game names the lamps read.
 - `mod/Code/Dresser.lua`: targets onto a train's units, all or nothing: the lamps' values, the lens glows' particle presets, the models it knows.
 - `mod/Code/Entities.lua`: each lit entity takes its stock entity's `EntityData`, without which it fades with distance.
 - `mod/Code/Core.lua`: `Validate`, which hooks and checks each feature's game names, then the load banner.
 - `art/payload.py`: builds the lit entities into the payload (`art/AGENTS.md`); `mod/metadata.lua`'s `entities` lists them, and the game loads them itself.
-- `smoke/load.lua`: the namespace and its banner, beside When Built's. `smoke/entities.lua`: the lit entities as the game loaded them. `smoke/decision.lua`: the decision as a table. `smoke/line.lua` builds three stations, two runs of track and a train at each end, held halfway along its run (`TrainLightsHold`): a held train reads as moving on open track, lit in full. `smoke/dress.lua`, `models.lua` (a freight line of its own, then unknown models), `faults.lua` (each hook target removed), `save.lua` (the bracket inside a real in-memory save, a failure injected at each step), `motion.lua` (an unheld line's train through a stop and a reversal, another line's train through a station it does not stop at, then the fade loop and a map switch), `clock.lua` (game speeds across dusk and dawn), `loaded.lua` (after a real save and load) and `clear.lua` (a train removed at night, then the lines) use the line in turn.
+- `smoke/load.lua`: the namespace and its banner, beside When Built's. `smoke/entities.lua`: the lit entities as the game loaded them. `smoke/decision.lua`: the decision as a table. `smoke/line.lua` builds three stations, two runs of track and a train at each end, held halfway along its run (`TrainLightsHold`): a held train reads as moving on open track, lit in full. `smoke/dress.lua`, `models.lua` (a freight line of its own, then unknown models), `faults.lua` (each hook target removed), `save.lua` (the bracket inside a real in-memory save, a failure injected at each step), `motion.lua` (an unheld line's train through a stop and a reversal, another line's train through a station it does not stop at, then the fade loop and a map switch), `storm.lua` (real storms by day, normal, great and one started over another, each train switching on its minute), `maps.lua` (the map kinds, the reads stubbed), `night.lua` (the game's night pass over units dressed inside it), `clock.lua` (game speeds across dusk and dawn), `drive.lua` (a train saved mid-run drives on after the load, with and without the hooks), `loaded.lua` (after a real save and load) and `clear.lua` (a train removed at night, then the lines) use the line in turn.
 - `bench/scene.lua`: the benchmark's scene, smoke's line and four more, its cases and the mod's states; `bench/bench.ts`: the cases' bars.
 - `checks/save.ts`: the game's save code the bracket rests on; `checks/lamps.ts`: the game rules the lamps rest on; `checks/stations.ts`: the motion hooks and the station and tunnel kinds. Each pin's message says what to change.
 
@@ -39,13 +41,14 @@ A save holds no unit in a lit entity, only lit copies the game deletes on load, 
 - **Copy**: while a save runs, a lit copy at 101% covers each stock unit, so the train shows no change but that size; it is `DeleteOnLoadGame`, and the unit's lens glows ride on it, since a particle system is saved with its parent and ignores `DeleteOnLoadGame`. The unit is saved with its stock shadow flag, the lights casting no shadow until the save ends.
 - **No wrapper** (`M.bracketed` false): the dresser changes no entity, and trains get lights alone.
 - **Re-skinned**: a dressed unit another mod gives its own entity keeps it, with the mod's lamps, until its train's next targets, when the train steps aside or the car is left; a save meanwhile holds that entity.
+- **Threads**: a train saved mid-run keeps the library's wrappers in its thread; loaded without the mod they call no hook, and the train drives on (`smoke/drive.lua`). The log then holds `Unpersist missing permanent: Mod/TrainLights`, harmless.
 - **Failures**: a unit failing to undress is saved lit, and loads without the mod as grey cubes; a copy failing leaves its unit stock on screen for the save; a unit failing to dress again shows stock until its next dress.
 
 `/smr-save-safety train-lights` runs the loads with:
 
-- **Stage**: trains the mod dressed at night, then a save.
+- **Stage**: trains the mod dressed at night, or by day in a storm, one of them mid-run, then a save.
 - **Check**: after the load the trains are dressed again, with one set of lights each.
-- **Without the mod**: every unit in its stock entity with no light attached, and no cube on screen; the log names each lit entity the copies wear in one `[Entity Error]` line.
+- **Without the mod**: every unit in its stock entity with no light attached, and no cube on screen, the train saved mid-run driving on; the log names each lit entity the copies wear in one `[Entity Error]` line.
 
 ## Benchmark
 
@@ -77,6 +80,8 @@ A save holds no unit in a lit entity, only lit copies the game deletes on load, 
 | 12 | Ten trains on parallel tracks | Each train switching on its own minute |
 | 13 | A line past a lit dome and buildings, then at a factory wall | Lamps against other light, a beam on a wall |
 
+`verify` runs on the fixture, which has no underground: the crossing (scene 10) and the underground line (11) are checked by `testmap/checks/maps.lua` instead, run after a change to the map kinds, the tunnel hooks or the update path: `game.sh load TrainLightsTestMap`, `bun tools/sm.ts -f mods/train-lights/testmap/checks/maps.lua`, then the same command until it prints PASS or FAIL (about a minute). It deletes its trains; never save the map after it.
+
 ## Decisions
 
 - The rear locomotive has a full-size base colour of its own, red-lensed with a dark cab, since a shared one lit by the scene shows the front cab's console at the rear; the head states share another, and the payload stays under 26 MB.
@@ -90,4 +95,4 @@ Report it as unchanged, updated, or broken with what broke.
 
 1. **The lit entities**: `mise build train-lights`, which rebuilds them when the game's train files changed; a build failing on a file the packs no longer hold means the train's mesh, material or textures moved: update `UNITS` in `art/payload.py`. A rebuild goes through an art checkpoint with the user.
 2. **The bracket** (Save safety): `checks/save.ts` and smoke's `save` step passing keep it; on a failure, do what the failing pin or case says.
-3. **The lamps**: `checks/lamps.ts`, `checks/stations.ts` and the smoke passing keep them; on a failure, do what the failing pin or case says. A changed train mesh or night, or a new station or tunnel kind, means new values, through an art checkpoint with the user.
+3. **The lamps**: `checks/lamps.ts`, `checks/stations.ts` and the smoke passing keep them; on a failure, do what the failing pin or case says. When the update touches tunnels, map transfers or the underground, also run `testmap/checks/maps.lua` (Test map). A changed train mesh or night, or a new station or tunnel kind, means new values, through an art checkpoint with the user.

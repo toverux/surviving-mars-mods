@@ -112,6 +112,16 @@ const pins: [boolean, string][] = [
       + `(NodeAt, ${DRIVER})`,
   ],
   [
+    defines(TRAIN, 'Train.TraverseTunnel') && defines(TRAIN, 'Train.OnTransferToMapDone')
+      && /self:TraverseTunnel\(path\[idx\], path\[idx \+ 1\]\)/
+        .test(body(ENGINE, 'TrainEngine:GotoStation'))
+      && /obj:TransferToMap\(dest_map, pos\)[\s\S]*self:TransferToMap\(dest_map, pos\)/
+        .test(body(ENGINE, 'TrainEngine:TraverseTunnel')),
+    'a train no longer crosses a tunnel in one Train:TraverseTunnel, its units moved to the other '
+      + 'map before the train, whose OnTransferToMapDone then runs: the driver brings a train up '
+      + `to date for its new map after both (the Tunnel and Transfer hooks, ${DRIVER})`,
+  ],
+  [
     /Msg\("CurrentMapChangeDone", map_slot, map\)/
       .test(body('CommonLua/Core/map.lua', 'ChangeCurrentMapSlot')),
     'a switch to another map no longer sends CurrentMapChangeDone: bring that map\'s trains up '

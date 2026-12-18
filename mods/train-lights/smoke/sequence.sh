@@ -1,16 +1,24 @@
 # shellcheck shell=bash
 # Train Lights' smoke sequence, sourced by tools/game.sh smoke: each step is smoke/<step>.lua, and a
 # sleep lets game time run what a step started (smoke/motion.lua's and smoke/clock.lua's runs);
-# smoke/line.lua's build is waited on. The save and load between clock and loaded leave the play
-# harness, which a save must not hold.
+# smoke/line.lua's build and the storm, night and drive steps' runs are waited on. The save and load
+# between clock and loaded leave the play harness, which a save must not hold; the load must log no
+# mod error.
+
+# Waits up to 30 s for the Lua condition to hold, a FAIL line naming it if it never does.
+await() {
+  for _ in $(seq 1 30); do
+    [ "$(bun "$HERE/sm.ts" "return $1 == true")" = true ] && return
+    sleep 1
+  done
+  echo "FAIL await: $1 not true after 30 s"
+}
+
 step load
 step entities
 step decision
 step line
-for _ in $(seq 1 30); do
-  [ "$(bun "$HERE/sm.ts" 'return TrainLightsLine.ready == true')" = true ] && break
-  sleep 1
-done
+await TrainLightsLine.ready
 step dress
 step models
 sleep 10
@@ -24,6 +32,15 @@ sleep 30
 step motion
 sleep 10
 step motion
+step storm
+await TrainLightsStorm.ready
+step storm
+step maps
+step night
+await TrainLightsNight.ready
+step night
+await TrainLightsNight.ready
+step night
 step clock
 sleep 5
 step clock
@@ -32,9 +49,19 @@ step clock
 sleep 18
 step clock
 sleep 1
+step drive
+await TrainLightsMotion.pass.ready
+errors="$(mod_errors)"
 bun "$HERE/sm.ts" 'SmrPlay.End() return true' >/dev/null
 save_game TrainLightsSmoke >/dev/null && load_save TrainLightsSmoke >/dev/null \
   || echo "FAIL loaded: the save or the load failed"
 bun "$HERE/sm.ts" 'SmrPlay.Begin("pause") return true' >/dev/null
 step loaded
+step drive
+await TrainLightsMotion.pass.ready
+step drive
+await TrainLightsMotion.pass.ready
+step drive
+after="$(mod_errors)"
+[ "$after" = "$errors" ] || printf 'FAIL drive: the load logged\n%s\n' "${after#"$errors"}"
 step clear

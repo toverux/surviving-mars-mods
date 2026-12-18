@@ -13,8 +13,20 @@ M.HOURS = {
   headlamp = { on = 19 * 60 + 30, off = 4 * 60 + 40 },
 }
 
--- A train switches this many minutes after each set time at most.
+-- A train switches this many minutes after each set time, and a storm's start and end, at most.
 M.STAGGER = 15
+
+-- The lamps a dust storm lights, by the game's storm type, default for any other or one unknown:
+-- lamps, the low lamps, lit windows and tail lamps, as at dusk; headlamp, the headlamp too, as at
+-- night. The hours' lamps win where they light more.
+M.STORMS = {
+  default = { lamps = true, headlamp = false },
+  great = { lamps = true, headlamp = true },
+}
+
+-- A map kind (Driver.lua) whose lamps are on, true, or off, false, whatever the clock and the
+-- weather; a kind not listed, the surface's or a day/night asteroid's, follows them.
+M.MAPS = { underground = true, night = true, day = false }
 
 -- The headlamp's fades in real ms, from off to full and back.
 M.FADE = { on = 350, off = 250 }
@@ -59,6 +71,10 @@ end
 
 -- facts:
 --   clock, minutes of the day; offset, the train's stagger; hours, as M.HOURS;
+--   map, the kind of map the train is on, as M.MAPS;
+--   storm, the minutes since the dust storm on the train's map began, nil with none; calm, the
+--   minutes since the last one ended, nil when unknown; storm_type, the game's type of that storm,
+--   as M.STORMS, nil when unknown;
 --   moving, whether the train runs;
 --   inside, the class of the tunnel, or the station the train stops at, the lead's lamps are in,
 --   nil on open track: a station it runs through counts as open track;
@@ -73,9 +89,21 @@ end
 -- own; fade, the headlamp's level before easing, and to, the level it fades toward, a fade in
 -- progress while they differ, both nil outside the headlamp's hours.
 function M.Decide(facts)
-  local lamps = Within(facts.clock, facts.hours.lamps, facts.offset)
-  -- The headlamp never shines on a train with dark windows.
-  local hours = lamps and Within(facts.clock, facts.hours.headlamp, facts.offset)
+  local offset = facts.offset
+  local lamps = M.MAPS[facts.map]
+  local hours = lamps
+
+  if lamps == nil then
+    -- A storm lights its lamps from the train's minute after its start to its minute after its end.
+    local storm = (facts.storm and facts.storm >= offset or facts.calm and facts.calm < offset)
+      and (M.STORMS[facts.storm_type] or M.STORMS.default)
+
+    lamps = storm and storm.lamps or Within(facts.clock, facts.hours.lamps, offset)
+    -- The headlamp never shines on a train with dark windows.
+    hours = lamps
+      and (storm and storm.headlamp or Within(facts.clock, facts.hours.headlamp, offset))
+  end
+
   local lamp = lamps and 100 or 0
   local inside = Kind(facts.inside)
   local ahead, behind = Kind(facts.ahead), Kind(facts.behind)
