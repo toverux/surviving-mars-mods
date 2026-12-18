@@ -52,6 +52,14 @@ const pins: [boolean, string][] = [
       + 'rebuild them from the new ones (art/payload.py UNITS)',
   ],
   [
+    /\bentity = "TrainCar"/.test(define(ENGINE, 'TrainCar'))
+      && /car_class = passenger and "TrainCarPassenger" or "TrainCar"/
+        .test(body(ENGINE, 'TrainEngine:GameInit')),
+    'a freight train\'s cars are no longer TrainCar units wearing the TrainCar entity, which the '
+      + 'dresser knows and leaves as drawn: name the new ones in KNOWN (mod/Code/Dresser.lua), or '
+      + 'they log as another mod\'s',
+  ],
+  [
     /place_unit\("TrainLocomotive"\)[\s\S]*car_class = passenger and "TrainCarPassenger"/
       .test(body(ENGINE, 'TrainEngine:GameInit'))
       && /train_units = false, -- [^\n]*the lead unit first/.test(file(ENGINE)),

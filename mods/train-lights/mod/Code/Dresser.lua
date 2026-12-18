@@ -260,48 +260,93 @@ local function Strip(unit)
   DoneObjects(doomed)
 end
 
--- The game's own entity of a unit, which a code reload may find wearing a lit one.
-local function Stock(unit)
-  return M.dressed[unit] or unit:GetEntity():match("^" .. TAG .. "_(%a+)_%a+$") or unit:GetEntity()
+-- Each train unit class, to the stock entities the mod knows on it, true where it has a lit copy.
+local KNOWN = {
+  TrainLocomotive = { TrainEngine = true },
+  TrainCarPassenger = { TrainCarPassenger = true },
+  TrainCar = { TrainCar = false },
+}
+
+-- The unknown entity names already logged, once each a session.
+M.unknown = {}
+
+-- Whether the unit has a lit copy: true, false for a known unit the mod never dresses, nil for an
+-- unknown one, likely another mod's model, logged once per entity name.
+local function Known(unit)
+  local stock = M.Stock(unit:GetEntity())
+  local known = KNOWN[unit.class] and KNOWN[unit.class][stock]
+
+  if known == nil and not M.unknown[stock] then
+    M.unknown[stock] = true
+
+    local locomotive = IsKindOf(unit, "TrainLocomotive")
+
+    M.Log(
+      "unknown train %s %s, likely another mod's: %s",
+      locomotive and "model" or "car model",
+      stock,
+      locomotive and "trains with it stay unlit"
+        or "these cars stay unlit, their train keeps its lamps"
+    )
+  end
+
+  return known
 end
 
 -- Puts variant on the unit, or its stock entity back with no variant; returns whether its entity
 -- changed. A dressed locomotive casts no shadow from lights, since its lamps sit inside their
 -- housings; an entity change puts the flag back on.
-local function Wear(unit, stock, variant, locomotive)
+local function Wear(unit, variant)
+  local stock = M.Stock(unit:GetEntity())
   local entity = variant and TAG .. "_" .. stock .. "_" .. variant
 
   if not entity or not IsValidEntity(entity) then
     entity = stock
-    M.dressed[unit] = nil
-  else
-    M.dressed[unit] = stock
   end
+
+  M.dressed[unit] = entity ~= stock or nil
 
   local changed = unit:GetEntity() ~= entity
   if changed then
     unit:ChangeEntity(entity)
   end
 
-  unit:SetCastLightShadow(not (locomotive and M.dressed[unit]))
+  if M.dressed[unit] and IsKindOf(unit, "TrainLocomotive") then
+    unit:SetCastLightShadow(false)
+  end
 
   return changed
 end
 
--- placed collects every object placed, which a failure deletes.
+-- placed collects every object placed, which a failure deletes. Returns true when the train
+-- steps aside: a locomotive is unknown, and nothing is placed.
 local function Dress(train, targets, placed)
   local units = train.train_units
   local head, tail = units[1].obj, units[#units].obj
   local repaint = false
+  local known = {}
+
+  for i, entry in ipairs(units) do
+    known[i] = Known(entry.obj)
+
+    if known[i] == nil and IsKindOf(entry.obj, "TrainLocomotive") then
+      return true
+    end
+  end
 
   -- An entity in a save without the mod loads as a grey cube: without the bracket, lights only.
+  -- A unit with no lit copy is left as drawn.
   if M.bracketed then
-    for _, entry in ipairs(units) do
+    for i, entry in ipairs(units) do
       local unit = entry.obj
-      local locomotive = IsKindOf(unit, "TrainLocomotive")
       local place = unit == head and "head" or unit == tail and "tail" or "car"
 
-      repaint = Wear(unit, Stock(unit), targets.variants[place], locomotive) or repaint
+      if known[i] then
+        repaint = Wear(unit, targets.variants[place]) or repaint
+      else
+        -- A unit another mod re-skinned since it was dressed is no longer the mod's.
+        M.dressed[unit] = nil
+      end
     end
   end
 
@@ -340,7 +385,7 @@ local function Undress(train)
 
     if IsValid(unit) then
       Strip(unit)
-      repaint = Wear(unit, Stock(unit)) or repaint
+      repaint = Wear(unit) or repaint
     end
   end
 
@@ -349,13 +394,18 @@ local function Undress(train)
   end
 end
 
--- Dresses the train for targets, or with no targets puts it back as the game draws it. A failure
--- puts the whole train back: it is all lit or all stock, never half. Returns whether it is dressed.
+-- Dresses the train for targets, or with no targets puts it back as the game draws it. A train
+-- stepping aside, and a failure, put the whole train back: it is all lit or all stock, never half.
+-- Returns whether the train wears targets, stepping aside included: only a failure is tried again.
 function M.Dress(train, targets)
   local placed = {}
-  local dressed = targets and M.Guard("dress", Dress, train, targets, placed)
+  local ok, aside = false, false
 
-  if not dressed then
+  if targets then
+    ok, aside = M.Guard("dress", Dress, train, targets, placed)
+  end
+
+  if not ok or aside then
     for _, obj in ipairs(placed) do
       if IsValid(obj) then
         DoneObject(obj)
@@ -365,9 +415,7 @@ function M.Dress(train, targets)
     M.Guard("undress", Undress, train)
   end
 
-  return dressed
+  return ok
 end
 
-if not M.Guard("glows", M.DefineGlows) then
-  M.disabled[#M.disabled + 1] = { what = "lens glows", why = "their particle preset failed" }
-end
+M.Guard("glows", M.DefineGlows)

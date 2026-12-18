@@ -7,6 +7,7 @@ Bare paths in this file start from `mods/train-lights/`.
 
 - **Dress**: what the mod puts on a train's units: a lit entity, palette, shadow flag, and attached lights and lens glows. **Undress** puts the game's own back.
 - **Lit entity**: a copy of a stock train entity, its mesh and material, with lit base colour and SI textures: the locomotive in five variants (`Head`, `HeadLow`, `HeadDim`, `Tail`, `Day`), the passenger car in one (`Lit`).
+- **Unknown**: a unit whose entity the mod has no lit copy of, read from the unit (`KNOWN`, `mod/Code/Dresser.lua`), likely another mod's model. An unknown locomotive makes its train **step aside**: nothing of the mod on it, tried again only when its targets change. An unknown car stays as drawn in a lit train. Each name is logged once a session.
 - **Bracket**: the wrapper on the game's `PersistGame` that saves each dressed unit in its stock entity, under a lit copy.
 - **Facts** and **targets**: what the driver knows of a train (the clock, its stagger offset) and what the decision makes of them (each lamp's level, each unit's variant). A new rule extends both, and the dresser applies targets alone.
 
@@ -15,11 +16,11 @@ Bare paths in this file start from `mods/train-lights/`.
 - `mod/Code/Save.lua`: the bracket, and `M.dressed`, the dressed units it brackets.
 - `mod/Code/Decision.lua`: facts to targets, pure: the lamps' hours and each train's stagger.
 - `mod/Code/Driver.lua`: the game's events to facts; it dresses a train when its targets change, and checks at load the game names the lamps read.
-- `mod/Code/Dresser.lua`: targets onto a train's units, all or nothing: the lamps' values, the lens glows' particle presets.
+- `mod/Code/Dresser.lua`: targets onto a train's units, all or nothing: the lamps' values, the lens glows' particle presets, the models it knows.
 - `mod/Code/Entities.lua`: each lit entity takes its stock entity's `EntityData`, without which it fades with distance.
-- `mod/Code/Core.lua`: the load banner.
+- `mod/Code/Core.lua`: `Validate`, which hooks and checks each feature's game names, then the load banner.
 - `art/payload.py`: builds the lit entities into the payload (`art/AGENTS.md`); `mod/metadata.lua`'s `entities` lists them, and the game loads them itself.
-- `smoke/load.lua`: the namespace and its banner, beside When Built's. `smoke/entities.lua`: the lit entities as the game loaded them. `smoke/decision.lua`: the hour edges and the stagger as a table. `smoke/line.lua` builds two stations, their track and a passenger train at each, which `smoke/dress.lua`, `save.lua` (the bracket inside a real in-memory save, a failure injected at each step), `clock.lua` (game speeds across dusk and dawn), `loaded.lua` (after a real save and load) and `clear.lua` (a train removed at night, then the line) use in turn.
+- `smoke/load.lua`: the namespace and its banner, beside When Built's. `smoke/entities.lua`: the lit entities as the game loaded them. `smoke/decision.lua`: the hour edges and the stagger as a table. `smoke/line.lua` builds two stations, their track and a passenger train at each, which `smoke/dress.lua`, `models.lua` (a freight line of its own, then unknown models), `faults.lua` (each hook target removed), `save.lua` (the bracket inside a real in-memory save, a failure injected at each step), `clock.lua` (game speeds across dusk and dawn), `loaded.lua` (after a real save and load) and `clear.lua` (a train removed at night, then the line) use in turn.
 - `bench/scene.lua`: the benchmark's scene, smoke's line and four more, its cases and the mod's states; `bench/bench.ts`: the cases' bars.
 - `checks/save.ts`: the game's save code the bracket rests on; `checks/lamps.ts`: the game rules the lamps rest on. Each pin's message says what to change.
 
@@ -35,6 +36,7 @@ A save holds no unit in a lit entity, only lit copies the game deletes on load, 
 - **Lights** are `DeleteOnLoadGame`: the game deletes them on load, with or without the mod.
 - **Copy**: while a save runs, a lit copy at 101% covers each stock unit, so the train shows no change but that size; it is `DeleteOnLoadGame`, and the unit's lens glows ride on it, since a particle system is saved with its parent and ignores `DeleteOnLoadGame`. The unit is saved with its stock shadow flag, the lights casting no shadow until the save ends.
 - **No wrapper** (`M.bracketed` false): the dresser changes no entity, and trains get lights alone.
+- **Re-skinned**: a dressed unit another mod gives its own entity keeps it, with the mod's lamps, until its train's next targets, when the train steps aside or the car is left; a save meanwhile holds that entity.
 - **Failures**: a unit failing to undress is saved lit, and loads without the mod as grey cubes; a copy failing leaves its unit stock on screen for the save; a unit failing to dress again shows stock until its next dress.
 
 `/smr-save-safety train-lights` runs the loads with:

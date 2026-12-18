@@ -159,6 +159,17 @@ function P.Watch(probe, timeout)
   end)
 end
 
+-- The mod log's lines holding text after line first, by default among the last 30.
+function P.Logged(text, first)
+  local count = 0
+
+  for i = (first or math.max(0, #ModMessageLog - 30)) + 1, #ModMessageLog do
+    count = count + (ModMessageLog[i]:find(text, 1, true) and 1 or 0)
+  end
+
+  return count
+end
+
 -- Deletes every object the helpers placed, a hub's drones first.
 function P.Clear()
   for _, obj in ipairs(P.objects) do

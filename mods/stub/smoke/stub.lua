@@ -166,12 +166,7 @@ Expect(
   M.failures["ConstructionSite.StubSmokeThrow"] == 1,
   "fallbacks: a throwing method's failure not recorded once"
 )
-local lines_logged = 0
-for i = logged + 1, #ModMessageLog do
-  if ModMessageLog[i]:find("Stub: ConstructionSite.StubSmokeThrow failed", 1, true) then
-    lines_logged = lines_logged + 1
-  end
-end
+local lines_logged = SmrPlay.Logged("Stub: ConstructionSite.StubSmokeThrow failed", logged)
 Expect(lines_logged == 1, "fallbacks: a throwing method logged " .. lines_logged .. " lines")
 
 M.failures["ConstructionSite.StubSmokeThrow"] = nil

@@ -5,7 +5,7 @@
 
 local M = TrainLights
 
--- Each dressed unit, to its stock entity.
+-- Each dressed unit, to true.
 M.dressed = setmetatable({}, weak_keys_meta)
 
 -- The lit look over the unit while it is stock, so a save shows no change; 101% hides the unit
@@ -30,8 +30,9 @@ end
 
 -- A stock unit blocks its lights, which sit inside their housings: they cast no shadow meanwhile.
 -- An entity change puts the stock shadow flag back. A glow left on the unit is saved with it: one
--- the copy failed to take goes, and the train is dressed again at the next update.
-local function Undress(unit, stock, undressed)
+-- the copy failed to take goes, and the train is dressed again at the next update. A unit another
+-- mod gave its own entity since it was dressed is saved in that one.
+local function Undress(unit, undressed)
   local saved = {
     lit = unit:GetEntity(),
     shadow = unit:GetCastLightShadow(),
@@ -69,7 +70,7 @@ local function Undress(unit, stock, undressed)
     light:SetCastShadows(false)
   end
 
-  unit:ChangeEntity(stock)
+  unit:ChangeEntity(M.Stock(saved.lit))
 end
 
 -- The lit entity goes back before the cover goes, so no frame shows neither.
@@ -94,9 +95,9 @@ end
 function M.Persist(persist, ...)
   local undressed = {}
 
-  for unit, stock in pairs(M.dressed) do
+  for unit in pairs(M.dressed) do
     if IsValid(unit) then
-      M.Guard("save undress", Undress, unit, stock, undressed)
+      M.Guard("save undress", Undress, unit, undressed)
     end
   end
 
@@ -125,6 +126,7 @@ end
 function M.BracketSaves()
   local def = CurrentModDef
   local persist = rawget(_G, "PersistGame")
+  M.bracketed = false
 
   if type(persist) ~= "function" then
     M.disabled[#M.disabled + 1] = { what = "save bracket", why = "PersistGame not in this game" }
@@ -146,5 +148,3 @@ function M.BracketSaves()
 
   M.bracketed = true
 end
-
-M.BracketSaves()

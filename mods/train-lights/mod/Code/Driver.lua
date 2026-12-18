@@ -10,6 +10,10 @@ M.trains = setmetatable({}, weak_keys_meta)
 -- Brings one train up to its targets at clock (minutes since midnight), the game's time when
 -- none is given. A train on another map keeps its facts only.
 function M.Update(train, clock)
+  if not M.lamps then
+    return
+  end
+
   local state = M.trains[train]
 
   if not state then
@@ -66,30 +70,36 @@ function M.Restart()
   M.UpdateAll()
 end
 
--- The game's names the lamps read: one missing turns them off, with one log line.
-for _, name in ipairs {
-  "GetTimeOfDay",
-  "DeleteOnLoadGame",
-  "PlaceParticles",
-  "TrainLocomotive",
-  "TrainEngine",
-} do
-  if rawget(_G, name) == nil then
-    M.disabled[#M.disabled + 1] = { what = "lamps", why = "no " .. name }
+-- Checks the game's names the lamps read, one missing turning them off, and hooks the train
+-- events, a missing target leaving its hook out; each a disabled entry.
+function M.HookTrains()
+  M.lamps = false
+
+  for _, name in ipairs {
+    "GetTimeOfDay",
+    "DeleteOnLoadGame",
+    "PlaceParticles",
+    "TrainLocomotive",
+    "TrainEngine",
+  } do
+    if rawget(_G, name) == nil then
+      M.disabled[#M.disabled + 1] = { what = "lamps", why = "no " .. name }
+
+      return
+    end
+  end
+
+  -- On a cold start the class is still its definition here, which already holds the field.
+  if TrainEngine.train_units == nil then
+    M.disabled[#M.disabled + 1] = { what = "lamps", why = "no TrainEngine.train_units" }
 
     return
   end
+
+  M.lamps = true
+  M.Hook("Train", "OnTrainComposed", "Compose", M.Guarded("compose", M.Update), M.After)
+  M.Hook("Train", "Done", "Remove", M.Guarded("remove", M.Forget), M.After)
 end
-
--- On a cold start the class is still its definition here, which already holds the field.
-if TrainEngine.train_units == nil then
-  M.disabled[#M.disabled + 1] = { what = "lamps", why = "no TrainEngine.train_units" }
-
-  return
-end
-
-M.Hook("Train", "OnTrainComposed", "Compose", M.Guarded("compose", M.Update), M.After)
-M.Hook("Train", "Done", "Remove", M.Guarded("remove", M.Forget), M.After)
 
 -- At hh:00 the game sends NewMinute before NewHour turns UIColony.hour (DayTime.lua, Colony.lua).
 function OnMsg.NewMinute(hour, minute)
@@ -103,10 +113,5 @@ function OnMsg.LightmodelChange(map)
 end
 
 function OnMsg.LoadGame()
-  M.Restart()
-end
-
--- A code reload finds the trains dressed by the code it replaces.
-if UIColony then
   M.Restart()
 end

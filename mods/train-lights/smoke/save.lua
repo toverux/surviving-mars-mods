@@ -3,7 +3,6 @@
 -- "<entity>+<copies><s> L<shadowed lights> G<glows>": its lit copies at 101%, s when it casts light
 -- shadows, the mod's lights casting shadows, and the mod's glows on it.
 --   reload     a reload putting the game's PersistGame back gets it wrapped again.
---   missing    no PersistGame: the bracket is off, with one disabled entry.
 --   bracketed  every unit stock, its shadow flag stock, under one copy that
 --              carries its glows, its lights shadowless, and every object of the mod deleted on
 --              load, inside the save; dressed as before after it, no copy left.
@@ -29,14 +28,6 @@ local function Expect(ok, what)
   end
 end
 
-local function Logged(text)
-  for i = #ModMessageLog, math.max(1, #ModMessageLog - 30), -1 do
-    if ModMessageLog[i]:find(text, 1, true) then
-      return true
-    end
-  end
-end
-
 Expect(M.bracketed, "bracketed: PersistGame is not wrapped")
 
 -- reload
@@ -50,18 +41,6 @@ PersistGame = StandIn
 M.BracketSaves()
 Expect(PersistGame ~= StandIn and PersistGame() == "stand-in", "reload: not wrapped again")
 PersistGame, def.persist_wrapper = wrapper, wrapper
-
--- missing
-PersistGame, def.persist_wrapper, M.bracketed = nil, nil, false
-local disabled = #M.disabled
-M.BracketSaves()
-Expect(not M.bracketed, "missing: bracketed")
-Expect(
-  #M.disabled == disabled + 1 and M.disabled[#M.disabled].what == "save bracket",
-  "missing: not disabled once"
-)
-M.disabled[disabled + 1] = nil
-PersistGame, def.persist_wrapper, M.bracketed = wrapper, wrapper, true
 
 local hour, minute = UIColony.hour, UIColony.minute
 UIColony.hour, UIColony.minute = 22, 0
@@ -107,7 +86,7 @@ end
 local DRESSED = Looks()
 local STOCK = {}
 for i, unit in ipairs(units) do
-  STOCK[i] = M.dressed[unit] .. "+1s L0 G0"
+  STOCK[i] = M.Stock(unit:GetEntity()) .. "+1s L0 G0"
 end
 
 -- The looks against want, but where other gives unit i's.
@@ -193,7 +172,7 @@ Expect(not err, "undress: the save failed: " .. tostring(err))
 Match("undress inside", seen, STOCK, { lead:GetEntity() .. "+1 L0 G0" })
 Match("undress after", Looks(), DRESSED)
 Expect(M.failures[context] == 1, "undress: not recorded once")
-Expect(Logged(context .. " failed"), "undress: no log line")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "undress: no log line")
 M.failures[context] = nil
 
 -- cover
@@ -209,7 +188,7 @@ Match("cover after", Looks(), DRESSED, { (DRESSED[1]:gsub("G%d+$", "G0")) })
 M.UpdateAll()
 Match("cover next update", Looks(), DRESSED)
 Expect(M.failures[context] == 1, "cover: not recorded once")
-Expect(Logged(context .. " failed"), "cover: no log line")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "cover: no log line")
 M.failures[context] = nil
 
 -- redress
@@ -227,7 +206,7 @@ err = Save("redress")
 Expect(not err, "redress: the save failed: " .. tostring(err))
 Match("redress after", Looks(), DRESSED, { "TrainEngine+0s L0 G0" })
 Expect(M.failures[context] == 1, "redress: not recorded once")
-Expect(Logged(context .. " failed"), "redress: no log line")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "redress: no log line")
 M.failures[context] = nil
 M.UpdateAll()
 Match("redress next update", Looks(), DRESSED)

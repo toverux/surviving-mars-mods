@@ -1,6 +1,5 @@
--- Smoke test: the dress on the fixture's two trains (smoke/line.lua), the clock set by hand while
--- the game is paused. A train's look reads "Head:6 Lit:0 Lit:0 Lit:0 Tail:3": each unit's variant
--- (its stock entity as "-") and how many lights and glows the mod attached to it.
+-- Smoke test: the dress on the fixture's two passenger trains (smoke/line.lua), the clock set by
+-- hand while the game is paused, each train's look as TrainLightsLook reads it.
 --   day, night   both trains, the palette and shadow flag right on each unit.
 --   edges        each hour edge at the train's own offset, all its units on the same tick.
 --   theme, skin  a colour theme and a skin changed while dressed, by day and at night, repaint it
@@ -29,35 +28,12 @@ local function Expect(ok, what)
   end
 end
 
-local function Logged(text)
-  for i = #ModMessageLog, math.max(1, #ModMessageLog - 30), -1 do
-    if ModMessageLog[i]:find(text, 1, true) then
-      return true
-    end
-  end
-end
-
 local function SetClock(minutes)
   UIColony.hour, UIColony.minute = minutes / 60 % 24, minutes % 60
   M.UpdateAll()
 end
 
-local function Look(train)
-  local looks = {}
-
-  for _, entry in ipairs(train.train_units) do
-    local unit, attached = entry.obj, 0
-
-    unit:ForEachAttach(function(obj)
-      attached = attached + (M.Ours(obj) and 1 or 0)
-    end)
-    looks[#looks + 1] = (unit:GetEntity():match("^TrainLights_%a+_(%a+)$") or "-")
-      .. ":"
-      .. attached
-  end
-
-  return table.concat(looks, " ")
-end
+local Look = TrainLightsLook
 
 local DAY = "Day:0 -:0 -:0 -:0 Day:0"
 local DUSK = "HeadLow:4 Lit:0 Lit:0 Lit:0 Tail:3"
@@ -169,7 +145,7 @@ Units("failure", trains[2])
 -- The count holds attached lights: the first train's four, and none of the second's.
 Expect(CurrentMap:MapCount("map", "SpotLight") == lights + 4, "failure: a light is left over")
 Expect(M.failures[context] == 1, "failure: not recorded once")
-Expect(Logged(context .. " failed"), "failure: no log line")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "failure: no log line")
 M.failures[context] = nil
 SetClock(22 * 60 + 1)
 Expect(Look(trains[2]) == NIGHT, "failure: not dressed again " .. Look(trains[2]))

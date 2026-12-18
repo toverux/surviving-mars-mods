@@ -45,18 +45,7 @@ for i, unit in ipairs(units) do
   Expect(not M.dressed[unit], "stored: unit " .. i .. " is still entered")
 end
 
-local other = HandleToObject[line.trains[1]]
-if other then
-  DoneObject(other)
-end
-
-for _, handle in ipairs(line.objects) do
-  local obj = HandleToObject[handle]
-  if obj then
-    DoneObject(obj)
-  end
-end
-MarkTrainNetworkDirty()
+TrainLightsClearLine(line)
 UIColony.hour, UIColony.minute = hour, minute
 TrainLightsLine = nil
 

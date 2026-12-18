@@ -26,14 +26,6 @@ local function Expect(ok, what)
   end
 end
 
-local function Logged(text)
-  for i = #ModMessageLog, math.max(1, #ModMessageLog - 30), -1 do
-    if ModMessageLog[i]:find(text, 1, true) then
-      return true
-    end
-  end
-end
-
 local function Titles(site)
   local titles, window = {}, XWindow:new({}, terminal.desktop)
 
@@ -75,7 +67,10 @@ overtime.toggle = toggle
 M.Validate()
 
 Expect(#M.disabled == 0, "gone: still disabled after restoring")
-Expect(Logged("disabled setting overtime: no Workplace:WhenBuiltNoSuchMethod"), "gone: no log line")
+Expect(
+  SmrPlay.Logged("disabled setting overtime: no Workplace:WhenBuiltNoSuchMethod") > 0,
+  "gone: no log line"
+)
 Expect(
   not titles[_InternalTranslate(T(701688904107, "Heavy Workload"))],
   "gone: its row is still there"
@@ -155,7 +150,7 @@ Expect(
   "failing: GetCopyParams did not return the game's table"
 )
 Expect(M.failures[context] == 1, "failing: not recorded once")
-Expect(Logged(context .. " failed"), "failing: no log line")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "failing: no log line")
 M.failures[context] = nil
 
 -- tag
@@ -181,7 +176,7 @@ Expect(
   "tag: the site's own value filled the tag"
 )
 Expect(M.failures[context] == 1, "tag: not recorded once")
-Expect(Logged(context .. " failed"), "tag: no log line")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "tag: no log line")
 M.failures[context] = nil
 DoneObject(site)
 
@@ -220,7 +215,7 @@ if row then
 
   Expect(M.Get(site, "priority"), "ctrl: the click did not set the clicked site")
   Expect(M.failures.broadcast == 1, "ctrl: not recorded once")
-  Expect(Logged("broadcast failed"), "ctrl: no log line")
+  Expect(SmrPlay.Logged("broadcast failed") > 0, "ctrl: no log line")
   M.failures.broadcast = nil
 end
 
@@ -249,7 +244,7 @@ Expect(
   built.birth_policy == BirthPolicy.Enabled and built.accept_colonists == true,
   "bad: garbage applied"
 )
-Expect(Logged('birth_policy="garbage" ignored'), "bad: no log line")
+Expect(SmrPlay.Logged('birth_policy="garbage" ignored') > 0, "bad: no log line")
 DoneObject(built)
 Expect(not next(M.failures), "bad: recorded a failure")
 
@@ -286,9 +281,12 @@ UIColony:UnlockUpgrade(AUTOMATION)
 
 Expect(known:IsUpgradeBeingConstructed(AI), "upgrades: a known id did not start")
 Expect(not known:IsUpgradeBeingConstructed(AUTOMATION), "upgrades: a locked id started")
-Expect(Logged("applied, skipped WhenBuiltNoSuchUpgrade"), "upgrades: the unknown id is not named")
+Expect(
+  SmrPlay.Logged("applied, skipped WhenBuiltNoSuchUpgrade") > 0,
+  "upgrades: the unknown id is not named"
+)
 Expect(not shaped:IsUpgradeBeingConstructed(AI), "upgrades: a queue of another shape applied")
-Expect(Logged(AI .. ' = "yes", } ignored'), "upgrades: no log line for the other shape")
+Expect(SmrPlay.Logged(AI .. ' = "yes", } ignored') > 0, "upgrades: no log line for the other shape")
 DoneObject(known)
 DoneObject(shaped)
 Expect(not next(M.failures), "upgrades: recorded a failure")

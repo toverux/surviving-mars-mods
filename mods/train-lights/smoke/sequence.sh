@@ -8,6 +8,10 @@ step decision
 step line
 sleep 3
 step dress
+step models
+sleep 3
+step models
+step faults
 step save
 step clock
 sleep 5

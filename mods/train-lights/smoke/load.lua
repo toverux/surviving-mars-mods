@@ -25,12 +25,6 @@ end
 -- banner
 Expect(type(M.banner) == "string", "banner: never logged")
 local first = "Train Lights: " .. tostring(M.banner):match("^[^\n]*")
-local logged = false
-for _, line in ipairs(ModMessageLog) do
-  if line:find(first, 1, true) then
-    logged = true
-  end
-end
-Expect(logged, "banner: not in the mod log under the mod's title")
+Expect(SmrPlay.Logged(first, 0) > 0, "banner: not in the mod log under the mod's title")
 
 return #lines == 0 and "PASS load" or "FAIL load\n" .. table.concat(lines, "\n")
