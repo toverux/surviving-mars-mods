@@ -28,7 +28,7 @@ Bare paths in this file start from `mods/train-lights/`.
 
 ## Commits
 
-Areas, scoped `train-lights/<area>`: `core`, `lamps` (`Code/Decision.lua`, `Driver.lua`, `Dresser.lua`), `entities` (`art/`, `Code/Entities.lua`), `save`, `store`, `smoke`, `bench`, `checks`, `agents` (this file).
+Areas, scoped `train-lights/<area>`: `core`, `lamps` (`Code/Decision.lua`, `Driver.lua`, `Dresser.lua`), `entities` (`art/`, `Code/Entities.lua`), `save`, `store`, `smoke`, `bench`, `testmap`, `checks`, `agents` (this file).
 
 ## Save safety
 
@@ -56,6 +56,26 @@ A save holds no unit in a lit entity, only lit copies the game deletes on load, 
 | day | 11.06 → 11.09 ms | +0.2% (±0.1%) | 12.59 → 12.59 ms | 0 | 15.8 → 15.7 ms |
 | night | 11.63 → 11.60 ms | −0.3% (±0.2%) | 13.12 → 13.07 ms | 0 | 18.2 → 19.4 ms |
 | dusk | 11.27 → 11.39 ms | +0.9% (±0.4%) | 15.25 → 15.54 ms | 67.7 µs (2.6 ms) | 19.8 → 20.3 ms |
+
+## Test map
+
+`game.sh testmap train-lights` builds it, `TrainLightsTestMap` its save (`docs/agents/game.md`, Test maps). Each scene is one lighting case, `testmap/sceneNN.lua`, its stations named `S<n> <what>`:
+
+| # | Scene | Proves |
+|---|---|---|
+| 1 | Train Station to Train Station, 30 hexes straight | Beam, low lamps, stop and reversal at an open-air station |
+| 2 | Three Train Stations, the train serving the two ends | Pass-through keeps the lights on |
+| 3 | As 2, the middle station switched off | The known limit: dims on approach, then relights |
+| 4 | Large Train Station | Its platform and glow |
+| 5 | Freight Station to Freight Station | Freight locomotives, cargo cars |
+| 6 | Dome Terminal, straight approach | The 3-hex rule, tail glow dropped in the tube |
+| 7 | Dome Terminal behind two hairpins | Distance measured along the track |
+| 8 | Single track, two trains, a passing loop | A train standing on open track, two trains meeting |
+| 9 | Tunnel pair on the surface | Headlamp at the portal, whether the tail glow leaks |
+| 10 | Surface station to underground station, cross-map tunnel | The crossing, both directions: one train at a time, as the line is single track |
+| 11 | A line entirely underground | Lamps always on underground |
+| 12 | Ten trains on parallel tracks | Each train switching on its own minute |
+| 13 | A line past a lit dome and buildings, then at a factory wall | Lamps against other light, a beam on a wall |
 
 ## Decisions
 
