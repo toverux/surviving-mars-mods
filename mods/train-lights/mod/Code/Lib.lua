@@ -94,8 +94,9 @@ end
 -- leaves the hook out, as a hook problem.
 
 -- Wraps class_name's method once, by wrap(original, hook), and sets the hook it calls to fn.
--- hook(...) calls the hook stored on the class at call time. Returns its key on the class, or nil
--- when the method is missing.
+-- hook(...) calls the hook stored on the class at call time, if any: a save restores a thread
+-- inside a wrapper even when loaded without the mod, its hooks then gone. Returns its key on the
+-- class, or nil when the method is missing.
 function M.Hook(class_name, method, name, fn, wrap)
   local class = rawget(_G, class_name)
   if type(class) ~= "table" or type(class[method]) ~= "function" then
@@ -106,7 +107,10 @@ function M.Hook(class_name, method, name, fn, wrap)
   local key = CurrentModId .. name
   if not class[key] then
     class[method] = wrap(class[method], function(...)
-      return rawget(_G, class_name)[key](...)
+      local hook = rawget(_G, class_name)[key]
+      if hook then
+        return hook(...)
+      end
     end)
   end
 
@@ -116,13 +120,18 @@ function M.Hook(class_name, method, name, fn, wrap)
 end
 
 -- A wrap for M.Hook that calls the hook with the method's arguments once the original returns, and
--- returns the original's results.
+-- returns the original's results. A save persists a game-time thread yielding inside the original
+-- with this frame, where a C function such as table.pack cannot be saved: only Lua values wait
+-- across the call.
 function M.After(original, hook)
-  return function(...)
-    local results = table.pack(original(...))
-    hook(...)
+  local function Pass(args, ...)
+    hook(table.unpack(args, 1, args.n))
 
-    return table.unpack(results, 1, results.n)
+    return ...
+  end
+
+  return function(...)
+    return Pass(table.pack(...), original(...))
   end
 end
 
