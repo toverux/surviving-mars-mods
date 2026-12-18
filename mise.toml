@@ -23,7 +23,7 @@ run = ["mise self-update", "mise up --interactive --bump"]
 # A task taking [mod] (a folder name under mods/) acts on that mod, or on every mod with none.
 
 [tasks."check"]
-description = "Verify read-only, no game running: the language tables, Lua formatting, the store texts, the shared library's copies, each mod's own checks (mods/<mod>/checks/), its generated payload."
+description = "Verify read-only, no game running: the language tables, Lua formatting, the store texts, the shared library's copies, the root's and each mod's own checks (dev/checks/, mods/<mod>/checks/), its generated payload."
 usage = 'arg "[mod]" help="A folder name under mods/; every mod when omitted."'
 run = [
   "mise check:strings ${usage_mod:-}",
@@ -55,9 +55,9 @@ usage = 'arg "[mod]"'
 run = "bun tools/lib.ts --check ${usage_mod:-}"
 
 [tasks."check:own"]
-description = "Runs each mod's own checks, every mods/<mod>/checks/*.ts (When Built's: the infopanel buttons, the game rules the rows or Ctrl+click mirror)."
+description = "Runs the root's checks on the game rules the shared tooling copies (dev/checks/*.ts), then each mod's own, every mods/<mod>/checks/*.ts (When Built's: the infopanel buttons, the game rules the rows or Ctrl+click mirror)."
 usage = 'arg "[mod]"'
-run = "bun tools/mods.ts ${usage_mod:-} >/dev/null || exit; status=0; for check in mods/${usage_mod:-*}/checks/*.ts; do [ -e \"$check\" ] || continue; bun \"$check\" || status=1; done; exit $status"
+run = "bun tools/mods.ts ${usage_mod:-} >/dev/null || exit; status=0; for check in dev/checks/*.ts mods/${usage_mod:-*}/checks/*.ts; do [ -e \"$check\" ] || continue; bun \"$check\" || status=1; done; exit $status"
 
 [tasks."check:payload"]
 description = "Fails, with one line, on a mod's generated payload (mods/<mod>/art/payload.py, from the game's packs) that is missing, half-built or stale: `mise build` makes it."

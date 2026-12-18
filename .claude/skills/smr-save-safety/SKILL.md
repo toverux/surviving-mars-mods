@@ -23,10 +23,9 @@ Keep the scratch scripts in `/tmp`; placement traps are in [`docs/solutions/test
 ## 2. A save loaded without the mod
 
 1. `game.sh fixture`, run the current stage, `game.sh save <name>`.
-2. Disable the mod from the bridge: `d = g_ModManager:GetAllModData("<ModId>")[1]`, `g_ModManager.active_playset:SetModEnabled(d, false)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread. The playset persists once that call returns: wait for it, then restart.
-3. `game.sh load` times out on this save, as `LoadGame` waits on the missing-mod question: run `LoadGame` in a real-time thread that prints a marker instead.
-4. The question is a `PopupNotification` in `GetLoadingScreenDialog()`: `game.sh shot` it, then its `Close(1)` picks Load anyway. Wait for the marker.
-5. Done when the mod's **without the mod** condition holds and `game.sh errors` is empty.
+2. Disable the mod from the bridge: `d = g_ModManager:GetAllModData("<ModId>")[1]`, `g_ModManager.active_playset:SetModEnabled(d, false)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread. It waits on the game's restart question, a `ModManagerPromptQuestion` on `terminal.desktop`: `Close("cancel")` it. The playset persists once that call returns: wait for it, then restart.
+3. `game.sh load` the save: the bridge skips the missing-mod question, and the log names the mod after `Load anyway`.
+4. Done when the mod's **without the mod** condition holds and `game.sh errors` is empty.
 
 ## 3. Restore
 

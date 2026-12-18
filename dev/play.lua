@@ -34,10 +34,6 @@ function P.Begin(speed)
   Game.game_rules = Game.game_rules or {}
   table.change(Game.game_rules, "SmrPlay", { NoDisasters = true })
 
-  while Dialogs.PopupNotification do
-    Dialogs.PopupNotification:Close()
-  end
-
   SetGameSpeed(speed or 4)
 end
 

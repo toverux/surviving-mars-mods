@@ -44,12 +44,6 @@ local function Start()
     return "not in game after generation"
   end
 
-  Sleep(2000)
-  while GetDialog("PopupNotification") do
-    GetDialog("PopupNotification"):Close(1)
-    Sleep(100)
-  end
-
   local dome = PlaceConstructionSite(UICity, "DomeBasic", point(300000, 520000), 0)
   dome:Complete(true)
   SetGameSpeed("pause")

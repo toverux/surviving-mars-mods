@@ -149,6 +149,69 @@ function OnMsg.CurrentMapChangeDone()
   end)
 end
 
+-- An agent drives the game unattended: a popup never waits for an answer. Each takes its last
+-- choice the moment it would show, the one Escape picks in the game's own popup (Close, OK), and
+-- its title and text go to the log for the agent to read. The game's own unattended mode
+-- (config.NoUserInteraction) takes the first choice instead, which can act (open the Planetary
+-- View), so this follows its path with the last. Under that mode, which the play harness sets,
+-- WaitPopupNotification returns the first choice itself, so the game's own path answers.
+local function PopupText(text, context)
+  local ok, english = pcall(_InternalTranslate, text, context)
+  return ok and english or tostring(text)
+end
+
+local GameShowPopupNotification = ShowPopupNotification
+
+SetGlobal("ShowPopupNotification", function(preset, params, persistable, parent, callback)
+  if config.NoUserInteraction then
+    return GameShowPopupNotification(preset, params, persistable, parent, callback)
+  end
+
+  local suppressed = g_Tutorial and g_Tutorial.SuppressedPopups
+  if preset and suppressed and suppressed[preset] then
+    return
+  end
+
+  local context = _GetPopupNotificationContext(preset, params or {}, persistable)
+  if preset and context.show_once then
+    if g_ShownPopupNotifications[preset] then
+      return
+    end
+
+    g_ShownPopupNotifications[preset] = true
+  end
+
+  context.callback = context.callback or callback
+  context.async_signal = context.async_signal or {}
+  local last = 1
+  while (context["choice" .. (last + 1)] or "") ~= "" do
+    last = last + 1
+  end
+
+  local title, text = PopupText(context.title, context), PopupText(context.text, context)
+  print("[DevBridge] popup", preset, title, text)
+  local func = context["choice" .. last .. "_func"]
+  if func and func ~= empty_func then
+    procall(func, context, nil)
+  end
+
+  -- As the popup's choice and close do: the callback, then the signal WaitPopupNotification waits
+  -- on, from a thread, so the caller is waiting by then.
+  CreateRealTimeThread(function()
+    if context.callback then
+      procall(context.callback, last, context)
+    end
+
+    Msg(context.async_signal, last)
+  end)
+
+  return nil, context.async_signal, nil
+end)
+
+-- The question a save's missing or disabled mods raise on load is a popup whose last choice is not
+-- "Load anyway": the game's own switch loads anyway, its warning logged after "Load anyway".
+config.SkipPromptLoadAnyway = true
+
 -- A Lua error whose stack runs through a mod raises a "Mod Flagged" popup, once per mod. Every
 -- error in Lua the bridge runs has it on its stack, so it is marked as reported already.
 local reported = ReportedMods or {}
