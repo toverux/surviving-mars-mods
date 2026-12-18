@@ -17,7 +17,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `load [save]`, `save [name]` (overwrites; both default to `SmrTest`).
   - `reload <mod>`: re-runs its `mod/` in place, reopens the infopanel.
   - `fixture`: new game, fixed seed, a dome: what smoke needs.
-  - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, after its generated payload's check (`mise check:payload`), which skips its steps with one FAIL line, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it. Smoke runs on the running game, so a step that removes a game global puts it back even when it throws.
+  - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, after its generated payload's check (`mise check:payload`), which skips its steps with one FAIL line, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it, and its error text holds the word `injected`, which the log step of `verify` lets through. Smoke runs on the running game, so a step that removes a game global puts it back even when it throws.
   - `verify [mod]`: `mise build`, `mise check`, cold restart, the links and no store copy of a repo mod enabled in the game, fixture, smoke, a log free of every mod's errors. A store copy loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe.
   - `link [mod [payload]]`: links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone.
   - `errors`, `dismiss` (closes popups that pause the game), `log [regex]`.
@@ -33,6 +33,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 - Close the game with `game.sh stop` once your work no longer needs it, under the rule above.
 - A new local mod is discovered only at startup. From the bridge, with `d = g_ModManager:GetAllModData(id)[1]`: `g_ModManager:SubscribeMod(d)`, `g_ModManager.active_playset:SetModEnabled(d, true)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread, which loads it live.
 - Test saves are throwaway; use cheats (`PlaceConstructionSite`, `site:Complete(true)`, unlocks). Delete what a test builds before `game.sh save`, a deleted hub's drones too (`OrphanDrone` label): hundreds of them stall the game for minutes whenever buildings complete.
+- A save keeps every mod it was ever saved with (`SavegameMeta.active_mods` only grows): to drop one, remove its entry in game, then save.
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
 - A Lua error in a mod raises a popup that pauses the game: `game.sh dismiss`. Reloading DevBridge kills it: restart instead. The bridge has no `MapForEach`: iterate `UICity.labels`, or query through `CurrentMap:` (`CurrentMap:MapCount(...)`), which counts attached SpotLights too.
 - The game log is buffered: a `print` lands after `FlushLogFile()`.
