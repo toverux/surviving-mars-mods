@@ -4,8 +4,8 @@ How every mod's work runs in the game: the bridge, `game.sh`, and the rules of t
 
 ## The bridge
 
-The bridge is `dev/DevBridge/` (mod `SmrDevBridge`) with `tools/sm.ts`: the dev-only mod runs the Lua `sm.ts` sends, with developer mode on (`Platform.cheats`: dev menu, console), and holds the dev-only building templates smoke places (`DevDepot.lua`). Never publish it.
-Beside it, `dev/fixture.lua` is the new game `game.sh fixture` starts, `dev/play.lua` the play harness (`SmrPlay`: game time with no popup pause or disaster, scene helpers, `SmrPlay.Logged` counting mod-log lines, a watch streaming state changes to the log) that `game.sh smoke` runs under and `/smr-play` drives, and `dev/release.lua` the bridge side of `/smr-release <mod>`, uploading through the game's Mod Editor.
+The bridge is `dev/DevBridge/` (mod `SmrDevBridge`) with `tools/sm.ts`: the dev-only mod runs the Lua `sm.ts` sends, with developer mode on (`Platform.cheats`: dev menu, console). A send's globals outlive it until the game quits, so a script sent again starts its tables fresh (`X = {}`, not `X = X or {}`). It answers every popup with its last choice (Close, OK) as it would show, logged as `[DevBridge] popup`, and skips a save's missing-mod question, its warning logged after `Load anyway`. Under the play harness the game answers popups itself, with its first choice and no log line. The bridge holds the dev-only building templates smoke places (`DevDepot.lua`). Never publish it.
+Beside it, `dev/fixture.lua` is the new game `game.sh fixture` starts, `dev/testmap/` the test map builder (Test maps), `dev/play.lua` the play harness (`SmrPlay`: game time with no popup pause or disaster, scene helpers, `SmrPlay.Logged` counting mod-log lines, a watch streaming state changes to the log) that `game.sh smoke` runs under and `/smr-play` drives, and `dev/release.lua` the bridge side of `/smr-release <mod>`, uploading through the game's Mod Editor.
 
 ## Commands
 
@@ -17,10 +17,11 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `load [save]`, `save [name]` (overwrites; both default to `SmrTest`).
   - `reload <mod>`: re-runs its `mod/` in place, reopens the infopanel.
   - `fixture`: new game, fixed seed, a dome: what smoke needs.
+  - `testmap <mod> [step...]`: builds the mod's test map from a new game (Test maps), printing each step, then `done` with each step's time; step names run only those steps, on the map as it stands.
   - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, after its generated payload's check (`mise check:payload`), which skips its steps with one FAIL line, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it, and its error text holds the word `injected`, which the log step of `verify` lets through. Smoke runs on the running game, so a step that removes a game global puts it back even when it throws.
   - `verify [mod]`: `mise build`, `mise check`, cold restart, the links and no store copy of a repo mod enabled in the game, fixture, smoke, a log free of every mod's errors. A store copy loads beside the link, and smoke alone misses it: disable it from the bridge with `SetModEnabled(d, false)`, never unsubscribe.
   - `link [mod [payload]]`: links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone.
-  - `errors`, `dismiss` (closes popups that pause the game), `log [regex]`.
+  - `errors`, `dismiss` (closes message boxes: Mod Flagged), `log [regex]`.
   - `watch file.lua`: runs a file starting `SmrPlay.Watch`, prints its lines until it ends: run it under Monitor.
   - `shot [name] [panel]`: prints a JPEG's path; `panel` crops the infopanel.
 - `bun tools/bench.ts <mod>`: what the mod costs a frame, on against off in its `bench/` scene. On mains only; it pins the CPU and lifts the frame cap, and puts both back on any exit, a killed run's on the next start. Its options are in its header.
@@ -35,8 +36,28 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 - Test saves are throwaway; use cheats (`PlaceConstructionSite`, `site:Complete(true)`, unlocks). Delete what a test builds before `game.sh save`, a deleted hub's drones too (`OrphanDrone` label): hundreds of them stall the game for minutes whenever buildings complete.
 - A save keeps every mod it was ever saved with (`SavegameMeta.active_mods` only grows): to drop one, remove its entry in game, then save.
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
-- A Lua error in a mod raises a popup that pauses the game: `game.sh dismiss`. Reloading DevBridge kills it: restart instead. The bridge has no `MapForEach`: iterate `UICity.labels`, or query through `CurrentMap:` (`CurrentMap:MapCount(...)`), which counts attached SpotLights too.
+- A Lua error in a mod raises a Mod Flagged message box: `game.sh dismiss`. Reloading DevBridge kills it: restart instead. The bridge has no `MapForEach`: iterate `UICity.labels`, or query through `CurrentMap:` (`CurrentMap:MapCount(...)`), which counts attached SpotLights too.
 - The game log is buffered: a `print` lands after `FlushLogFile()`.
 - Jump the clock with `Colony.hour` and `RestartGlobalGameTimeThread("DateTimeThread")`: `SetTimeOfDay(hour, 0)` crashes the game, its second argument being the hour's length. After a jump the lightmodel can keep its previous phase: jump to before the phase change and run game time through it.
 - A mod's generated payload (`mise build`) loads at the game's start: restart after a rebuild.
 - `dxvk.conf` beside `Mars.exe` caps the game at 15 fps to keep the laptop cool; write it again after a Steam validate.
+
+## Test maps
+
+A mod's test map is a new game on flat bare ground with no wear, no needs, every tech and building unlocked, an underground, then the mod's scenes: `dev/testmap/` holds the steps (`build.lua`) and the helpers (`lib.lua`, `SmrMap`), `mods/<mod>/testmap/*.lua` the scenes, each setting `SmrMap.Scenes[n]`; the mod's `AGENTS.md` says what each scene proves.
+
+- The recipe is the map's source and the save `<ModId>TestMap` its cache: whenever you need a clean map, run `game.sh testmap <mod>` (2 to 4 minutes) and `game.sh save <ModId>TestMap` over the old one, no backup. No map or save file is committed.
+- The map holds no units. A test places the trains it needs from a station's reserve of 5 (`station:PlaceTrain`), and deletes them before a save. Every building is off the grids and its inputs (`SmrMap.Supplied`); the hubs have no drones.
+- A dust storm under the No Disasters rule: `CheatDustStorm("normal", "DustStorm_VeryLow")` starts one once game time runs, `StopDustStorm()` ends it on the next tick.
+
+Game facts a scene runs into:
+
+- The playable border comes from the map preset on every load: it cannot be removed.
+- Researching the breakthroughs spawns deposits, anomalies and their markers: clear after the research.
+- A Drone Hub spawns its starting drones on the first game tick, whatever `starting_drones` says. The UI caps a hub's radius at 50, and drones keep within 1 km of their hub (`const.DroneRestrictRadius`) whatever its radius.
+- Underground, `CaveInRubble`, `TunnelBlockerRubble`, `JumboCave` and `CaveOfWonders` are buildings: a clear that keeps buildings deletes them by name.
+- An Elevator snaps to a new passage only a moment after the passage is placed, and places a linked site on the other map (`linked_obj`): complete both.
+- `CheatCompleteAllConstructions` covers only the map in view: complete each loaded map's sites with `CompleteBuildConstructionSite`.
+- Building underground needs the view there (`ChangeCurrentMapSlot`); the tunnel tool switches it itself between its two clicks. Underground, only the ground within 27 hexes of the Elevator and of each Light Tripod is revealed.
+- A cross-map tunnel's underground end needs its model's "Underground" spots, 4.5 hexes behind it and up to 19 m high, buried in rock (`SmrMap.Wall`).
+- A producer's `consumption_amount` divides its production: never set it to 0; `consumption_resource_type = "no_consumption"` stops its consumption.

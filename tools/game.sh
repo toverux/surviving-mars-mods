@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Drives Surviving Mars: Relaunched (Steam appid 3215050, Proton) for dev runs; the commands are
 # described in docs/agents/game.md and the usage line at the bottom. dismiss closes message boxes
-# ("Mod Flagged" after a mod Lua error) and story popups, and releases the pause a popup closed by
-# code leaves behind. A [mod] argument is a folder name under mods/ (tools/mods.ts): that mod, or
-# every mod with none.
+# ("Mod Flagged" after a mod Lua error). A [mod] argument is a folder name under mods/
+# (tools/mods.ts): that mod, or every mod with none.
 set -euo pipefail
 
 APPID=3215050
@@ -199,6 +198,33 @@ fixture() {
   return 1
 }
 
+# Builds $1's test map from a new game (docs/agents/game.md, Test maps): sends dev/testmap/lib.lua,
+# the mod's testmap/*.lua scenes and dev/testmap/build.lua, then prints SmrMapBuild.step as it
+# changes until it ends. Step names after the mod run only those steps, on the map as it stands.
+testmap() {
+  need_mod "${1:-}"
+  local mod="$1" only="" step last=""
+  shift
+
+  [ -d "$MODS/$mod/testmap" ] || { echo "no test map: mods/$mod/testmap" >&2; return 1; }
+  [ $# -gt 0 ] && only="SmrMapBuild_Only = { $(printf '"%s", ' "$@") }"
+  { echo "$only"; cat "$ROOT/dev/testmap/lib.lua" "$MODS/$mod"/testmap/*.lua \
+    "$ROOT/dev/testmap/build.lua"; } | bun "$HERE/sm.ts" - >/dev/null
+
+  # A bridge call can go unanswered while the new game loads.
+  for _ in $(seq 1 300); do
+    sleep 2
+    step="$(timeout 15 bun "$HERE/sm.ts" 'return SmrMapBuild and SmrMapBuild.step' 2>/dev/null \
+      | tail -1 || true)"
+    step="${step#\"}"; step="${step%\"}"
+    [ -n "$step" ] && [ "$step" != "$last" ] && { echo "$step"; last="$step"; }
+    case "$step" in done*) return 0 ;; failed*) return 1 ;; esac
+  done
+
+  echo "test map timed out" >&2
+  return 1
+}
+
 # Lines of the newest log that report a mod failure: a mod's own (its title then "failed"), or a
 # [LUA ERROR] whose stack runs through Mod/<ModId>/, except the injected ones of smoke's faults.
 mod_errors() {
@@ -301,9 +327,6 @@ dismiss() {
       local w = terminal.desktop[i]
       if w.class == "StdMessageDialog" then w:Close("ok") n = n + 1 end
     end
-    while Dialogs.PopupNotification do Dialogs.PopupNotification:Close() n = n + 1 end
-    local reasons = {} for k in pairs(PauseReasons) do reasons[#reasons + 1] = k end
-    for _, k in ipairs(reasons) do if type(k) == "table" and k.window_state == "destroyed" then Resume(k) end end
     return n'
 }
 
@@ -353,6 +376,7 @@ case "${1:-}" in
   save) save_game "${2:-}" ;;
   reload) reload "${2:-}" ;;
   fixture) fixture ;;
+  testmap) shift; testmap "$@" ;;
   smoke) smoke "${2:-}" ;;
   watch) watch "$2" ;;
   verify) verify "${2:-}" ;;
@@ -362,7 +386,7 @@ case "${1:-}" in
   log) log "${2:-}" ;;
   shot) shot "${2:-}" "${3:-}" ;;
   *)
-    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|smoke [mod]|watch file.lua|verify [mod]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
+    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod]|watch file.lua|verify [mod]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
     exit 2
     ;;
 esac

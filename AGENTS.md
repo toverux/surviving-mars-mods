@@ -37,10 +37,10 @@ Bars every change is held to, in a review as much as in the work:
 - `mods/<mod>/`: one mod, its folder name the `<mod>` every tool takes.
   - `manifest.json`: its string-id block (`stringBlock`, nine digits under the repo's `594802`).
   - `mod/`: its payload, linked as `Mods/<ModId>` and uploaded; its `metadata.lua` gives the id and title the tools read, and lists its code files in load order.
-  - `smoke/`: its in-game test, `sequence.sh` the steps `game.sh smoke` runs. `checks/*.ts`: its own `mise check` checks. `bench/`: its benchmark, where it has one (`docs/agents/game.md`).
+  - `smoke/`: its in-game test, `sequence.sh` the steps `game.sh smoke` runs. `checks/*.ts`: its own `mise check` checks. `bench/`: its benchmark, `testmap/`: its test map's scenes, where it has them (`docs/agents/game.md`).
   - `art/`: the scripts behind every image in `mod/Images/`. `store/`: the store page texts; edit them, not their copy in `mod/metadata.lua`.
-  - `README.md`; `.claude/skills/`: its own skills; `AGENTS.md`: what the mod is, then its Glossary, Structure, Commits, Code, Save safety, Benchmark, Decisions and After a game update (the steps `/smr-game-update` runs for it) sections, each only where the mod has some.
-- `dev/`: the bridge (`DevBridge/`, mod `SmrDevBridge`, never published), the fixture, the play harness and the release driver (`docs/agents/game.md`).
+  - `README.md`; `.claude/skills/`: its own skills; `AGENTS.md`: what the mod is, then its Glossary, Structure, Commits, Code, Save safety, Benchmark, Test map, Decisions and After a game update (the steps `/smr-game-update` runs for it) sections, each only where the mod has some.
+- `dev/`: the bridge (`DevBridge/`, mod `SmrDevBridge`, never published), the fixture, the test map builder (`testmap/`), the play harness and the release driver (`docs/agents/game.md`); `checks/`: the `mise check` pins of game rules the bridge and harness copy.
 - `lib/`: the shared library's source, which every mod ships a copy of (`docs/agents/code.md`).
 - `tools/`: the shared tools, each taking a `<mod>` (`mods.ts` reads a mod's facts), and `game-source.ts`, the game's Lua source a mod's `checks/` pin rules against. `art/`: the game-pack scripts every mod's art reads from, and the capture tools its store images start from.
 - `docs/adr/`, `docs/solutions/`: decisions and learnings, a record about one mod naming its folder in its `area`; search them before diagnosing or re-deciding. `docs/agents/`: the docs this file points at, and `cantrips-loop.md`, where the cantrips skills keep specs and tickets.
@@ -59,7 +59,7 @@ Outside the repo:
 - `mise build [mod]`: a mod's generated payload, `mods/<mod>/art/payload.py` built from the game's packs into `mod/` and kept out of git; a no-op while current, and `mise check` fails until it is. Smoke checks it, `verify` builds it.
 
 Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
-A commit message is a Conventional Commit, scoped `<mod>/<area>` inside one mod, the areas listed in its `AGENTS.md`, and `<mod>` alone across several of its areas or outside them (its README). A shared thing takes a root scope: `tools`, `bridge`, `play`, `smoke` (the harness), `lib`, `art` (the game-pack scripts and capture tools), `agents` (the root agent files and docs, skills, loop config). A commit spanning mods, or a mod and the root, is scopeless; so is a root README, ADR or solution change, a `docs:`.
+A commit message is a Conventional Commit, scoped `<mod>/<area>` inside one mod, the areas listed in its `AGENTS.md`, and `<mod>` alone across several of its areas or outside them (its README). A shared thing takes a root scope: `tools`, `bridge`, `play`, `testmap` (the builder), `smoke` (the harness), `lib`, `art` (the game-pack scripts and capture tools), `agents` (the root agent files and docs, skills, loop config). A commit spanning mods, or a mod and the root, is scopeless; so is a root README, ADR or solution change, a `docs:`.
 A release (upload to the stores): `/smr-release <mod>`, which only the user can run.
 
 ## Save safety
