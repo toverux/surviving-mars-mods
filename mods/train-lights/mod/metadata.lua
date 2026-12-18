@@ -10,7 +10,6 @@ return PlaceObj('ModDef', {
 	'entities', {
 		"TrainLights_TrainEngine_Head",
 		"TrainLights_TrainEngine_HeadLow",
-		"TrainLights_TrainEngine_HeadDim",
 		"TrainLights_TrainEngine_Tail",
 		"TrainLights_TrainEngine_Day",
 		"TrainLights_TrainCarPassenger_Lit",

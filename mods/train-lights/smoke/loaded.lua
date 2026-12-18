@@ -1,6 +1,8 @@
 -- Smoke test: after a save taken at night (smoke/clock.lua) and its load, each fixture train
 -- (smoke/line.lua) is dressed again: one set of lights and glows, its shadow flags right, every
--- unit entered once, and the same stagger offset as before the save.
+-- unit entered once, and the same stagger offset as before the save. The first, saved fading out
+-- while held on its run, is lit in full with no fade in progress; smoke/motion.lua's train, saved
+-- standing at a platform, has its headlamp dark.
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -17,6 +19,16 @@ local function Expect(ok, what)
     lines[#lines + 1] = what
   end
 end
+
+M.FADE.off = line.fade_off or M.FADE.off
+Expect(not next(M.fading), "a fade is in progress after the load")
+
+local motion = TrainLightsMotion
+local parked = motion and HandleToObject[motion.trains[1]]
+Expect(
+  parked and TrainLightsLook(parked):match("^HeadLow:4 Lit:0 Lit:0 Lit:0 Tail:3$"),
+  "the train at its platform: " .. tostring(parked and TrainLightsLook(parked))
+)
 
 for i, handle in ipairs(line.trains) do
   local train = HandleToObject[handle]

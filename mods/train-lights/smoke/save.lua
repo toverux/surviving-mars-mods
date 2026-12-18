@@ -12,6 +12,8 @@
 --   redress    the lead failing is one failure and one log line; it ends stock, the rest dressed,
 --              and the next update dresses its train again.
 --   persist    an error in the serialisation comes back; all end dressed, no copy left.
+--   faded      the first train fading out, the second standing: saved as bracketed, each as it
+--              was after, the fade still running.
 -- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = TrainLights
@@ -217,6 +219,32 @@ err = Save("persist", function()
 end)
 Expect(tostring(err):find("injected persist failure", 1, true), "persist: the save's error is lost")
 Match("persist after", Looks(), DRESSED)
+
+-- faded
+local slow = M.FADE.off
+M.FADE.off = 60000
+for _, train in ipairs(trains) do
+  M.Moved(train, false)
+end
+M.trains[trains[2]].fade = 0
+M.Update(trains[2])
+M.trains[trains[1]].fade = 50
+M.Update(trains[1])
+
+local FADED = Looks()
+err, seen, gone = Save("faded")
+Expect(not err, "faded: the save failed: " .. tostring(err))
+Match("faded inside", seen, STOCK)
+Expect(gone, "faded: an object of the mod is kept on load")
+Match("faded after", Looks(), FADED)
+Expect(
+  M.fading[trains[1]] and M.trains[trains[1]].fade == 50 and not M.fading[trains[2]],
+  "faded: the fade stopped"
+)
+M.FADE.off = slow
+for _, train in ipairs(trains) do
+  M.Moved(train, true)
+end
 
 config.DisableErrorReporting = reporting
 

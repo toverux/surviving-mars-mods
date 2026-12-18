@@ -33,10 +33,9 @@ SCRIPTS = [__file__, hgrm.__file__, fpk.__file__, dds.__file__]
 SHOWN = os.path.relpath(PAYLOAD, ROOT)
 
 # Each unit: the game's material, and the lit variants it comes in. The locomotive's: at the head
-# all lit, with the roof lens dark, or the roof lens dark and the low lenses dimmed; at the rear;
-# and by day, every lens dark.
+# all lit, or with the roof lens dark; at the rear; and by day, every lens dark.
 UNITS = {
-  'TrainEngine': ('Train_01', ('Head', 'HeadLow', 'HeadDim', 'Tail', 'Day')),
+  'TrainEngine': ('Train_01', ('Head', 'HeadLow', 'Tail', 'Day')),
   'TrainCarPassenger': ('Train_CarPassenger', ('Lit',)),
 }
 
@@ -46,8 +45,6 @@ SPILL = 28  # The SI on the frame right around the glass.
 LENS = np.array([255, 250, 238], dtype=np.float32)
 TAIL = np.array([255, 22, 10], dtype=np.float32)
 CAB_DARK = np.array([30, 42, 58], dtype=np.float32)  # The cab's glass where no screen lights it.
-# The dimmed low lenses' SI, giving the lit emission of a (215, 210, 200) lens at 110.
-DIM = 93
 
 # The locomotive's lamp lenses, by their triangles' centre on the model (metres): x range, |y|
 # range, z range.
@@ -61,7 +58,6 @@ LENSES = {
 LOCOMOTIVE = {
   'Head': ('head', 255, 255),
   'HeadLow': ('head', 0, 255),
-  'HeadDim': ('head', 0, DIM),
   'Tail': ('tail', 0, 255),
   'Day': ('game', 0, 0),
 }

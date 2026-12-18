@@ -28,6 +28,10 @@ if not freight then
   CreateRealTimeThread(function()
     local ok, err = sprocall(TrainLightsBuildLine, -67, 532, freight, "freight")
 
+    if ok and not err then
+      ok, err = sprocall(TrainLightsHold, freight)
+    end
+
     SetGameSpeed("pause")
     freight.error = not ok and tostring(err) or err
     freight.ready = true

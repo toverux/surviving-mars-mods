@@ -4,24 +4,174 @@
 
 local M = TrainLights
 
--- Each train followed, to its facts: offset, its stagger, and targets, the targets it wears.
+-- The face of a locomotive's lamps, in cm ahead of its origin: a lamp's hex is the hex there.
+local NOSE = point(430, 0, 0)
+
+-- Each train followed, to its facts: offset, its stagger; moving, and pos and moved, the lead's
+-- position and the real time at its last motion hook; hex_ms; fade; lead, the unit the targets were
+-- dressed with at the head; path and nodes, the route's stations as Ahead read them; and targets,
+-- the targets it wears.
 M.trains = setmetatable({}, weak_keys_meta)
 
+-- The trains with a fade in progress, each to true, and the loop running them, with its ticks.
+M.fading = setmetatable({}, weak_keys_meta)
+M.fader = false
+M.ticks = 0
+
+-- The station or tunnel at hex (q, r) of map, nil for a junction or plain track.
+local function NodeAt(map, q, r)
+  local node = TrainNodeAt(map, q, r)
+
+  return (IsKindOf(node, "Station") or IsKindOf(node, "TrackTunnelBase")) and node or nil
+end
+
+-- The hex of a locomotive's lamps.
+function M.LampHex(unit)
+  return WorldToHex(unit:GetPos() + Rotate(NOSE, unit:GetAngle()))
+end
+
+-- The station or tunnel a locomotive's lamps are in.
+local function LampNode(unit)
+  local q, r = M.LampHex(unit)
+
+  return NodeAt(unit:GetMap(), q, r)
+end
+
+-- The stations and tunnels on the train's route, each with its first and last hex's index, read
+-- once per route, and the station it ends at.
+local function Route(train, state)
+  local path = train.drive_path
+
+  if state.path ~= path then
+    local nodes, last = {}, nil
+
+    for i, hex in ipairs(path or empty_table) do
+      local q, r, slot = point_unpack(hex)
+      local node = NodeAt(Maps[slot], q, r)
+
+      if node and node ~= last then
+        nodes[#nodes + 1] = { i = i, last = i, node = node }
+      elseif node then
+        nodes[#nodes].last = i
+      end
+
+      last = node
+    end
+
+    state.path, state.nodes, state.dest = path, nodes, IsKindOf(last, "Station") and last or nil
+  end
+
+  return state.nodes
+end
+
+-- Whether the train stops at a station: the one it stands at, departs from, or its route ends at.
+-- One mid-route is run through.
+local function Stops(train, state, node)
+  local first = state.nodes[1]
+
+  return node == train.station
+    or node == state.dest
+    or first and first.i == 1 and first.node == node and node == train.current_station
+end
+
+-- Whether a station or tunnel the lamps are in or near counts: a tunnel always, a station where the
+-- train stops.
+local function Counts(train, state, node)
+  return node and (not IsKindOf(node, "Station") or Stops(train, state, node))
+end
+
+-- The route's entry for the next tunnel or stop past inside, the one its lead's lamps are in.
+local function Ahead(train, state, inside)
+  for _, entry in ipairs(state.nodes) do
+    if entry.i >= train.drive_idx and entry.node ~= inside and Counts(train, state, entry.node) then
+      return entry
+    end
+  end
+end
+
+-- The index on the train's route of its lead's lamps, at hex q, r: found about the lead's own.
+local function LampIndex(train, q, r)
+  local path, at = train.drive_path, train.drive_idx
+
+  for i = Max(1, at - 1), Min(#(path or empty_table), at + 2) do
+    local hq, hr = point_unpack(path[i])
+
+    if hq == q and hr == r then
+      at = i
+    end
+  end
+
+  return at
+end
+
+-- The last tunnel or stop on the train's route its lead's lamps, at index at, are in or have left,
+-- and how many hexes of the route they are past its last hex, 0 or less inside it.
+local function Behind(train, state, at)
+  for k = #state.nodes, 1, -1 do
+    local entry = state.nodes[k]
+
+    if entry.i <= at and Counts(train, state, entry.node) then
+      return entry.node.class, at - entry.last
+    end
+  end
+end
+
+-- A train's station facts (Decision.lua), its lead's lamps on head and its tail's on tail.
+local function StationFacts(train, state, head, tail)
+  local q, r = M.LampHex(head)
+  local inside = NodeAt(head:GetMap(), q, r)
+
+  Route(train, state)
+
+  local at = LampIndex(train, q, r)
+  local ahead = Ahead(train, state, inside)
+  local tail_node = LampNode(tail)
+  local facts = {
+    inside = Counts(train, state, inside) and inside.class or nil,
+    tail_inside = tail_node and tail_node.class,
+  }
+
+  -- Measured along the route, as Behind is: a track doubling back near a stop, or a stop on another
+  -- map, is no nearer for it.
+  if ahead then
+    facts.ahead, facts.ahead_hexes = ahead.node.class, ahead.i - at
+  end
+
+  facts.behind, facts.behind_hexes = Behind(train, state, at)
+
+  return facts
+end
+
+-- A train's facts, new on first sight: a train at a platform or held at a signal stands.
+local function State(train)
+  local state = M.trains[train]
+
+  if not state then
+    state = {
+      offset = M.Stagger(train.handle),
+      moving = not (train.station or train.wait_start),
+    }
+    M.trains[train] = state
+  end
+
+  return state
+end
+
+local Fade
+
 -- Brings one train up to its targets at clock (minutes since midnight), the game's time when
--- none is given. A train on another map keeps its facts only.
+-- none is given. A train on another map keeps its facts only, and jumps to its targets when back.
 function M.Update(train, clock)
   if not M.lamps then
     return
   end
 
-  local state = M.trains[train]
+  local state = State(train)
+  local units = train.train_units or empty_table
 
-  if not state then
-    state = { offset = M.Stagger(train.handle) }
-    M.trains[train] = state
-  end
-
-  if train:GetMap() ~= CurrentMap or #(train.train_units or empty_table) == 0 then
+  if train:GetMap() ~= CurrentMap or #units == 0 then
+    state.fade = nil
+    M.fading[train] = nil
     return
   end
 
@@ -30,10 +180,80 @@ function M.Update(train, clock)
     clock = hour * 60 + minute
   end
 
-  local targets = M.Decide { clock = clock, offset = state.offset, hours = M.HOURS }
+  local head = units[1].obj
+
+  -- A reversal puts the lamps on the other ends at once.
+  if state.lead ~= head then
+    state.lead, state.targets, state.fade = head, nil, nil
+  end
+
+  local facts = {}
+
+  -- A route the game reshaped costs the train its station facts at that update alone.
+  if M.stations then
+    local ok, found = M.Guard("stations", StationFacts, train, state, head, units[#units].obj)
+
+    facts = ok and found or facts
+  end
+
+  facts.clock, facts.offset, facts.hours = clock, state.offset, M.HOURS
+  -- With the station facts off, a hook or name missing at load, the hooks' motion is not trusted:
+  -- the trains run as if always moving on open track.
+  facts.moving = not M.stations or state.moving
+  facts.hex_ms, facts.fade = state.hex_ms, state.fade
+
+  local targets = M.Decide(facts)
+
+  state.fade = targets.fade
 
   if not state.targets or not table.equal_values(targets, state.targets, -1) then
-    state.targets = M.Dress(train, targets) and targets or nil
+    state.targets = M.Dress(train, targets, state.targets) and targets or nil
+  end
+
+  if targets.fade ~= targets.to then
+    M.fading[train] = true
+
+    if not M.fader then
+      M.fader = CreateRealTimeThread(Fade)
+    end
+  else
+    M.fading[train] = nil
+  end
+end
+
+-- The loop running the fades, each frame while one is in progress: it moves each train's headlamp
+-- level toward its target at the fade's pace. A code reload leaves the loop of the code it replaces
+-- to end.
+function Fade()
+  local last = RealTime()
+
+  while M.fader == CurrentThread() and next(M.fading) do
+    WaitNextFrame()
+
+    local now = RealTime()
+    local trains = table.keys(M.fading)
+
+    M.ticks = M.ticks + 1
+
+    for _, train in ipairs(trains) do
+      local state = M.trains[train]
+      local fade, to = state and state.fade, state and state.targets and state.targets.to
+
+      M.fading[train] = nil
+
+      if fade and to and IsValid(train) then
+        local step = (now - last) * 100 / (fade < to and M.FADE.on or M.FADE.off)
+
+        state.fade = fade < to and Min(fade + step, to) or Max(fade - step, to)
+        M.Guard("update", M.Update, train)
+      end
+    end
+
+    last = now
+  end
+
+  if M.fader == CurrentThread() then
+    M.fader = false
   end
 end
 
@@ -53,9 +273,32 @@ function M.UpdateAll(clock)
   end
 end
 
+-- A train's motion, from the hook that saw it, as the lead's position confirms: a hex stepped is
+-- moving only if the lead moved. hex_ms is the real time the lead's last hex took.
+function M.Moved(train, moving, stepped)
+  -- The arrival hook runs after the game's own early return on a train gone.
+  if not IsValid(train) then
+    return
+  end
+
+  local state = State(train)
+  local units = train.train_units or empty_table
+  local pos = units[1] and units[1].obj:GetPos()
+  local now = RealTime()
+
+  if stepped then
+    moving = pos ~= state.pos
+    state.hex_ms = moving and state.moving and state.moved and Max(1, now - state.moved) or nil
+  end
+
+  state.moving, state.pos, state.moved = moving, pos, now
+  M.Update(train)
+end
+
 -- A removed train leaves nothing: its units take the mod's attaches with them, or its map does.
 function M.Forget(train)
   M.trains[train] = nil
+  M.fading[train] = nil
 
   for _, entry in ipairs(train.train_units or empty_table) do
     M.dressed[entry.obj] = nil
@@ -67,13 +310,25 @@ end
 function M.Restart()
   table.clear(M.trains)
   table.clear(M.dressed)
+  table.clear(M.fading)
   M.UpdateAll()
 end
 
+-- Each motion hook: the class defining the method, the method, its hook's name, and the motion it
+-- tells once the method returns. The arrival's motion is the stop its walk ends with; Flush walks
+-- out its steps before it returns.
+local MOTION = {
+  { "Train", "Step", "Step", "stepped" },
+  { "TrainEngine", "Flush", "Stop", false },
+  { "Train", "DepartPlatform", "Depart", true },
+  { "Train", "GotoStation", "Arrive", false },
+}
+
 -- Checks the game's names the lamps read, one missing turning them off, and hooks the train
--- events, a missing target leaving its hook out; each a disabled entry.
+-- events, a missing target leaving its hook out; each a disabled entry. A motion hook or station
+-- name missing turns the station facts off: the trains run as if always moving on open track.
 function M.HookTrains()
-  M.lamps = false
+  M.lamps, M.stations = false, false
 
   for _, name in ipairs {
     "GetTimeOfDay",
@@ -99,6 +354,35 @@ function M.HookTrains()
   M.lamps = true
   M.Hook("Train", "OnTrainComposed", "Compose", M.Guarded("compose", M.Update), M.After)
   M.Hook("Train", "Done", "Remove", M.Guarded("remove", M.Forget), M.After)
+  -- The next hex re-dresses a reversed train without it.
+  M.Hook("TrainEngine", "ReverseInPlace", "Reverse", M.Guarded("reverse", M.Update), M.After)
+
+  local stations = true
+
+  for _, hook in ipairs(MOTION) do
+    local class, method, name, motion = table.unpack(hook)
+    local fn = function(train)
+      M.Moved(train, motion == true, motion == "stepped")
+    end
+
+    if not M.Hook(class, method, name, M.Guarded(name:lower(), fn), M.After) then
+      stations = false
+    end
+  end
+
+  for _, name in ipairs { "TrainNodeAt", "point_unpack" } do
+    if stations and rawget(_G, name) == nil then
+      M.disabled[#M.disabled + 1] = { what = "stations", why = "no " .. name }
+      stations = false
+    end
+  end
+
+  if stations and TrainEngine.drive_path == nil then
+    M.disabled[#M.disabled + 1] = { what = "stations", why = "no TrainEngine.drive_path" }
+    stations = false
+  end
+
+  M.stations = stations
 end
 
 -- At hh:00 the game sends NewMinute before NewHour turns UIColony.hour (DayTime.lua, Colony.lua).
@@ -110,6 +394,11 @@ function OnMsg.LightmodelChange(map)
   if map == CurrentMap then
     M.UpdateAll()
   end
+end
+
+-- The trains of the map now in view were left as they were while it was out of view.
+function OnMsg.CurrentMapChangeDone()
+  M.UpdateAll()
 end
 
 function OnMsg.LoadGame()

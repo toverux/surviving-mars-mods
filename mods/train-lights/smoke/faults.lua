@@ -1,9 +1,14 @@
 -- Smoke test: each hook target removed, as a game update could, then M.Validate run again: only its
--- feature is in disabled, with one banner line, and a train is still lit; the target is put back
--- and validated again after, leaving disabled empty for the health step.
+-- feature is in disabled, with one banner line, a train is still lit, and a stop told by a hook
+-- still in place darkens its headlamp unless the station facts are off; the target is put back and
+-- validated again after, leaving disabled empty for the health step.
 --   compose  Train.OnTrainComposed.
 --   remove   Train.Done, hidden from the class's parents too, which hold another.
 --   persist  PersistGame: the bracket off, trains lit with lights alone.
+--   reverse  TrainEngine.ReverseInPlace: the station facts kept.
+--   step, stop, depart, arrive, node  each motion hook, and TrainNodeAt: the station facts off.
+--   route  TrainNodeAt throwing, as a changed route layout would: nothing disabled, the failure
+--     recorded, and the train still lit.
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -31,10 +36,10 @@ UIColony.hour, UIColony.minute = 22, 0
 -- Runs M.Validate with the target gone, by remove() which returns its restore, and checks that
 -- want alone is disabled. The target is put back even when the case throws: smoke runs on in the
 -- same game.
-local function Case(case, want, remove)
+local function Case(case, want, remove, stations)
   local first = #ModMessageLog
   local restore = remove()
-  local disabled, logged, look, bracketed = {}, 0, "", nil
+  local disabled, logged, look, bracketed, kept, to = {}, 0, "", nil, nil, nil
 
   local ok, err = pcall(function()
     M.Validate()
@@ -48,8 +53,12 @@ local function Case(case, want, remove)
     M.Dress(train)
     M.trains[train] = nil
     M.UpdateAll()
+
     look = TrainLightsLook(train)
+    M.Moved(train, false)
+    to = M.trains[train].targets.to
     bracketed = M.bracketed
+    kept = M.stations
   end)
 
   restore()
@@ -63,9 +72,14 @@ local function Case(case, want, remove)
     table.concat(disabled, ", ") == want,
     case .. ": disabled " .. table.concat(disabled, ", ")
   )
-  Expect(logged == 1, case .. ": " .. logged .. " log lines")
+  Expect(logged == (want == "" and 0 or 1), case .. ": " .. logged .. " log lines")
   Expect(M.lamps and look:match("^%S+:[1-9] .* %S+:[1-9]$"), case .. ": unlit " .. look)
+  Expect(
+    to == (stations == false and 100 or 0),
+    case .. ": a stop leaves the headlamp at " .. tostring(to)
+  )
   Expect(bracketed == (case ~= "persist"), case .. ": bracketed " .. tostring(bracketed))
+  Expect(kept == (stations ~= false), case .. ": station facts " .. tostring(kept))
   Expect(#M.disabled == 0, case .. ": still disabled after restoring")
   Expect(TrainLightsLook(train) == "Head:6 Lit:0 Lit:0 Lit:0 Tail:3", case .. ": not lit again")
 end
@@ -101,6 +115,41 @@ Case("persist", "save bracket: PersistGame not in this game", function()
     PersistGame = wrapper
   end
 end)
+Case(
+  "reverse",
+  "hook TrainEngine.ReverseInPlace: not in this game",
+  Without(TrainEngine, "ReverseInPlace")
+)
+Case("step", "hook Train.Step: not in this game", Without(Train, "Step"), false)
+Case("stop", "hook TrainEngine.Flush: not in this game", Without(TrainEngine, "Flush"), false)
+Case(
+  "depart",
+  "hook Train.DepartPlatform: not in this game",
+  Without(Train, "DepartPlatform"),
+  false
+)
+Case("arrive", "hook Train.GotoStation: not in this game", Without(Train, "GotoStation"), false)
+Case("node", "stations: no TrainNodeAt", function()
+  local node = TrainNodeAt
+  TrainNodeAt = nil
+
+  return function()
+    TrainNodeAt = node
+  end
+end, false)
+Expect(not M.failures.stations, "route: a stations failure before it")
+Case("route", "", function()
+  local node = TrainNodeAt
+  TrainNodeAt = function()
+    error("injected route failure")
+  end
+
+  return function()
+    TrainNodeAt = node
+  end
+end)
+Expect(M.failures.stations, "route: no failure recorded")
+M.failures.stations = nil
 
 UIColony.hour, UIColony.minute = hour, minute
 M.UpdateAll()

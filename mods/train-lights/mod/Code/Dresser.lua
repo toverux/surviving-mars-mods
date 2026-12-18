@@ -77,6 +77,14 @@ local LAMPS = {
   },
   tail = {
     unit = "tail",
+    lights = {},
+    glows = {
+      { preset = "Red", x = 429, y = -118, z = 137, scale = 170 },
+      { preset = "Red", x = 429, y = 121, z = 137, scale = 170 },
+    },
+  },
+  spill = {
+    unit = "tail",
     lights = {
       -- A faint red spill straight back. A shadowless light leaves a red trail on what it lit.
       {
@@ -94,16 +102,19 @@ local LAMPS = {
         src = 200,
       },
     },
-    glows = {
-      { preset = "Red", x = 429, y = -118, z = 137, scale = 170 },
-      { preset = "Red", x = 429, y = 121, z = 137, scale = 170 },
-    },
+    glows = {},
   },
 }
 
--- Each light's attach offset and orientation, with the prototype's integer arithmetic.
-for _, lamp in pairs(LAMPS) do
+-- Each light's attach offset and orientation, with the prototype's integer arithmetic, and the lamp
+-- each light and glow belongs to, which a fade reads.
+for name, lamp in pairs(LAMPS) do
+  for _, glow in ipairs(lamp.glows) do
+    glow.lamp = name
+  end
+
   for _, light in ipairs(lamp.lights) do
+    light.lamp = name
     local pitch, yaw, back = light.pitch * 60, light.yaw * 60, light.back or 0
 
     light.offset = point(
@@ -210,15 +221,23 @@ function M.Ours(obj)
   return rawget(obj, TAG)
 end
 
-local function PlaceLight(unit, light, level, placed)
-  local obj = PlaceObjectIn("SpotLight", unit:GetMap())
-  placed[#placed + 1] = obj
-  obj[TAG] = true
-  DeleteOnLoadGame(obj)
+-- A light's colour at level, in percent: intensity is coarse and far from linear.
+local function Shade(obj, light, level)
   local k = light.dim * level / 100
   local color = light.color
 
   obj:SetColor(RGB(color[1] * k / 100, color[2] * k / 100, color[3] * k / 100))
+end
+
+-- The mod's objects keep the light or glow they were placed for under TAG, its lamp's level setting
+-- their colour or opacity.
+local function PlaceLight(unit, light, level, placed)
+  local obj = PlaceObjectIn("SpotLight", unit:GetMap())
+  placed[#placed + 1] = obj
+  obj[TAG] = light
+  DeleteOnLoadGame(obj)
+
+  Shade(obj, light, level)
   obj:SetIntensity(light.intensity)
   obj:SetAttenuationRadius(light.range * guim)
   obj:SetSourceRadius(light.src)
@@ -238,13 +257,15 @@ local function PlaceLight(unit, light, level, placed)
   obj:SetAttachAngle(light.angle)
 end
 
-local function PlaceGlow(unit, glow, placed)
+local function PlaceGlow(unit, glow, level, placed)
   local obj = PlaceParticles(unit:GetMap(), TAG .. "_Lens" .. glow.preset)
   placed[#placed + 1] = obj
+  obj[TAG] = glow
 
   unit:Attach(obj)
   obj:SetAttachOffset(point(glow.x + 3, glow.y, glow.z))
   obj:SetScale(glow.scale)
+  obj:SetOpacity(level)
 end
 
 -- The mod's attaches on a unit.
@@ -370,7 +391,7 @@ local function Dress(train, targets, placed)
 
       -- A glow is saved with its unit: only a unit the bracket covers wears one.
       for _, glow in ipairs(M.glows and M.dressed[unit] and lamp.glows or empty_table) do
-        PlaceGlow(unit, glow, placed)
+        PlaceGlow(unit, glow, level, placed)
       end
     end
   end
@@ -394,10 +415,51 @@ local function Undress(train)
   end
 end
 
--- Dresses the train for targets, or with no targets puts it back as the game draws it. A train
--- stepping aside, and a failure, put the whole train back: it is all lit or all stock, never half.
--- Returns whether the train wears targets, stepping aside included: only a failure is tried again.
-function M.Dress(train, targets)
+-- Sets the levels on the lights and glows in place, which a fade changes every frame.
+local function Fade(train, levels)
+  local units = train.train_units
+
+  for _, unit in ipairs { units[1].obj, units[#units].obj } do
+    unit:ForEachAttach(function(obj)
+      local spec = rawget(obj, TAG)
+      local level = spec and levels[spec.lamp]
+
+      if not level then
+        return
+      elseif IsKindOf(obj, "ParSystemBase") then
+        obj:SetOpacity(level)
+      else
+        Shade(obj, spec, level)
+      end
+    end)
+  end
+end
+
+-- Whether a train dressed for worn takes targets in place: the same variants, and the same lamps
+-- lit, which are placed only while lit.
+local function InPlace(targets, worn)
+  if not (worn and targets and table.equal_values(targets.variants, worn.variants)) then
+    return false
+  end
+
+  for name, level in pairs(targets.levels) do
+    if (level > 0) ~= (worn.levels[name] > 0) then
+      return false
+    end
+  end
+
+  return true
+end
+
+-- Dresses the train for targets, or with no targets puts it back as the game draws it; worn, the
+-- targets it wears, has a fade set its levels in place. A train stepping aside, and a failure, put
+-- the whole train back: it is all lit or all stock, never half. Returns whether the train wears
+-- targets, stepping aside included: only a failure is tried again.
+function M.Dress(train, targets, worn)
+  if InPlace(targets, worn) then
+    return M.Guard("fade", Fade, train, targets.levels)
+  end
+
   local placed = {}
   local ok, aside = false, false
 

@@ -16,6 +16,27 @@ M.HOURS = {
 -- A train switches this many minutes after each set time at most.
 M.STAGGER = 15
 
+-- The headlamp's fades in real ms, from off to full and back.
+M.FADE = { on = 350, off = 250 }
+
+-- What a station or tunnel does to the lamps, by class; default for another mod's: the hexes
+-- before it where the headlamp is dark, and after it where it is back at full; shell, a tail lamp
+-- inside it drops its red spill, which the shell would let through. A kind without distances leaves
+-- a running train lit, as the open-air stations do.
+local OPEN = {}
+local TUNNEL = { before = 2, after = 3 }
+
+M.STATIONS = {
+  default = { before = 3, after = 3 },
+  StationSmall = OPEN,
+  StationBig = OPEN,
+  FreightStation = OPEN,
+  PassengerStation = { before = 3, after = 3, shell = true },
+  TrackTunnel = TUNNEL,
+  UniversalTunnel = TUNNEL,
+  UndergroundTrainTunnel = TUNNEL,
+}
+
 -- A train's offset in minutes, from its handle, which the game saves with it.
 function M.Stagger(handle)
   return xxhash(handle) % M.STAGGER
@@ -26,21 +47,77 @@ local function Within(clock, window, offset)
   return (clock - offset - window.on) % DAY < (window.off - window.on) % DAY
 end
 
--- facts: clock (minutes of the day), offset (the train's stagger), hours (as M.HOURS).
--- Returns levels, each lamp group's in percent (headlamp, low, tail), and variants, the lit entity
--- variant each unit wears by its place in the train (head, tail, car), nil for the game's own.
+-- What the station or tunnel class does to the lamps, nil for none.
+local function Kind(class)
+  return class and (M.STATIONS[class] or M.STATIONS.default)
+end
+
+-- The hexes a fade of ms takes at hex_ms a hex, rounded up.
+local function Hexes(ms, hex_ms)
+  return (ms + hex_ms - 1) // hex_ms
+end
+
+-- facts:
+--   clock, minutes of the day; offset, the train's stagger; hours, as M.HOURS;
+--   moving, whether the train runs;
+--   inside, the class of the tunnel, or the station the train stops at, the lead's lamps are in,
+--   nil on open track: a station it runs through counts as open track;
+--   tail_inside, the class of the station or tunnel the tail's lamps are in, a stop or not;
+--   ahead and ahead_hexes, the class of the next tunnel or stop on the route and how far;
+--   behind and behind_hexes, the class of the last tunnel or stop on the route the lamps are in or
+--   have left, and how many hexes past its last hex they are, 0 or less inside it;
+--   hex_ms, the real ms the train's last hex took, nil when unknown;
+--   fade, the headlamp's level before easing, as the last targets left it, nil to jump.
+-- Returns levels, each lamp group's in percent (headlamp, low, tail, spill); variants, the lit
+-- entity variant each unit wears by its place in the train (head, tail, car), nil for the game's
+-- own; fade, the headlamp's level before easing, and to, the level it fades toward, a fade in
+-- progress while they differ, both nil outside the headlamp's hours.
 function M.Decide(facts)
   local lamps = Within(facts.clock, facts.hours.lamps, facts.offset)
   -- The headlamp never shines on a train with dark windows.
-  local headlamp = lamps and Within(facts.clock, facts.hours.headlamp, facts.offset)
+  local hours = lamps and Within(facts.clock, facts.hours.headlamp, facts.offset)
   local lamp = lamps and 100 or 0
+  local inside = Kind(facts.inside)
+  local ahead, behind = Kind(facts.ahead), Kind(facts.behind)
+  local tail = Kind(facts.tail_inside)
+
+  -- A running train passes a kind without distances as open track.
+  if facts.moving then
+    inside = inside and inside.before and inside
+    ahead = ahead and ahead.before and ahead
+    behind = behind and behind.after and behind
+  end
+
+  local before, after = ahead and ahead.before, behind and behind.after
+
+  -- A fast train starts each fade as many hexes earlier as it takes, a fade-in no earlier than the
+  -- lamps' last hex inside.
+  if facts.hex_ms then
+    before = before and before + Hexes(M.FADE.off, facts.hex_ms)
+    after = after and Max(0, after - Hexes(M.FADE.on, facts.hex_ms))
+  end
+
+  local dark = before and facts.ahead_hexes <= before
+    or after and facts.behind_hexes < after
+    or inside and not behind
+  local to = hours and facts.moving and not dark and 100 or 0
+  local fade = hours and (facts.fade or to) or nil
+  -- A light scaled linearly seems to drop at once.
+  local headlamp = fade and fade * (200 - fade) / 100 or 0
 
   return {
-    levels = { headlamp = headlamp and 100 or 0, low = lamp, tail = lamp },
+    levels = {
+      headlamp = headlamp,
+      low = lamp,
+      tail = lamp,
+      spill = not (tail and tail.shell) and lamp or 0,
+    },
     variants = {
-      head = headlamp and "Head" or lamps and "HeadLow" or "Day",
+      head = not lamps and "Day" or headlamp >= 50 and "Head" or "HeadLow",
       tail = lamps and "Tail" or "Day",
       car = lamps and "Lit" or nil,
     },
+    fade = fade,
+    to = fade and to,
   }
 end

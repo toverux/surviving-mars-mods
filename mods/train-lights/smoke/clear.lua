@@ -1,5 +1,6 @@
 -- Smoke test: a fixture train (smoke/line.lua) put into storage at night, as the player's order
--- does, leaves no light, glow or entry behind; then the line goes, the other train with it.
+-- does, leaves no light, glow or entry behind; then the line goes, the other train with it, and
+-- smoke/motion.lua's.
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -35,6 +36,8 @@ end
 Expect(#attached == 9, "stored: the train is not dressed: " .. #attached .. " attaches")
 train:DestroySilent()
 Expect(not IsValid(train), "stored: the train is still there")
+-- The arrival hook runs on after the game's own early return on a train gone.
+Expect(pcall(M.Moved, train, false), "stored: a hook on the train gone failed")
 Expect(not M.trains[train], "stored: the train is still followed")
 
 for i, obj in ipairs(attached) do
@@ -46,7 +49,9 @@ for i, unit in ipairs(units) do
 end
 
 TrainLightsClearLine(line)
+TrainLightsClearLine(TrainLightsMotion.pass)
+TrainLightsClearLine(TrainLightsMotion)
 UIColony.hour, UIColony.minute = hour, minute
-TrainLightsLine = nil
+TrainLightsLine, TrainLightsMotion = nil, nil
 
 return #lines == 0 and "PASS clear" or "FAIL clear\n" .. table.concat(lines, "\n")

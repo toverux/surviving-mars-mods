@@ -1,13 +1,12 @@
 -- Train Lights' benchmark scene (tools/bench.ts), after smoke/line.lua: smoke's line and four more
--- beside it, ten passenger trains, all seen from one camera.
+-- beside it, ten passenger trains held halfway along their runs (TrainLightsHold), so that their
+-- lamps are at full, all seen from one camera.
 --   day, night: frozen at noon and at 01:00.
---   dusk: game time at fast speed from 17:00, across the lamps' and the headlamp's switch; each
---   line's two trains meet head to head on its single track and stand still after the first runs.
--- On is the mod at work, its updates timed. Off is every train undressed and the updates skipped,
--- the hooks left in place, which only a train's composition or removal calls; with the mod not
--- loaded, off does nothing. The other states are on less one part, so that each part's cost is
--- measured apart: entities (no lamp), lights (no lit entity, so no glow), shadowless (the lamps
--- cast no shadow) and glowless.
+--   dusk: game time at fast speed from 17:00, across the lamps' and the headlamp's switch.
+-- On is the mod at work, its updates timed. Off is every train undressed and its updates skipped,
+-- the hooks left in place; with the mod not loaded, off does nothing. The other states are on less
+-- one part, so that each part's cost is measured apart: entities (no lamp), lights (no lit entity,
+-- so no glow), shadowless (the lamps cast no shadow) and glowless.
 
 local M = rawget(_G, "TrainLights")
 local B = SmrBench
@@ -15,8 +14,7 @@ local ROWS = { 532, 544, 526, 520 }
 local EYE, AT = point(207000, 429000, 52751), point(207000, 459000, 19751)
 
 -- The mod's own, which the states replace.
-local OWN = M
-  and { UpdateAll = M.UpdateAll, Decide = M.Decide, Dress = M.Dress, bracketed = M.bracketed }
+local OWN = M and { Update = M.Update, Decide = M.Decide, Dress = M.Dress, bracketed = M.bracketed }
 
 local function View()
   cameraMax.Activate(1)
@@ -72,7 +70,7 @@ function B.states.off()
     M[name] = value
   end
 
-  M.UpdateAll = empty_func
+  M.Update = empty_func
 
   for _, train in ipairs(UIColony.labels.Train) do
     M.Dress(train)
@@ -89,14 +87,14 @@ local function On(over)
     M[name] = value
   end
 
-  M.UpdateAll = B.Timed(OWN.UpdateAll)
+  M.Update = B.Timed(OWN.Update)
   M.Restart()
 end
 
 -- The mod's dress, then fn on each of the mod's attaches on the train's units.
 local function After(fn)
-  return function(train, targets)
-    local dressed = OWN.Dress(train, targets)
+  return function(train, targets, ...)
+    local dressed = OWN.Dress(train, targets, ...)
 
     for _, entry in ipairs(train.train_units or empty_table) do
       local ours = {}
@@ -125,7 +123,9 @@ function B.states.entities()
     Decide = function(facts)
       local targets = OWN.Decide(facts)
 
-      targets.levels = { headlamp = 0, low = 0, tail = 0 }
+      for name in pairs(targets.levels) do
+        targets.levels[name] = 0
+      end
 
       return targets
     end,
@@ -165,6 +165,10 @@ CreateRealTimeThread(function()
 
   for _, r in ipairs(ROWS) do
     local ok, err = sprocall(TrainLightsBuildLine, -67, r, line)
+
+    if ok and not err then
+      ok, err = sprocall(TrainLightsHold, line)
+    end
 
     line.error = line.error or not ok and tostring(err) or err
   end
