@@ -30,6 +30,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 
 - Drive the game through `game.sh` and `sm.ts`. Computer use is for input the bridge cannot produce (UI clicks, keys): stop and ask for it.
 - `XCreateRolloverWindow(control, gamepad, true)` then `game.sh shot` shows a control's hint for mouse or gamepad, with no real input; a gamepad one keeps the UI in gamepad style until a restart, so take it last.
+- `cameraMax.SetCamera` takes integer points: a float point gives a black frame (`math.floor`; `//` keeps a float).
 - `stop` loses unsaved state: use it at the main menu or on a throwaway save. It, `restart` and `verify` kill the game every session on this repo shares: with another session at work, ask the user first.
 - Close the game with `game.sh stop` once your work no longer needs it, under the rule above.
 - A new local mod is discovered only at startup. From the bridge, with `d = g_ModManager:GetAllModData(id)[1]`: `g_ModManager:SubscribeMod(d)`, `g_ModManager.active_playset:SetModEnabled(d, true)`, then `g_ModManager:AsyncApplyPlayset()` in a real-time thread, which loads it live.
@@ -48,7 +49,7 @@ A mod's test map is a new game on flat bare ground with no wear, no needs, every
 
 - The recipe is the map's source and the save `<ModId>TestMap` its cache: whenever you need a clean map, run `game.sh testmap <mod>` (2 to 4 minutes) and `game.sh save <ModId>TestMap` over the old one, no backup. No map or save file is committed.
 - The map holds no units. A test places the trains it needs from a station's reserve of 5 (`station:PlaceTrain`), and deletes them before a save. Every building is off the grids and its inputs (`SmrMap.Supplied`); the hubs have no drones.
-- A dust storm under the No Disasters rule: `CheatDustStorm("normal", "DustStorm_VeryLow")` starts one once game time runs, `StopDustStorm()` ends it on the next tick.
+- A dust storm under the No Disasters rule: `CheatDustStorm("normal", "DustStorm_VeryLow")` starts one once game time runs, `StopDustStorm()` ends it on the next tick. A storm started over a running one leaves both storm loops running, their looks stacked: to change type, `StopDustStorm()` and run game time until `HasDustStorm(MainMap)` is false first.
 
 Game facts a scene runs into:
 
