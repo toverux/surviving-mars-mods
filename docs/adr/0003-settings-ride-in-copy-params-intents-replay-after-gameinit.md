@@ -22,4 +22,5 @@ The mod writes every setting into `site.copy_params` and applies only the keys t
 - Copy and rebuild carry the mod's keys too, through a `GetCopyParams` wrapper; an intent is gathered from the built building's state (an upgrade built and on, or under construction and not canceled).
 - The game's `ApplyCopyParams` shapes what the mod writes: tables it iterates must exist, and keys it knows are applied by the game, not by the mod. An intent's key never takes a name the View reads from the template (`upgrades`).
 - A replay checks state first where the game's action toggles: `ConstructUpgrade` cancels an upgrade already under construction.
+- A copy placed with no site (an instant template on clear ground, `ConstructionController:Place`) gets its params before `GameInit` and never reaches the mod's apply: a key the mod applies is inert there unless a hook of its own applies it, as `storage_modes`' `PendingRemoval` hook does for a dump.
 - Build orders are listed in the README's "Not covered yet".

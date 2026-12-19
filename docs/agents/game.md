@@ -30,6 +30,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 
 - Drive the game through `game.sh` and `sm.ts`. Computer use is for input the bridge cannot produce (UI clicks, keys): stop and ask for it.
 - `XCreateRolloverWindow(control, gamepad, true)` then `game.sh shot` shows a control's hint for mouse or gamepad, with no real input; a gamepad one keeps the UI in gamepad style until a restart, so take it last.
+- A panel shot needs the game window in view, the UI in selection mode (`GetInGameInterface():SetMode("selection")`; overview shows no panel), and game time run since placement, so a built building has had its `GameInit`.
 - `cameraMax.SetCamera` takes integer points: a float point gives a black frame (`math.floor`; `//` keeps a float).
 - `stop` loses unsaved state: use it at the main menu or on a throwaway save. It, `restart` and `verify` kill the game every session on this repo shares: with another session at work, ask the user first.
 - Close the game with `game.sh stop` once your work no longer needs it, under the rule above.
