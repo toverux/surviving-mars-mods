@@ -18,9 +18,9 @@ return PlaceObj('ModDef', {
 		PlaceObj('ModScreenshot', { 'path', "Mod/WhenBuilt/Images/screenshot-4.jpg" }),
 	},
 	'version_major', 1,
-	'version_minor', 2,
-	'version', 8,
-	'last_changes', "Set each resource's storage mode on a universal depot's construction site, such as Red Horizon's Large Universal Depot.\nSet each resource's mode on a train or freight station's construction site. Copying a station, or rebuilding a destroyed one, keeps its modes.\nNew icons for the construction complete notification and the Notify When Built row.",
+	'version_minor', 3,
+	'version', 9,
+	'last_changes', "Set a dome's traits filter on its construction site: the dome takes it once built, and copying or rebuilding the dome keeps it.\nCtrl+click a dome site's Filter by Traits row, or press Y on a gamepad, to set the filter on every dome site at once. Right-click the row, or press X, to clear one site's filter.\nSet each resource's storage mode on the construction site of a waste rock dumping site or a Delicacies Depot.",
 	'lua_revision', 413407,
 	'saved_with_revision', 413407,
 	'code', {
@@ -42,5 +42,5 @@ return PlaceObj('ModDef', {
 	},
 	'steam_id', "3856617054",
 	'pdx_id', 172286,
-	'pdx_version', "6",
+	'pdx_version', "7",
 })
