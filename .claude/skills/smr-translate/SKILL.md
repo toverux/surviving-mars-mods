@@ -57,4 +57,4 @@ Done when each moderator reports no open disagreement and step 3's checks still 
 
 For a new language, and wherever a translation is longer than its English in a row name or a hint line: switch the game to that language, reopen the panel showing the string, and look at `bash tools/game.sh shot <name> panel`.
 Switch from the bridge with `ModItemLocTable:new({ language = L, filename = "Mod/<id>/Localization/L.csv", mod = <the mod in ModsLoaded> }):TestModItem()`: it saves the language and reloads the tables live, outlasting `sm.ts`'s reply, so poll `GetLanguage()`.
-Set the game back to English after: the same call with `English`, then `ApplyLanguageOption()`.
+Set the game back to English after: the same call with `English`, then `ApplyLanguageOption()`; the switch rewrites the mod's `mod/metadata.lua` (same content, keys moved), so restore it from git.
