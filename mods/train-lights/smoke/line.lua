@@ -6,7 +6,8 @@
 -- reads the result. Leaves TrainLightsLine = { objects, trains } in the bridge's env, as handles:
 -- they outlive a load. TrainLightsBuildLine builds another such line, as the benchmark's scene and
 -- smoke/models.lua and motion.lua do, TrainLightsHold holds its trains, TrainLightsClearLine
--- deletes one, and TrainLightsLook reads a train's look.
+-- deletes one, TrainLightsLook reads a train's look, and TrainLightsStockPalette the palette the
+-- game paints its units with.
 
 local LENGTH = 12
 
@@ -171,6 +172,21 @@ function TrainLightsLook(train)
   end
 
   return table.concat(looks, " ")
+end
+
+-- The colorization materials the game paints a stock unit of train with.
+function TrainLightsStockPalette(train)
+  local stock = PlaceObjectIn("Shapeshifter", CurrentMap)
+  local cm = {}
+
+  stock:ChangeEntity("TrainEngine")
+  Train.UpdatePalette { palette = train.palette, skin = train.skin, locomotives = { stock } }
+  for k = 1, 4 do
+    cm[k] = stock:GetColorizationMaterial(k)
+  end
+  DoneObject(stock)
+
+  return cm
 end
 
 local line = { objects = {}, trains = {} }

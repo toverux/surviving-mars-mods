@@ -5,8 +5,8 @@
 --   2  past 19:45 both trains are lit with their headlamp; jump to 04:00, run at medium speed.
 --   3  past 04:55 both have dropped their headlamp, all else lit; run at normal speed.
 --   4  past 05:35 both are dark. A night lightmodel set by day (SetLightmodel) leaves them dark.
---      The clock jumps to 22:00 for the save and load that follow, the first train fading out
---      over a minute, and each train's offset is kept for smoke/loaded.lua.
+--      The clock jumps to 22:00 for the save and load that follow, at Brightness 150, the first
+--      train fading out over a minute, and each train's offset is kept for smoke/loaded.lua.
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -82,6 +82,7 @@ elseif phase == 4 then
   Check("a night lightmodel by day", 5 * 60 + 35, 7 * 60, "Day - - - Day")
   SetLightmodel(CurrentMap, 1, lightmodel, 0)
 
+  table.find_value(ModsLoaded, "id", "TrainLights").options:SetProperty("Brightness", 150)
   Jump(22)
   CreateRealTimeThread(function()
     SetGameSpeed(1)

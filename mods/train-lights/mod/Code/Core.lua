@@ -13,6 +13,7 @@ function M.Validate()
   end
 
   M.HookTrains()
+  M.HookOptions()
   M.Banner(string.format("%d disabled", #M.disabled))
 end
 

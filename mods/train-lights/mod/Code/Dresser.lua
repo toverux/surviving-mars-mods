@@ -221,7 +221,11 @@ function M.Ours(obj)
   return rawget(obj, TAG)
 end
 
--- A light's colour at level, in percent: intensity is coarse and far from linear.
+-- A unit's SI modulation as the game draws it, which a lit unit's brightness scales.
+M.STOCK_SI = 100
+
+-- A light's colour at level, in percent of its lamp's at full brightness: intensity is coarse and
+-- far from linear.
 local function Shade(obj, light, level)
   local k = light.dim * level / 100
   local color = light.color
@@ -257,6 +261,12 @@ local function PlaceLight(unit, light, level, placed)
   obj:SetAttachAngle(light.angle)
 end
 
+-- A glow at level: its opacity, which stops at 100, then its size past it.
+local function Glow(obj, glow, level)
+  obj:SetScale(glow.scale * Max(100, level) / 100)
+  obj:SetOpacity(level)
+end
+
 local function PlaceGlow(unit, glow, level, placed)
   local obj = PlaceParticles(unit:GetMap(), TAG .. "_Lens" .. glow.preset)
   placed[#placed + 1] = obj
@@ -264,8 +274,7 @@ local function PlaceGlow(unit, glow, level, placed)
 
   unit:Attach(obj)
   obj:SetAttachOffset(point(glow.x + 3, glow.y, glow.z))
-  obj:SetScale(glow.scale)
-  obj:SetOpacity(level)
+  Glow(obj, glow, level)
 end
 
 -- The mod's attaches on a unit.
@@ -314,18 +323,23 @@ local function Known(unit)
   return known
 end
 
--- Puts variant on the unit, or its stock entity back with no variant; returns whether its entity
--- changed. A dressed locomotive casts no shadow from lights, since its lamps sit inside their
--- housings; an entity change puts the flag back on.
-local function Wear(unit, variant)
+-- Puts variant on the unit at brightness, in percent, or its stock entity back with no variant;
+-- returns whether its entity changed. A dressed locomotive casts no shadow from lights, since its
+-- lamps sit inside their housings; an entity change puts the flag back on.
+local function Wear(unit, variant, brightness)
   local stock = M.Stock(unit:GetEntity())
   local entity = variant and TAG .. "_" .. stock .. "_" .. variant
+  local was = M.dressed[unit]
 
   if not entity or not IsValidEntity(entity) then
     entity = stock
   end
 
   M.dressed[unit] = entity ~= stock or nil
+
+  if M.dressed[unit] or was then
+    unit:SetSIModulation(M.dressed[unit] and M.STOCK_SI * brightness / 100 or M.STOCK_SI)
+  end
 
   local changed = unit:GetEntity() ~= entity
   if changed then
@@ -363,10 +377,11 @@ local function Dress(train, targets, placed)
       local place = unit == head and "head" or unit == tail and "tail" or "car"
 
       if known[i] then
-        repaint = Wear(unit, targets.variants[place]) or repaint
+        repaint = Wear(unit, targets.variants[place], targets.brightness) or repaint
       else
-        -- A unit another mod re-skinned since it was dressed is no longer the mod's.
-        M.dressed[unit] = nil
+        -- A unit another mod re-skinned since it was dressed is no longer the mod's: it takes the
+        -- stock SI modulation back, which an entity change keeps.
+        Wear(unit)
       end
     end
   end
@@ -381,7 +396,7 @@ local function Dress(train, targets, placed)
   end
 
   for name, lamp in pairs(LAMPS) do
-    local level = targets.levels[name]
+    local level = targets.levels[name] * targets.brightness / 100
     local unit = lamp.unit == "head" and head or tail
 
     if level > 0 then
@@ -415,19 +430,23 @@ local function Undress(train)
   end
 end
 
--- Sets the levels on the lights and glows in place, which a fade changes every frame.
-local function Fade(train, levels)
+-- Sets the targets' levels on the lights and glows in place, which a fade changes every frame.
+local function Fade(train, targets)
   local units = train.train_units
 
   for _, unit in ipairs { units[1].obj, units[#units].obj } do
     unit:ForEachAttach(function(obj)
       local spec = rawget(obj, TAG)
-      local level = spec and levels[spec.lamp]
+      local level = spec and targets.levels[spec.lamp]
 
       if not level then
         return
-      elseif IsKindOf(obj, "ParSystemBase") then
-        obj:SetOpacity(level)
+      end
+
+      level = level * targets.brightness / 100
+
+      if IsKindOf(obj, "ParSystemBase") then
+        Glow(obj, spec, level)
       else
         Shade(obj, spec, level)
       end
@@ -435,10 +454,13 @@ local function Fade(train, levels)
   end
 end
 
--- Whether a train dressed for worn takes targets in place: the same variants, and the same lamps
--- lit, which are placed only while lit.
+-- Whether a train dressed for worn takes targets in place: the same variants and brightness, and
+-- the same lamps lit, which are placed only while lit.
 local function InPlace(targets, worn)
-  if not (worn and targets and table.equal_values(targets.variants, worn.variants)) then
+  if
+    not (worn and targets and targets.brightness == worn.brightness)
+    or not table.equal_values(targets.variants, worn.variants)
+  then
     return false
   end
 
@@ -457,7 +479,7 @@ end
 -- targets, stepping aside included: only a failure is tried again.
 function M.Dress(train, targets, worn)
   if InPlace(targets, worn) then
-    return M.Guard("fade", Fade, train, targets.levels)
+    return M.Guard("fade", Fade, train, targets)
   end
 
   local placed = {}

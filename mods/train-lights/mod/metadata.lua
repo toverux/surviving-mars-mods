@@ -7,6 +7,14 @@ return PlaceObj('ModDef', {
 	'version', 1,
 	'lua_revision', 411514,
 	'saved_with_revision', 411514,
+	'default_options', {
+		Brightness = 100,
+		Enabled = true,
+		HeadlampOff = "04:40",
+		HeadlampOn = "19:30",
+		LampsOff = "05:20",
+		LampsOn = "18:50",
+	},
 	'entities', {
 		"TrainLights_TrainEngine_Head",
 		"TrainLights_TrainEngine_HeadLow",

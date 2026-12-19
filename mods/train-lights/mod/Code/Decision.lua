@@ -5,13 +5,51 @@ local M = TrainLights
 
 local DAY = const.HoursPerDay * const.MinutesPerHour
 
--- Minutes of the day each lamp group comes on and goes off, before a train's stagger: the lamps
--- light up before the game's night (19:30 to 05:00) as the scene darkens, the headlamp keeps to
--- full night.
-M.HOURS = {
-  lamps = { on = 18 * 60 + 50, off = 5 * 60 + 20 },
-  headlamp = { on = 19 * 60 + 30, off = 4 * 60 + 40 },
+-- The mod's options (items.lua, and metadata.lua's default_options), by id: each one's default, and
+-- a number's range. The hours are "HH:MM", when a lamp group comes on and goes off before a train's
+-- stagger: the lamps light up before the game's night (19:30 to 05:00) as the scene darkens, the
+-- headlamp keeps to full night.
+M.OPTIONS = {
+  Enabled = { default = true },
+  Brightness = { default = 100, min = 50, max = 150 },
+  LampsOn = { default = "18:50", group = "lamps", edge = "on" },
+  LampsOff = { default = "05:20", group = "lamps", edge = "off" },
+  HeadlampOn = { default = "19:30", group = "headlamp", edge = "on" },
+  HeadlampOff = { default = "04:40", group = "headlamp", edge = "off" },
 }
+
+-- Minutes of the day of an "HH:MM" value, nil for another.
+local function Clock(value)
+  local hour, minute = tostring(value):match("^(%d%d):(%d%d)$")
+  hour, minute = tonumber(hour), tonumber(minute)
+
+  return hour and hour < 24 and minute < 60 and hour * 60 + minute or nil
+end
+
+-- The options' values, by id, read into settings: enabled; brightness, a whole percent, since the
+-- game's SetSIModulation and SetOpacity ignore a float (tried in game: 75.0 leaves the value as it
+-- was); and hours, { lamps = { on, off }, headlamp = { on, off } } in minutes of the day. A value
+-- out of reach, a number typed on the gamepad past the slider's ends or a text that is no hour, is
+-- clamped or set to its default.
+function M.Settings(values)
+  local range = M.OPTIONS.Brightness
+  local brightness = values.Brightness
+  local settings = {
+    enabled = values.Enabled ~= false,
+    brightness = type(brightness) == "number" and math.floor(
+      Clamp(brightness, range.min, range.max)
+    ) or range.default,
+    hours = { lamps = {}, headlamp = {} },
+  }
+
+  for id, option in pairs(M.OPTIONS) do
+    if option.group then
+      settings.hours[option.group][option.edge] = Clock(values[id]) or Clock(option.default)
+    end
+  end
+
+  return settings
+end
 
 -- A train switches this many minutes after each set time, and a storm's start and end, at most.
 M.STAGGER = 15
@@ -70,7 +108,7 @@ local function Hexes(ms, hex_ms)
 end
 
 -- facts:
---   clock, minutes of the day; offset, the train's stagger; hours, as M.HOURS;
+--   clock, minutes of the day; offset, the train's stagger; hours and brightness, as M.Settings;
 --   map, the kind of map the train is on, as M.MAPS;
 --   storm, the minutes since the dust storm on the train's map began, nil with none; calm, the
 --   minutes since the last one ended, nil when unknown; storm_type, the game's type of that storm,
@@ -87,7 +125,8 @@ end
 -- Returns levels, each lamp group's in percent (headlamp, low, tail, spill); variants, the lit
 -- entity variant each unit wears by its place in the train (head, tail, car), nil for the game's
 -- own; fade, the headlamp's level before easing, and to, the level it fades toward, a fade in
--- progress while they differ, both nil outside the headlamp's hours.
+-- progress while they differ, both nil outside the headlamp's hours; brightness, in percent, what
+-- the lit look is scaled by, 100 while unlit.
 function M.Decide(facts)
   local offset = facts.offset
   local lamps = M.MAPS[facts.map]
@@ -147,5 +186,6 @@ function M.Decide(facts)
     },
     fade = fade,
     to = fade and to,
+    brightness = lamps and facts.brightness or 100,
   }
 end

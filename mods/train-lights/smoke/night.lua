@@ -61,11 +61,14 @@ local function Check(case, pattern, state)
 end
 
 if phase == 1 then
-  local at = { on = 19 * 60 + 30, off = 5 * 60 }
-
-  night = { phase = 1, hours = M.HOURS, colony = { hour = Colony.hour, day = Colony.day } }
+  night = { phase = 1, settings = M.settings, colony = { hour = Colony.hour, day = Colony.day } }
   TrainLightsNight = night
-  M.HOURS = { lamps = at, headlamp = at }
+  M.settings = M.Settings {
+    LampsOn = "19:30",
+    LampsOff = "05:00",
+    HeadlampOn = "19:30",
+    HeadlampOff = "05:00",
+  }
   Run(19, 19 * 60 + 50)
 
   return "night: running to 19:50"
@@ -78,7 +81,7 @@ elseif phase == 2 then
 end
 
 Check("off", "^Day:0 %-:0 %-:0 %-:0 Day:0$", false)
-M.HOURS = night.hours
+M.settings = night.settings
 Colony.hour, Colony.day = night.colony.hour, night.colony.day
 TrainLightsNight = nil
 

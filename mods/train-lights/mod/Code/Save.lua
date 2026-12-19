@@ -19,6 +19,7 @@ local function Cover(unit, saved)
     cover:SetColorizationMaterial(i, unit:GetColorizationMaterial(i))
   end
   cover:SetCastLightShadow(saved.shadow)
+  cover:SetSIModulation(saved.si)
   cover:SetScale(101)
   unit:Attach(cover)
 
@@ -29,13 +30,15 @@ local function Cover(unit, saved)
 end
 
 -- A stock unit blocks its lights, which sit inside their housings: they cast no shadow meanwhile.
--- An entity change puts the stock shadow flag back. A glow left on the unit is saved with it: one
--- the copy failed to take goes, and the train is dressed again at the next update. A unit another
--- mod gave its own entity since it was dressed is saved in that one.
+-- An entity change puts the stock shadow flag back, and the unit takes the stock SI modulation.
+-- A glow left on the unit is saved with it: one the copy failed to take goes, and the train is
+-- dressed again at the next update. A unit another mod gave its own entity since it was dressed is
+-- saved in that one.
 local function Undress(unit, undressed)
   local saved = {
     lit = unit:GetEntity(),
     shadow = unit:GetCastLightShadow(),
+    si = unit:GetSIModulation(),
     lights = {},
     glows = {},
   }
@@ -71,12 +74,14 @@ local function Undress(unit, undressed)
   end
 
   unit:ChangeEntity(M.Stock(saved.lit))
+  unit:SetSIModulation(M.STOCK_SI)
 end
 
 -- The lit entity goes back before the cover goes, so no frame shows neither.
 local function Redress(unit, saved)
   unit:ChangeEntity(saved.lit)
   unit:SetCastLightShadow(saved.shadow)
+  unit:SetSIModulation(saved.si)
 
   for _, light in ipairs(saved.lights) do
     if IsValid(light) then

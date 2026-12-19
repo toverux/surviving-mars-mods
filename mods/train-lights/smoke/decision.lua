@@ -16,6 +16,10 @@
 --   maps      underground and eternal night always lit, eternal day never, a day/night asteroid
 --             by the hours.
 --   stagger   the same for a handle each time, ten handles spread.
+--   options   the hour options moving each edge, the headlamp kept inside the lamps' hours; the
+--             brightness on the lit look alone; and the options read into settings, a value out of
+--             reach (typed on the gamepad, or not an hour) clamped or set to its default, and the
+--             brightness a whole number, which the game's setters need.
 
 local M = TrainLights
 
@@ -23,16 +27,22 @@ local function At(hh, mm)
   return hh * 60 + mm
 end
 
-local DAY = "Day Day - | 0 0 0 0 | -"
-local DUSK = "HeadLow Tail Lit | 0 100 100 100 | -"
-local NIGHT = "Head Tail Lit | 100 100 100 100 | 100>100"
-local PARKED = "HeadLow Tail Lit | 0 100 100 100 | 0>0"
+local DAY = "Day Day - | 0 0 0 0 | - | 100"
+local DUSK = "HeadLow Tail Lit | 0 100 100 100 | - | 100"
+local NIGHT = "Head Tail Lit | 100 100 100 100 | 100>100 | 100"
+local PARKED = "HeadLow Tail Lit | 0 100 100 100 | 0>0 | 100"
+local HOURS = M.Settings({}).hours
+
+-- The default hours, less the options given.
+local function Hours(values)
+  return M.Settings(values).hours
+end
 
 local function Format(t)
   local v, l = t.variants, t.levels
 
   return string.format(
-    "%s %s %s | %d %d %d %d | %s",
+    "%s %s %s | %d %d %d %d | %s | %d",
     v.head,
     v.tail,
     v.car or "-",
@@ -40,7 +50,8 @@ local function Format(t)
     l.low,
     l.tail,
     l.spill,
-    t.fade and t.fade .. ">" .. t.to or "-"
+    t.fade and t.fade .. ">" .. t.to or "-",
+    t.brightness
   )
 end
 
@@ -67,7 +78,7 @@ local CASES = {
     "headlamp set before the lamps",
     {
       clock = At(18, 30),
-      hours = { lamps = M.HOURS.lamps, headlamp = { on = At(18, 0), off = M.HOURS.headlamp.off } },
+      hours = { lamps = HOURS.lamps, headlamp = { on = At(18, 0), off = HOURS.headlamp.off } },
     },
     DAY,
   },
@@ -75,11 +86,11 @@ local CASES = {
     "headlamp set after the lamps",
     {
       clock = At(5, 40),
-      hours = { lamps = M.HOURS.lamps, headlamp = { on = M.HOURS.headlamp.on, off = At(6, 0) } },
+      hours = { lamps = HOURS.lamps, headlamp = { on = HOURS.headlamp.on, off = At(6, 0) } },
     },
     DAY,
   },
-  { "standing", { moving = false, fade = 100 }, "Head Tail Lit | 100 100 100 100 | 100>0" },
+  { "standing", { moving = false, fade = 100 }, "Head Tail Lit | 100 100 100 100 | 100>0 | 100" },
   { "parked", { moving = false, fade = 0 }, PARKED },
   { "standing at dusk", { clock = At(19, 0), moving = false }, DUSK },
   { "standing by day", { clock = At(12, 0), moving = false }, DAY },
@@ -93,13 +104,13 @@ local CASES = {
   {
     "nearing another mod's kind",
     { ahead = "TrainLightsUnknown", ahead_hexes = M.STATIONS.default.before, fade = 100 },
-    "Head Tail Lit | 100 100 100 100 | 100>0",
+    "Head Tail Lit | 100 100 100 100 | 100>0 | 100",
   },
   { "tail in a Train Station", { tail_inside = "StationSmall" }, NIGHT },
   {
     "tail in a Dome Terminal",
     { tail_inside = "PassengerStation" },
-    "Head Tail Lit | 100 100 100 0 | 100>100",
+    "Head Tail Lit | 100 100 100 0 | 100>100 | 100",
   },
   { "tail in a tunnel", { tail_inside = "TrackTunnel" }, NIGHT },
   {
@@ -107,8 +118,12 @@ local CASES = {
     { clock = At(12, 0), tail_inside = "PassengerStation" },
     DAY,
   },
-  { "fading in", { fade = 40 }, "Head Tail Lit | 64 100 100 100 | 40>100" },
-  { "fading in, roof lens dark", { fade = 20 }, "HeadLow Tail Lit | 36 100 100 100 | 20>100" },
+  { "fading in", { fade = 40 }, "Head Tail Lit | 64 100 100 100 | 40>100 | 100" },
+  {
+    "fading in, roof lens dark",
+    { fade = 20 },
+    "HeadLow Tail Lit | 36 100 100 100 | 20>100 | 100",
+  },
   { "fading out of hours", { clock = At(19, 0), fade = 40 }, DUSK },
   { "after a reversal", { moving = false }, PARKED },
   {
@@ -205,9 +220,44 @@ local CASES = {
   { "day/night asteroid at noon", { clock = At(12, 0), map = "daynight" }, DAY },
   { "day/night asteroid at night", { map = "daynight" }, NIGHT },
   { "surface at noon", { clock = At(12, 0), map = "surface" }, DAY },
+  {
+    "lamps set to 17:00, before",
+    { clock = At(16, 59), hours = Hours { LampsOn = "17:00" } },
+    DAY,
+  },
+  { "lamps set to 17:00", { clock = At(17, 0), hours = Hours { LampsOn = "17:00" } }, DUSK },
+  {
+    "lamps set to 07:00, before",
+    { clock = At(6, 59), hours = Hours { LampsOff = "07:00" } },
+    DUSK,
+  },
+  { "lamps set to 07:00", { clock = At(7, 0), hours = Hours { LampsOff = "07:00" } }, DAY },
+  {
+    "headlamp set to 22:00, late train",
+    { clock = At(22, 13), offset = 14, hours = Hours { HeadlampOn = "22:00" } },
+    DUSK,
+  },
+  { "headlamp set to 02:00", { clock = At(2, 0), hours = Hours { HeadlampOff = "02:00" } }, DUSK },
+  {
+    "headlamp set before the lamps by its options",
+    { clock = At(18, 0), hours = Hours { LampsOn = "18:50", HeadlampOn = "18:00" } },
+    DAY,
+  },
+  {
+    "headlamp set after the lamps by its options",
+    { clock = At(5, 0), hours = Hours { LampsOff = "04:00", HeadlampOff = "06:00" } },
+    DAY,
+  },
+  { "brighter at night", { brightness = 150 }, "Head Tail Lit | 100 100 100 100 | 100>100 | 150" },
+  {
+    "dimmer at dusk",
+    { clock = At(19, 0), brightness = 50 },
+    "HeadLow Tail Lit | 0 100 100 100 | - | 50",
+  },
+  { "brighter by day", { clock = At(12, 0), brightness = 150 }, DAY },
 }
 
-local LIGHTING = "HeadLow Tail Lit | 0 100 100 100 | 0>100"
+local LIGHTING = "HeadLow Tail Lit | 0 100 100 100 | 0>100 | 100"
 
 for kind, rule in sorted_pairs(M.STATIONS) do
   local before, after = rule.before, rule.after
@@ -218,13 +268,13 @@ for kind, rule in sorted_pairs(M.STATIONS) do
     {
       "nearing " .. kind,
       { ahead = kind, ahead_hexes = before, fade = 100 },
-      "Head Tail Lit | 100 100 100 100 | 100>0",
+      "Head Tail Lit | 100 100 100 100 | 100>0 | 100",
     },
     { "clear of " .. kind, { ahead = kind, ahead_hexes = before + 1, fade = 100 }, NIGHT },
     {
       "nearing " .. kind .. " fast",
       { ahead = kind, ahead_hexes = before + 5, hex_ms = 50, fade = 100 },
-      "Head Tail Lit | 100 100 100 100 | 100>0",
+      "Head Tail Lit | 100 100 100 100 | 100>0 | 100",
     },
     {
       "clear of " .. kind .. " fast",
@@ -262,7 +312,7 @@ local lines = {}
 
 for _, case in ipairs(CASES) do
   local label, over, want = table.unpack(case)
-  local facts = { clock = At(22, 0), offset = 0, hours = M.HOURS, moving = true }
+  local facts = { clock = At(22, 0), offset = 0, hours = HOURS, moving = true, brightness = 100 }
 
   for k, v in pairs(over) do
     facts[k] = v
@@ -272,6 +322,45 @@ for _, case in ipairs(CASES) do
 
   if got ~= want then
     lines[#lines + 1] = string.format("%s: got %s, not %s", label, got, want)
+  end
+end
+
+-- The options read into settings: on or off, the brightness, and each hour as HH:MM.
+local function Clock(minutes)
+  return string.format("%02d:%02d", minutes // 60, minutes % 60)
+end
+
+for _, case in ipairs {
+  { "defaults", {}, "on 100 18:50-05:20 19:30-04:40" },
+  { "off", { Enabled = false }, "off 100 18:50-05:20 19:30-04:40" },
+  {
+    "hours",
+    { LampsOn = "17:00", LampsOff = "07:00", HeadlampOn = "22:00", HeadlampOff = "02:00" },
+    "on 100 17:00-07:00 22:00-02:00",
+  },
+  { "dimmest", { Brightness = 50 }, "on 50 18:50-05:20 19:30-04:40" },
+  { "brightest", { Brightness = 150 }, "on 150 18:50-05:20 19:30-04:40" },
+  { "typed too high", { Brightness = 999 }, "on 150 18:50-05:20 19:30-04:40" },
+  { "typed too low", { Brightness = -20 }, "on 50 18:50-05:20 19:30-04:40" },
+  { "typed as a float", { Brightness = tonumber("8e1") }, "on 80 18:50-05:20 19:30-04:40" },
+  { "no number", { Brightness = "bright" }, "on 100 18:50-05:20 19:30-04:40" },
+  { "not an hour", { LampsOn = "25:00", LampsOff = "noon" }, "on 100 18:50-05:20 19:30-04:40" },
+} do
+  local label, values, want = table.unpack(case)
+  local s = M.Settings(values)
+  local h = s.hours
+  local got = string.format(
+    "%s %s %s-%s %s-%s",
+    s.enabled and "on" or "off",
+    s.brightness,
+    Clock(h.lamps.on),
+    Clock(h.lamps.off),
+    Clock(h.headlamp.on),
+    Clock(h.headlamp.off)
+  )
+
+  if got ~= want then
+    lines[#lines + 1] = string.format("settings %s: got %s, not %s", label, got, want)
   end
 end
 

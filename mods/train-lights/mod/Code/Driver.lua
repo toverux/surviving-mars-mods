@@ -21,6 +21,9 @@ M.calm = setmetatable({}, weak_keys_meta)
 -- which the game runs with the storm cleared; unknown after a load until read again.
 M.storm_types = setmetatable({}, weak_keys_meta)
 
+-- The options read (Decision.lua).
+M.settings = M.Settings(CurrentModOptions)
+
 -- The trains with a fade in progress, each to true, and the loop running them, with its ticks.
 M.fading = setmetatable({}, weak_keys_meta)
 M.fader = false
@@ -202,7 +205,7 @@ local Fade
 -- Brings one train up to its targets at clock (minutes since midnight), the game's time when
 -- none is given. A train on another map keeps its facts only, and jumps to its targets when back.
 function M.Update(train, clock)
-  if not M.lamps then
+  if not (M.lamps and M.settings.enabled) then
     return
   end
 
@@ -251,7 +254,8 @@ function M.Update(train, clock)
     facts.map = ok and kind or nil
   end
 
-  facts.clock, facts.offset, facts.hours = clock, state.offset, M.HOURS
+  facts.clock, facts.offset = clock, state.offset
+  facts.hours, facts.brightness = M.settings.hours, M.settings.brightness
   -- With the station facts off, a hook or name missing at load, the hooks' motion is not trusted:
   -- the trains run as if always moving on open track.
   facts.moving = not M.stations or state.moving
@@ -332,7 +336,7 @@ end
 -- moving only if the lead moved. hex_ms is the real time the lead's last hex took.
 function M.Moved(train, moving, stepped)
   -- The arrival hook runs after the game's own early return on a train gone.
-  if not IsValid(train) then
+  if not (IsValid(train) and M.settings.enabled) then
     return
   end
 
@@ -369,6 +373,31 @@ function M.Restart()
   table.clear(M.dressed)
   table.clear(M.fading)
   M.UpdateAll()
+end
+
+-- Reads the options again and brings every train to them. Switched off, every train goes back to
+-- the game's own look, on every map, and the mod follows none until it is on again.
+function M.Refresh()
+  local settings = M.Settings(CurrentModOptions)
+
+  if table.equal_values(settings, M.settings, -1) then
+    return
+  end
+
+  M.settings = settings
+
+  if settings.enabled then
+    M.UpdateAll()
+    return
+  end
+
+  for _, train in ipairs(UIColony and UIColony.labels.Train or empty_table) do
+    M.Dress(train)
+  end
+
+  table.clear(M.trains)
+  table.clear(M.fading)
+  M.fader = false
 end
 
 -- Each motion hook: the class defining the method, the method, its hook's name, and the motion it
@@ -484,6 +513,29 @@ function OnMsg.DustStormEnded(map)
   end
 
   M.UpdateAll()
+end
+
+-- The dialog edits the options in place, and applies them only on its Apply: a change, a cancel and
+-- a reset each set the options object's properties.
+function M.HookOptions()
+  M.Hook(
+    "ModOptionsObject",
+    "SetProperty",
+    "Option",
+    M.Guarded("options", function(options)
+      if options == CurrentModDef.options then
+        M.Refresh()
+      end
+    end),
+    M.After
+  )
+end
+
+-- Also sent once the options load from storage, which sets no property.
+function OnMsg.ApplyModOptions(id)
+  if id == CurrentModId then
+    M.Guard("options", M.Refresh)
+  end
 end
 
 function OnMsg.LoadGame()

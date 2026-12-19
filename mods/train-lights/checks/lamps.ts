@@ -47,7 +47,8 @@ const pins: [boolean, string][] = [
   [
     night,
     'the game\'s night no longer runs from 19:30 (Dusk) to 05:00 (Morning) on every day-cycle '
-      + 'lightmodel list: retune M.HOURS around it (mod/Code/Decision.lua) at an art checkpoint',
+      + 'lightmodel list: retune the hour options\' defaults and lists around it (M.OPTIONS, '
+      + 'mod/Code/Decision.lua, and mod/items.lua) at an art checkpoint',
   ],
   [
     /\bentity = "TrainEngine"/.test(define(ENGINE, 'TrainLocomotive'))

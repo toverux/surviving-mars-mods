@@ -41,16 +41,7 @@ local NIGHT = "Head:6 Lit:0 Lit:0 Lit:0 Tail:3"
 
 -- Each unit wears the train's palette, and a dressed locomotive casts no shadow from lights.
 local function Units(case, train)
-  -- The palette the game puts on a stock unit of this train.
-  local stock = PlaceObjectIn("Shapeshifter", CurrentMap)
-  local cm = {}
-
-  stock:ChangeEntity("TrainEngine")
-  Train.UpdatePalette { palette = train.palette, skin = train.skin, locomotives = { stock } }
-  for k = 1, 4 do
-    cm[k] = stock:GetColorizationMaterial(k)
-  end
-  DoneObject(stock)
+  local cm = TrainLightsStockPalette(train)
 
   for i, entry in ipairs(train.train_units) do
     local unit = entry.obj

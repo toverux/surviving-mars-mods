@@ -1,11 +1,12 @@
 -- Smoke test: the save bracket in a real in-memory save, on the fixture's two trains dressed at
--- night (smoke/line.lua), read from inside the serialisation through CanSaveGame. A unit reads
--- "<entity>+<copies><s> L<shadowed lights> G<glows>": its lit copies at 101%, s when it casts light
--- shadows, the mod's lights casting shadows, and the mod's glows on it.
+-- night (smoke/line.lua) at 150% brightness, read from inside the serialisation through
+-- CanSaveGame. A unit reads "<entity>+<copies><s> L<shadowed lights> G<glows> S<SI> C<copy's SI>":
+-- its lit copies at 101%, s when it casts light shadows, the mod's lights casting shadows, the
+-- mod's glows on it, its SI modulation and its copy's.
 --   reload     a reload putting the game's PersistGame back gets it wrapped again.
---   bracketed  every unit stock, its shadow flag stock, under one copy that
+--   bracketed  every unit stock, its shadow flag and SI modulation stock, under one copy that
 --              carries its glows, its lights shadowless, and every object of the mod deleted on
---              load, inside the save; dressed as before after it, no copy left.
+--              load, inside the save; dressed as before after it, no copy left. Again at 50%.
 --   undress    the lead failing is one failure and one log line; it saves lit, the rest stock.
 --   cover      the lead's copy failing is one failure and one log line; all save stock, the lead
 --              with its glows gone, which the next update puts back.
@@ -44,8 +45,9 @@ M.BracketSaves()
 Expect(PersistGame ~= StandIn and PersistGame() == "stand-in", "reload: not wrapped again")
 PersistGame, def.persist_wrapper = wrapper, wrapper
 
-local hour, minute = UIColony.hour, UIColony.minute
+local hour, minute, settings = UIColony.hour, UIColony.minute, M.settings
 UIColony.hour, UIColony.minute = 22, 0
+M.settings = M.Settings { Brightness = 150 }
 M.UpdateAll()
 
 local trains = { HandleToObject[line.trains[1]], HandleToObject[line.trains[2]] }
@@ -61,10 +63,10 @@ local lead = units[1]
 local function Looks()
   local looks = {}
   for i, unit in ipairs(units) do
-    local copies, shadowed, glows = 0, 0, 0
+    local copies, shadowed, glows, copy_si = 0, 0, 0, 0
     unit:ForEachAttach(function(attach)
       if IsKindOf(attach, "Shapeshifter") and attach:GetScale() == 101 then
-        copies = copies + 1
+        copies, copy_si = copies + 1, attach:GetSIModulation()
       elseif M.Ours(attach) and IsKindOf(attach, "Light") then
         shadowed = shadowed + (attach:GetCastShadows() and 1 or 0)
       elseif M.Ours(attach) then
@@ -73,12 +75,14 @@ local function Looks()
     end)
 
     looks[i] = string.format(
-      "%s+%d%s L%d G%d",
+      "%s+%d%s L%d G%d S%d C%d",
       unit:GetEntity(),
       copies,
       unit:GetCastLightShadow() and "s" or "",
       shadowed,
-      glows
+      glows,
+      unit:GetSIModulation(),
+      copy_si
     )
   end
 
@@ -86,10 +90,19 @@ local function Looks()
 end
 
 local DRESSED = Looks()
-local STOCK = {}
-for i, unit in ipairs(units) do
-  STOCK[i] = M.Stock(unit:GetEntity()) .. "+1s L0 G0"
+
+-- Each unit stock inside a save, its copy at brightness.
+local function Stocked(brightness)
+  local stock = {}
+
+  for i, unit in ipairs(units) do
+    stock[i] = M.Stock(unit:GetEntity()) .. "+1s L0 G0 S100 C" .. brightness
+  end
+
+  return stock
 end
+
+local STOCK = Stocked(150)
 
 -- The looks against want, but where other gives unit i's.
 local function Match(case, looks, want, other)
@@ -163,6 +176,17 @@ Match("bracketed inside", seen, STOCK)
 Expect(gone, "bracketed: an object of the mod is kept on load")
 Match("bracketed after", Looks(), DRESSED)
 
+M.settings = M.Settings { Brightness = 50 }
+M.UpdateAll()
+local HALF = Looks()
+err, seen, gone = Save("bracketed 50")
+Expect(not err, "bracketed 50: the save failed: " .. tostring(err))
+Match("bracketed 50 inside", seen, Stocked(50))
+Expect(gone, "bracketed 50: an object of the mod is kept on load")
+Match("bracketed 50 after", Looks(), HALF)
+M.settings = M.Settings { Brightness = 150 }
+M.UpdateAll()
+
 -- undress
 local context = "save undress"
 rawset(lead, "ChangeEntity", function(self)
@@ -171,7 +195,7 @@ rawset(lead, "ChangeEntity", function(self)
 end)
 err, seen = Save("undress")
 Expect(not err, "undress: the save failed: " .. tostring(err))
-Match("undress inside", seen, STOCK, { lead:GetEntity() .. "+1 L0 G0" })
+Match("undress inside", seen, STOCK, { lead:GetEntity() .. "+1 L0 G0 S150 C150" })
 Match("undress after", Looks(), DRESSED)
 Expect(M.failures[context] == 1, "undress: not recorded once")
 Expect(SmrPlay.Logged(context .. " failed") > 0, "undress: no log line")
@@ -185,8 +209,8 @@ rawset(lead, "Attach", function(self)
 end)
 err, seen = Save("cover")
 Expect(not err, "cover: the save failed: " .. tostring(err))
-Match("cover inside", seen, STOCK, { "TrainEngine+0s L0 G0" })
-Match("cover after", Looks(), DRESSED, { (DRESSED[1]:gsub("G%d+$", "G0")) })
+Match("cover inside", seen, STOCK, { "TrainEngine+0s L0 G0 S100 C0" })
+Match("cover after", Looks(), DRESSED, { (DRESSED[1]:gsub("G%d+", "G0")) })
 M.UpdateAll()
 Match("cover next update", Looks(), DRESSED)
 Expect(M.failures[context] == 1, "cover: not recorded once")
@@ -206,7 +230,7 @@ rawset(lead, "ChangeEntity", function(self, entity)
 end)
 err = Save("redress")
 Expect(not err, "redress: the save failed: " .. tostring(err))
-Match("redress after", Looks(), DRESSED, { "TrainEngine+0s L0 G0" })
+Match("redress after", Looks(), DRESSED, { "TrainEngine+0s L0 G0 S100 C0" })
 Expect(M.failures[context] == 1, "redress: not recorded once")
 Expect(SmrPlay.Logged(context .. " failed") > 0, "redress: no log line")
 M.failures[context] = nil
@@ -248,7 +272,7 @@ end
 
 config.DisableErrorReporting = reporting
 
-UIColony.hour, UIColony.minute = hour, minute
+UIColony.hour, UIColony.minute, M.settings = hour, minute, settings
 M.UpdateAll()
 
 return #lines == 0 and "PASS save" or "FAIL save\n" .. table.concat(lines, "\n")

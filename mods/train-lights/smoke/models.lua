@@ -9,6 +9,7 @@
 --   aside    an unknown lead, rear or whole train steps aside: no entity, light, glow, shadow flag
 --            or entry of the mod on it, and no dress tried again until its targets change.
 --   car      an unknown car between known ones stays as drawn, the train lit around it.
+--   reskin   a car lit at 150% that another mod re-skins takes the stock SI modulation back.
 --   logged   one log line per unknown entity name across the cases, saying what the player loses.
 
 local M = TrainLights
@@ -187,6 +188,17 @@ Expect(Look(train) == "Head:6 Lit:0 -:0 Lit:0 Tail:3", "car: " .. Look(train))
 Expect(units[3]:GetEntity() == CAR, "car: wears " .. units[3]:GetEntity())
 Expect(units[3]:GetCastLightShadow() == car, "car: its shadow flag changed")
 Expect(not M.dressed[units[3]], "car: entered")
+
+-- reskin
+Reset()
+local settings = M.settings
+M.settings = M.Settings { Brightness = 150 }
+M.UpdateAll()
+units[3]:ChangeEntity(CAR)
+M.settings = M.Settings { Brightness = 120 }
+M.UpdateAll()
+Expect(units[3]:GetSIModulation() == M.STOCK_SI, "reskin: SI " .. units[3]:GetSIModulation())
+M.settings = settings
 
 -- logged
 for _, unknown in ipairs {

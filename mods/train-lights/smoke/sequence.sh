@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # Train Lights' smoke sequence, sourced by tools/game.sh smoke: each step is smoke/<step>.lua, and a
 # sleep lets game time run what a step started (smoke/motion.lua's and smoke/clock.lua's runs);
-# smoke/line.lua's build and the storm, night and drive steps' runs are waited on. The save and load
-# between clock and loaded leave the play harness, which a save must not hold; the load must log no
-# mod error.
+# smoke/line.lua's build and the storm, night, drive and options steps' runs are waited on. The
+# saves and loads, between clock and loaded and inside options, leave the play harness, which a save
+# must not hold; each load must log no mod error.
 
 # Waits up to 30 s for the Lua condition to hold, a FAIL line naming it if it never does.
 await() {
@@ -64,4 +64,16 @@ await TrainLightsMotion.pass.ready
 step drive
 after="$(mod_errors)"
 [ "$after" = "$errors" ] || printf 'FAIL drive: the load logged\n%s\n' "${after#"$errors"}"
+step options
+await TrainLightsOptions.ready
+step options
+await TrainLightsOptions.ready
+step options
+bun "$HERE/sm.ts" 'SmrPlay.End() return true' >/dev/null
+save_game TrainLightsSmokeOff >/dev/null && load_save TrainLightsSmokeOff >/dev/null \
+  || echo "FAIL options: the save or the load failed"
+bun "$HERE/sm.ts" 'SmrPlay.Begin("pause") return true' >/dev/null
+step options
+errors="$(mod_errors)"
+[ "$errors" = "$after" ] || printf 'FAIL options: the load logged\n%s\n' "${errors#"$after"}"
 step clear

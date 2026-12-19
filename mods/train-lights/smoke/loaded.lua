@@ -1,7 +1,8 @@
 -- Smoke test: after a save taken at night (smoke/clock.lua) and its load, each fixture train
 -- (smoke/line.lua) is dressed again: one set of lights and glows, its shadow flags right, every
--- unit entered once, and the same stagger offset as before the save. The first, saved fading out
--- while held on its run, is lit in full with no fade in progress; smoke/motion.lua's train, saved
+-- unit entered once at the Brightness of 150 the save was taken at, and the same stagger offset as
+-- before the save. Brightness goes back to its default after. The first, saved fading out while
+-- held on its run, is lit in full with no fade in progress; smoke/motion.lua's train, saved
 -- standing at a platform, has its headlamp dark.
 
 local M = TrainLights
@@ -47,6 +48,10 @@ for i, handle in ipairs(line.trains) do
 
     Expect(M.dressed[unit], "train " .. i .. ": unit " .. k .. " is not entered")
     Expect(
+      unit:GetSIModulation() == 150,
+      "train " .. i .. ": unit " .. k .. " SI modulation " .. unit:GetSIModulation()
+    )
+    Expect(
       unit:GetCastLightShadow() == not IsKindOf(unit, "TrainLocomotive"),
       "train " .. i .. ": unit " .. k .. " shadow flag"
     )
@@ -54,5 +59,7 @@ for i, handle in ipairs(line.trains) do
 
   Expect(table.concat(looks, " ") == NIGHT, "train " .. i .. ": " .. table.concat(looks, " "))
 end
+
+table.find_value(ModsLoaded, "id", "TrainLights").options:SetProperty("Brightness", 100)
 
 return #lines == 0 and "PASS loaded" or "FAIL loaded\n" .. table.concat(lines, "\n")

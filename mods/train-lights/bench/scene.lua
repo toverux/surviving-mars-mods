@@ -3,18 +3,20 @@
 -- lamps are at full, all seen from one camera.
 --   day, night: frozen at noon and at 01:00.
 --   dusk: game time at fast speed from 17:00, across the lamps' and the headlamp's switch.
--- On is the mod at work, its updates timed. Off is every train undressed and its updates skipped,
--- the hooks left in place; with the mod not loaded, off does nothing. The other states are on less
--- one part, so that each part's cost is measured apart: entities (no lamp), lights (no lit entity,
--- so no glow), shadowless (the lamps cast no shadow) and glowless.
+-- On is the mod at work, its updates timed. Off is the mod switched off in its options, the hooks
+-- left in place; with the mod not loaded, off does nothing. The other states are on less one part,
+-- so that each part's cost is measured apart: entities (no lamp), lights (no lit entity, so no
+-- glow), shadowless (the lamps cast no shadow) and glowless.
 
 local M = rawget(_G, "TrainLights")
 local B = SmrBench
 local ROWS = { 532, 544, 526, 520 }
 local EYE, AT = point(207000, 429000, 52751), point(207000, 459000, 19751)
 
--- The mod's own, which the states replace.
+-- The mod's own, which the states replace, and its options.
 local OWN = M and { Update = M.Update, Decide = M.Decide, Dress = M.Dress, bracketed = M.bracketed }
+local MOD = table.find_value(ModsLoaded, "id", "TrainLights")
+local OPTIONS = MOD and MOD.options
 
 local function View()
   cameraMax.Activate(1)
@@ -70,13 +72,7 @@ function B.states.off()
     M[name] = value
   end
 
-  M.Update = empty_func
-
-  for _, train in ipairs(UIColony.labels.Train) do
-    M.Dress(train)
-  end
-
-  table.clear(M.trains)
+  OPTIONS:SetProperty("Enabled", false)
 end
 
 -- Dresses every train afresh with the mod's own, less what over replaces.
@@ -88,7 +84,7 @@ local function On(over)
   end
 
   M.Update = B.Timed(OWN.Update)
-  M.Restart()
+  OPTIONS:SetProperty("Enabled", true)
 end
 
 -- The mod's dress, then fn on each of the mod's attaches on the train's units.
