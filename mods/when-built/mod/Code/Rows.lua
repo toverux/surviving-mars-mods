@@ -143,21 +143,24 @@ local function ShiftHeld()
   return ok and held
 end
 
--- A clickable row; row.update(self, view) draws it from a fresh View. row.change(step, win, all)
--- (step 1 on left click or the gamepad's A, -1 on right click; win is the row) returns the edit to
--- make, a function of the site, which Ctrl+click or the gamepad's Y makes on every site of the
--- building (M.Broadcast), as the game's rows do. row.all: Shift+click and the gamepad's X pass all,
--- as on the game's storage rows. row.broadcast, as the SETTINGS field: a label to reach instead, or
--- false for a row that does neither, a picker (its items do it) or a control the game does not
--- broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines, which follow
--- row.hint_gamepad in place of the Change line; a row whose update blanks its hint gets none.
--- Under row.own_hints they are the game's own, broadcast lines included, and the row takes no right
--- click, as the game's storage row (XSection:OnAltActivate is empty). Returns the row.
+-- A clickable row; row.update(self, view) draws it from a fresh View.
+-- row.change(step, win, all, broadcast) (step 1 on left click or the gamepad's A, -1 on right
+-- click; win is the row; broadcast: Ctrl or the gamepad's Y held) returns the edit to make, a
+-- function of the site, which under broadcast it makes on every site of the building (M.Broadcast),
+-- as the game's rows do. row.all: Shift+click and the gamepad's X pass all, as on the game's
+-- storage rows. row.alt_alone: a right click edits the clicked site alone, Ctrl held or not.
+-- row.alt_x: the gamepad's X makes the right click. row.broadcast, as the SETTINGS field: a label
+-- to reach instead, or false for a row that does neither, a picker (its items do it) or a control
+-- the game does not broadcast. row.hint and row.hint_gamepad, texts or functions of the View, are
+-- its hints without the broadcast lines, which follow them, row.hint_gamepad in place of the Change
+-- line; a row whose update blanks its hint gets none. Under row.own_hints they are the game's own,
+-- broadcast lines included, and the row takes no right click, as the game's storage row
+-- (XSection:OnAltActivate is empty). Returns the row.
 local function AddRow(parent, site, row)
   local broadcasts = row.broadcast ~= false
 
   local function Click(self, step, broadcast, all)
-    local edit = row.change(step, self, all)
+    local edit = row.change(step, self, all, broadcasts and broadcast)
     if edit then
       M.Broadcast(site, broadcasts and broadcast, edit, row.broadcast)
     end
@@ -172,11 +175,13 @@ local function AddRow(parent, site, row)
   local win = g_Classes[row.class or "InfopanelActiveSection"]:new({
     TitleHAlign = row.title_align or "center",
     OnContextUpdate = Guarded("draw", function(self)
-      local hint_gamepad = row.hint_gamepad or T(594802000047, "<ButtonA> Change")
+      local view = View(site)
+      -- The Y line follows this, not what update sets: a toggle's game update writes its own.
+      local hint_gamepad = Text(row.hint_gamepad, view) or T(594802000047, "<ButtonA> Change")
 
-      self:SetRolloverHint(row.hint) -- row.update may set its own.
+      self:SetRolloverHint(Text(row.hint, view)) -- row.update may set its own.
       self:SetRolloverHintGamepad(hint_gamepad)
-      row.update(self, (View(site)))
+      row.update(self, view)
 
       if hints and self:GetRolloverHint() ~= "" then
         self:SetRolloverHint(T {
@@ -198,17 +203,21 @@ local function AddRow(parent, site, row)
     end),
     OnAltActivate = Guarded("click", function(self, context, gamepad)
       if not gamepad and not row.own_hints then
-        Click(self, -1, CtrlHeld())
+        Click(self, -1, not row.alt_alone and CtrlHeld())
       elseif gamepad and broadcasts then
         Click(self, 1, true)
       end
     end),
   }, parent, site)
 
-  if row.all then
+  if row.all or row.alt_x then
     local Shortcut = Guarded("click", function(self, shortcut)
       if shortcut == "ButtonX" and self.enabled then
-        Click(self, 1, false, true)
+        if row.all then
+          Click(self, 1, false, true)
+        else
+          Click(self, -1, false)
+        end
         return "break"
       end
     end)
@@ -988,11 +997,74 @@ local function DropSelectHints(dlg)
   end
 end
 
+-- Set for all: the dialog's object names its reach in the header, and its APPLY, which the site's
+-- ApplyTraitsFilter makes on every Dome site (Hooks.lua), is enabled while it would change any Dome
+-- site's filter, the clicked one's included, a trait's state included (the game's rule compares the
+-- traits alone). CLOSE asks under the game's rule, an edit not applied.
+local function SetForAll(dlg, site)
+  local context, setting = dlg.context, M.SETTINGS_BY_KEY.traits_filter
+
+  -- Whether a Dome site's filter differs from the one APPLY writes: on a category page, the site's
+  -- with that category's traits replaced (TraitsObject:ApplyDomeFilter).
+  local function Differs(self, category_id)
+    local result = self.filter
+    if category_id then
+      result = table.copy(site.traits_filter)
+      for id, trait in pairs(TraitPresets) do
+        if trait.group == category_id then
+          result[id] = self.filter[id]
+        end
+      end
+    end
+
+    for _, target in ipairs(M.LabelSites(site, setting.broadcast)) do
+      local view, class = View(target)
+      if
+        view
+        and Matches(setting, view, class)
+        and not table.equal_values(view.traits_filter, result)
+      then
+        return true
+      end
+    end
+
+    return false
+  end
+
+  local function CanApplyToAll(self, category_id)
+    local ok, differs = M.Guard("set for all", Differs, self, category_id)
+    if ok then
+      return differs
+    end
+    return TraitsObject.CanApplyFilter(self, category_id)
+  end
+
+  dlg:ActionById("apply").ActionName = T(594802000054, "APPLY TO ALL SITES")
+  dlg:ActionsUpdated()
+
+  context.WhenBuiltSetForAll = true
+  context.GetDomeName = function() -- As TraitsObject:GetDomeName, on the dome's display name.
+    return GetCargoSumTitle(T {
+      594802000053,
+      "Set for all <name> sites",
+      name = T(542298613180), -- Dome
+    })
+  end
+  context.CanApplyFilter = CanApplyToAll
+  context.WaitAskToApplyTraitsFilter = function(self)
+    self.CanApplyFilter = nil
+    TraitsObject.WaitAskToApplyTraitsFilter(self)
+    self.CanApplyFilter = CanApplyToAll
+  end
+  ObjModified(context) -- Redraws the header, which the dialog drew on open.
+end
+
 -- Community:OpenFilterTraits's steps, run here: called on the site, it would lift the quarantine on
 -- the site object, not in its settings. The site is the dialog's dome (DomeTraits:Open selects and
 -- frames it), holding for the dialog's life the dome fields the dialog reads: a copy of its filter
--- and no colonists. The dialog's APPLY calls site:ApplyTraitsFilter (Hooks.lua).
-local function OpenTraitsFilter(site)
+-- and no colonists. The dialog's APPLY calls site:ApplyTraitsFilter (Hooks.lua); under broadcast,
+-- it sets the filter on every Dome site (SetForAll).
+local function OpenTraitsFilter(site, broadcast)
   -- The camera the dialog's Close returns to: the one before any filter dialog opened.
   local camera = DomeTraitsCameraParams or { GetCamera() }
   DomeTraitsCameraParams = false
@@ -1024,6 +1096,10 @@ local function OpenTraitsFilter(site)
     end
   end
   DropSelectHints(dlg)
+
+  if broadcast then
+    SetForAll(dlg, site)
+  end
 end
 
 -- Every way the dialog closes ends in XDialog:Done, which sends DialogClose: the site drops the
@@ -1044,16 +1120,33 @@ function OnMsg.DialogClose(dlg)
 end
 
 -- As the dome's Filter by Traits button (sectionDome): a click opens the game's dialog on the site,
--- as does a Ctrl+click.
+-- a Ctrl+click opens it to set the filter on every Dome site. A right click, Ctrl held or not, and
+-- the gamepad's X clear the clicked site's filter.
 local function TraitsFilterRow(window, site, view, class, setting)
   AddRow(window, site, {
     title_align = "left",
     broadcast = setting.broadcast,
-    hint = T { 10947, hint = "" }, -- <left_click><hint> Activate
-    hint_gamepad = T { 827604137453, hint = T(362) }, -- <ButtonA> <hint>, Filter by Traits
-    change = function(step)
+    alt_alone = true,
+    alt_x = true,
+    hint = function(view)
+      local activate = T { 10947, hint = "" } -- <left_click><hint> Activate
+      return next(view.traits_filter)
+          and T { 594802000051, "<hint><newline><right_click> Clear filter", hint = activate }
+        or activate
+    end,
+    hint_gamepad = function(view)
+      local open = T { 827604137453, hint = T(362) } -- <ButtonA> <hint>, Filter by Traits
+      return next(view.traits_filter)
+          and T { 594802000052, "<hint><newline><ButtonX> Clear filter", hint = open }
+        or open
+    end,
+    change = function(step, win, all, broadcast)
       if step > 0 then
-        OpenTraitsFilter(site)
+        OpenTraitsFilter(site, broadcast)
+      elseif next(View(site).traits_filter) then
+        return function(target)
+          Params(target).traits_filter = nil
+        end
       end
     end,
     update = function(self, view)

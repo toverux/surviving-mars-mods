@@ -184,12 +184,13 @@ end
 DoneObject(bakery)
 
 -- The On/Off rollover reports the value set, not the site's own status (a dome's updater replaces
--- the text).
+-- the text), and its gamepad hint is the A line and one Y line, counted by line: a PlayStation
+-- pad's Y is Triangle.
 for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
   WhenBuilt.Params(site).ui_working = false
 
-  local window, text = XWindow:new({}, terminal.desktop)
+  local window, text, gamepad = XWindow:new({}, terminal.desktop)
   sectionConstructionSite.WhenBuiltAddSections(window, site)
 
   local function walk(win)
@@ -197,6 +198,7 @@ for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
       IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle()) == 627191661712
     then
       text = TTranslate(win:GetRolloverText(), site)
+      gamepad = TTranslate(win:GetRolloverHintGamepad(), site)
     end
     for _, child in ipairs(win) do
       walk(child)
@@ -207,6 +209,11 @@ for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   local status = TTranslate(WhenBuilt.View(site):GetUIWorkingStatus(), site)
   if not (text and text:find(status, 1, true)) then
     failures[#failures + 1] = id .. ": the On/Off rollover does not say " .. status
+  end
+  if not gamepad or select(2, gamepad:gsub("<newline>", "")) ~= 1 then
+    failures[#failures + 1] = id
+      .. ": the On/Off gamepad hint is not two lines: "
+      .. tostring(gamepad)
   end
 
   window:delete()

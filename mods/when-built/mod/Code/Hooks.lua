@@ -100,10 +100,18 @@ local SITE_METHODS = {
   end,
   -- The traits filter dialog's APPLY (TraitsObject:ApplyDomeFilter) calls this once it has written
   -- the site's traits_filter field (TraitsFilterRow, Rows.lua): the whole filter on the main page,
-  -- that category's traits on a category page.
+  -- that category's traits on a category page. A dialog opened to set for all sets it on every
+  -- Dome site.
   ApplyTraitsFilter = function(site)
-    Params(site).traits_filter = table.copy(site.traits_filter)
-    ObjModified(site)
+    local setting, dlg = M.SETTINGS_BY_KEY.traits_filter, GetDialog("DomeTraits")
+    local filter = site.traits_filter
+
+    M.Broadcast(site, dlg and dlg.context.WhenBuiltSetForAll, function(target)
+      local view, class = View(target)
+      if view and Matches(setting, view, class) then
+        Params(target).traits_filter = table.copy(filter)
+      end
+    end, setting.broadcast)
   end,
 }
 

@@ -405,6 +405,23 @@ const pins: [boolean, string][] = [
       'their action ids: check OpenTraitsFilter, mod/Code/Rows.lua',
   ],
   [
+    /ActionId = "apply",[^]*?if not host\.context:CanApplyFilter\(category\) then\s*return "disabled"/.test(
+      domeTraits,
+    ) &&
+      body('Lua/Traits.lua', 'TraitsObject:WaitAskToApplyTraitsFilter').includes(
+        'if self:CanApplyFilter() then',
+      ),
+    "the traits filter dialog's APPLY changed its action id, or it or CLOSE's question no longer " +
+      'follows CanApplyFilter: check SetForAll, mod/Code/Rows.lua',
+  ],
+  [
+    lf(body('Lua/Traits.lua', 'TraitsObject:GetDomeName')).includes(
+      'local name = self.dome:GetDisplayName()\n\treturn GetCargoSumTitle(name)',
+    ) && domeTraits.includes('"<DomeName>"'),
+    "the traits filter dialog's header no longer shows its dome's display name through " +
+      'TraitsObject:GetDomeName: check SetForAll, mod/Code/Rows.lua',
+  ],
+  [
     body('Lua/XDef/PropDomeFilter.generated.lua', 'PropDomeFilter:OnMouseButtonDoubleClick')
       .includes('OpenCommandCenter({dome = obj.dome') &&
       propDomeFilter.includes(

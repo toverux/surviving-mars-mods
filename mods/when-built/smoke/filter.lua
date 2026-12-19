@@ -1,5 +1,6 @@
 -- The dome traits filter on a site (tools/game.sh smoke): its row opens the game's DomeTraits
--- dialog on the site. Two Dome sites, quarantined, and a second built Dome:
+-- dialog on the site. Three Dome sites, quarantined, a Micro-G Habitat site, which joins the Dome
+-- sites' label, and a built Dome:
 --   dialog    the row opens the dialog on the site, without PREVIOUS/NEXT DOME (a built Dome's has
 --             them), every colonist count at 0; while it is open the site carries traits_filter and
 --             labels and nothing else new; opening lifts the quarantine on the clicked site only,
@@ -7,13 +8,22 @@
 --   apply     APPLY on a category page stores that category's edits only, and the row reads
 --             "1 set"; CLOSE with an unapplied edit asks: Discard leaves the stored filter, Apply
 --             stores it whole. The site completes into a Dome holding that filter.
---   gestures  Ctrl+click opens the same dialog; a right click and the gamepad's Y do nothing.
 --   rollover  a trait's rollover has no "select colonists" line on a site's dialog, and has it on a
 --             built Dome's.
 --   guard     a double-click and the gamepad's X on a trait do nothing on a site's dialog, and open
 --             the Command Center on a built Dome's.
 --   closes    the site holds neither field after CLOSE, BACK then CLOSE (Escape twice from a
 --             category page), and a CloseDialog from outside.
+--   clear     a right click, a Ctrl+right click and the gamepad's X clear the clicked site's filter
+--             alone, never touching its Immigration, and do nothing on an empty filter; the clear
+--             hint lines show only while a filter is set.
+--   all       Ctrl+click and the gamepad's Y open the dialog to set for all, its header and APPLY
+--             naming it, the site carrying only the plain dialog's fields, the quarantine lifting
+--             on the clicked site only; its APPLY is greyed with identical filters, enabled with
+--             differing ones (a trait's state alone included) and no edit, and greyed once
+--             applied; CLOSE asks only about an edit not applied; APPLY on the main page and on a
+--             category page sets the filter it makes on every Dome site, never on the Micro-G
+--             Habitat site or the built Dome. A plain dialog keeps the game's APPLY and its rule.
 
 local M = WhenBuilt
 local Positive, Negative = TraitFilterState.Positive, TraitFilterState.Negative
@@ -137,8 +147,11 @@ local function Press(dlg, trait, shortcut)
   end
 end
 
+-- Runs the dialog's action, waiting for one its bar spawns on its first layout (CLOSE).
 local function Action(dlg, id)
-  local action = dlg:ActionById(id)
+  local action = WaitFor(function()
+    return dlg:ActionById(id)
+  end)
 
   if action then
     action:OnAction(dlg)
@@ -167,13 +180,67 @@ local function Same(a, b)
   return table.is_subset(a, b) and table.is_subset(b, a)
 end
 
+-- Ctrl as the step holds it: not the real key, which a keystroke elsewhere on the machine can hold.
+local ctrl = false
+
+-- Runs fn with Ctrl held.
+local function WithCtrl(fn, ...)
+  ctrl = true
+  local ok, err = pcall(fn, ...)
+  ctrl = false
+  if not ok then
+    error(err)
+  end
+end
+
+-- The header as the dialog draws it.
+local function Header(dlg)
+  local text = ""
+  local function walk(win)
+    if IsKindOf(win, "XText") and win.TextStyle == "DomeName" then
+      text = win.text
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(dlg)
+  return text
+end
+
+-- Whether the dialog's APPLY is enabled, on the page it shows.
+local function Enabled(dlg)
+  local apply = dlg:ActionById("apply")
+  return apply and apply:ActionState(dlg) ~= "disabled"
+end
+
+local function Hints(row, obj)
+  return TTranslate(row:GetRolloverHint(), obj), TTranslate(row:GetRolloverHintGamepad(), obj)
+end
+
+local function Show(filter)
+  return (ValueToLuaCode(filter):gsub("%s+", " "))
+end
+
 local site = PlaceConstructionSite(UICity, "DomeMedium", point(200000, 760000), 0)
 local other = PlaceConstructionSite(UICity, "DomeMedium", point(350000, 760000), 0)
-M.Params(site).accept_colonists = false
-M.Params(other).accept_colonists = false
+local third = PlaceConstructionSite(UICity, "DomeBasic", point(350000, 860000), 0)
+local micro = PlaceConstructionSite(UICity, "MicroGHabitat", point(200000, 860000), 0)
+for _, obj in ipairs { site, other, third } do
+  M.Params(obj).accept_colonists = false
+end
 
 local dome = PlaceConstructionSite(UICity, "DomeBasic", point(500000, 760000), 0):Complete(true)
 Sleep(1000) -- Game time: the built Dome joins Community in its GameInit.
+
+-- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed.
+local pressed = terminal.IsKeyPressed
+terminal.IsKeyPressed = function(key)
+  if key == const.vkControl then
+    return ctrl
+  end
+  return pressed(key)
+end
 
 local ok, err = pcall(function()
   -- dialog
@@ -241,7 +308,7 @@ local ok, err = pcall(function()
   local stored = Stored(site)
   Expect(
     Same(stored, { Enthusiast = Positive }),
-    "apply: a category page's APPLY stored " .. ValueToLuaCode(stored):gsub("%s+", " ")
+    "apply: a category page's APPLY stored " .. Show(stored)
   )
   window:delete()
 
@@ -277,28 +344,13 @@ local ok, err = pcall(function()
   Expect(asked and closed, "apply: CLOSE did not ask, or stayed open")
   Expect(
     Same(stored, { Enthusiast = Positive, Coward = Negative }),
-    "apply: Apply on CLOSE stored " .. ValueToLuaCode(stored):gsub("%s+", " ")
+    "apply: Apply on CLOSE stored " .. Show(stored)
   )
 
-  -- gestures, and the close from outside.
-  local held = IsMassUIModifierPressed
-  IsMassUIModifierPressed = function()
-    return true
-  end
-  local opened = pcall(row.OnActivate, row, site, false)
-  IsMassUIModifierPressed = held
-  dlg = Dialog()
-  Expect(opened and dlg and dlg.context.dome == site, "gestures: Ctrl+click did not open it")
-
+  -- The close from outside.
+  row:OnActivate(site, false)
   CloseDialog("DomeTraits")
   Expect(not Holds(site), "closes: the site keeps the dialog's fields after a CloseDialog")
-
-  row:OnAltActivate(site, false)
-  row:OnAltActivate(site, true)
-  Expect(
-    Closed() and Same(Stored(site), stored),
-    "gestures: a right click or the gamepad's Y acted"
-  )
   window:delete()
 
   -- Escape twice from a category page: BACK, then CLOSE.
@@ -348,19 +400,195 @@ local ok, err = pcall(function()
   local built = site:Complete(true)
   site = nil
   Sleep(1000) -- The apply waits for GameInit, in game time.
-  Expect(
-    Same(built.traits_filter, stored),
-    "apply: the Dome holds " .. ValueToLuaCode(built.traits_filter):gsub("%s+", " ")
-  )
-  notes[#notes + 1] = "built Dome's traits_filter "
-    .. ValueToLuaCode(built.traits_filter):gsub("%s+", " ")
+  Expect(Same(built.traits_filter, stored), "apply: the Dome holds " .. Show(built.traits_filter))
+  notes[#notes + 1] = "built Dome's traits_filter " .. Show(built.traits_filter)
   DoneObject(built)
+
+  -- clear, on the other site: a right click, then on an empty filter.
+  local label = M.LabelSites(other, "DomeBuildings")
+  Expect(
+    #label == 3
+      and table.find(label, other)
+      and table.find(label, third)
+      and table.find(label, micro),
+    "all: the Dome sites' label is not the two Dome sites and the Micro-G Habitat site"
+  )
+
+  M.Params(other).traits_filter = { Coward = Negative }
+  M.Params(third).traits_filter = { Coward = Negative }
+  window, row = Rows(other)
+
+  local hint, hint_gamepad = Hints(row, other)
+  Expect(
+    hint:find("Clear filter", 1, true) and hint_gamepad:find("Clear filter", 1, true),
+    "clear: no clear line with a filter set: " .. hint .. " / " .. hint_gamepad
+  )
+  notes[#notes + 1] = "hints, a filter set: " .. hint .. " / " .. hint_gamepad
+
+  row:OnAltActivate(other, false)
+  Expect(
+    next(Stored(other)) == nil and Same(Stored(third), { Coward = Negative }),
+    "clear: a right click did not clear the clicked site's filter alone"
+  )
+  window:delete()
+
+  window, row = Rows(other)
+  hint, hint_gamepad = Hints(row, other)
+  Expect(
+    not hint:find("Clear filter", 1, true) and not hint_gamepad:find("Clear filter", 1, true),
+    "clear: a clear line with no filter set: " .. hint .. " / " .. hint_gamepad
+  )
+  notes[#notes + 1] = "hints, none set: " .. hint .. " / " .. hint_gamepad
+
+  -- An edit writes a new copy_params (M.Params).
+  M.Params(other).traits_filter = {}
+  local params = other.copy_params
+  row:OnAltActivate(other, false)
+  row:OnShortcut("ButtonX", "gamepad")
+  Expect(other.copy_params == params, "clear: a clear acted on an empty filter")
+
+  -- A Ctrl+right click, then the gamepad's X.
+  M.Params(other).traits_filter = { Coward = Negative }
+  WithCtrl(row.OnAltActivate, row, other, false)
+  Expect(
+    next(Stored(other)) == nil and Same(Stored(third), { Coward = Negative }),
+    "clear: a Ctrl+right click cleared more than the clicked site's filter"
+  )
+
+  M.Params(other).traits_filter = { Coward = Negative }
+  row:OnShortcut("ButtonX", "gamepad")
+  Expect(next(Stored(other)) == nil, "clear: the gamepad's X did not clear the filter")
+  Expect(M.Get(other, "accept_colonists") == false, "clear: a clear touched the site's Immigration")
+
+  -- all: identical filters grey APPLY TO ALL SITES, and the plain dialog keeps the game's APPLY.
+  M.Params(other).traits_filter = { Enthusiast = Positive }
+  M.Params(third).traits_filter = { Enthusiast = Positive }
+  before = Fields(other)
+  WithCtrl(row.OnActivate, row, other, false)
+  dlg = Dialog()
+  Expect(dlg and dlg.context.dome == other, "all: Ctrl+click did not open the dialog on the site")
+
+  added = {}
+  for key in pairs(Fields(other)) do
+    if not before[key] then
+      added[#added + 1] = key
+    end
+  end
+  table.sort(added)
+  Expect(
+    table.concat(added, " ") == "labels traits_filter",
+    "all: the open site carries " .. table.concat(added, " ")
+  )
+  notes[#notes + 1] = "set for all, the site's new fields: " .. table.concat(added, " ")
+
+  Expect(
+    WaitFor(function()
+      return Header(dlg):find("Set for all Dome sites", 1, true)
+    end),
+    "all: the header reads " .. Header(dlg)
+  )
+  Expect(
+    TGetID(dlg:ActionById("apply").ActionName) == 594802000054,
+    "all: APPLY does not read APPLY TO ALL SITES"
+  )
+  Expect(
+    M.Get(other, "accept_colonists") == true and M.Get(third, "accept_colonists") == false,
+    "all: the quarantine lift is not on the clicked site alone"
+  )
+  Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled with identical filters")
+  M.Params(third).traits_filter = { Enthusiast = Negative }
+  Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed with a trait's state differing")
+  CloseDialog("DomeTraits")
+
+  M.Params(third).traits_filter = nil
+  row:OnActivate(other, false)
+  dlg = Dialog()
+  Expect(
+    TGetID(dlg:ActionById("apply").ActionName) == 5447 and not Enabled(dlg),
+    "all: the plain dialog's APPLY is not the game's, greyed with no edit"
+  )
+  CloseDialog("DomeTraits")
+
+  -- The gamepad's Y: enabled with differing filters and no edit, CLOSE not asking.
+  row:OnAltActivate(other, true)
+  dlg = Dialog()
+  Expect(
+    dlg and TGetID(dlg:ActionById("apply").ActionName) == 594802000054,
+    "all: the gamepad's Y did not open the dialog to set for all"
+  )
+  Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed with differing filters and no edit")
+  asked, closed = CloseAnswering(dlg, "cancel")
+  Expect(not asked and closed, "all: CLOSE asked with no edit, or stayed open")
+
+  -- APPLY on the main page.
+  row:OnAltActivate(other, true)
+  dlg = Dialog()
+  Action(dlg, "apply")
+  Expect(
+    Same(Stored(other), { Enthusiast = Positive })
+      and Same(Stored(third), { Enthusiast = Positive }),
+    "all: APPLY did not set the filter on every Dome site: " .. Show(Stored(third))
+  )
+  Expect(M.Get(micro, "traits_filter") == nil, "all: APPLY reached the Micro-G Habitat site")
+  Expect(next(dome.traits_filter) == nil, "all: APPLY reached the built Dome")
+  Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled once applied")
+
+  -- APPLY on a category page: the site's filter with that page's traits, an edit on another page
+  -- left out.
+  M.Params(third).traits_filter = { Coward = Negative, Enthusiast = Negative }
+  local held = {}
+  for _, obj in ipairs { other, third } do
+    held[obj] = Show(Stored(obj))
+  end
+
+  -- Positive, Negative, then neutral: the game's CLOSE rule compares the traits alone.
+  Page(dlg, "Positive")
+  Press(dlg, "Enthusiast", "DPadRight")
+  Press(dlg, "Enthusiast", "DPadRight")
+  Expect(
+    dlg.context.filter.Enthusiast == nil,
+    "all: two DPadRight did not take Enthusiast to neutral: " .. Show(dlg.context.filter)
+  )
+  Back(dlg)
+  Page(dlg, "Negative")
+  Press(dlg, "Coward", "DPadRight")
+  Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed on a category page with an edit")
+  Action(dlg, "apply")
+
+  local want = { Enthusiast = Positive, Coward = Negative }
+  Expect(
+    Same(Stored(other), want) and Same(Stored(third), want),
+    "all: a category page's APPLY did not set the filter it makes on every Dome site: "
+      .. Show(Stored(other))
+      .. " / "
+      .. Show(Stored(third))
+  )
+  Expect(
+    M.Get(micro, "traits_filter") == nil and next(dome.traits_filter) == nil,
+    "all: a category page's APPLY reached the Micro-G Habitat site or the built Dome"
+  )
+  Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled on a category page once applied")
+  for _, obj in ipairs { other, third } do
+    notes[#notes + 1] = string.format(
+      "category APPLY TO ALL SITES, %s site: %s -> %s",
+      obj == other and "clicked" or "other",
+      held[obj],
+      Show(Stored(obj))
+    )
+  end
+
+  Back(dlg)
+  asked, closed = CloseAnswering(dlg, "cancel")
+  Expect(asked and closed, "all: CLOSE with an edit not applied did not ask, or stayed open")
+  Expect(not Holds(other), "all: the site keeps the dialog's fields after CLOSE")
+  window:delete()
 end)
+terminal.IsKeyPressed = pressed
 
 Expect(ok, "error: " .. tostring(err))
 CloseCommandCenter()
 CloseDialog("DomeTraits")
-for _, obj in pairs { site, other, dome } do
+for _, obj in pairs { site, other, third, micro, dome } do
   if IsValid(obj) then
     DoneObject(obj)
   end

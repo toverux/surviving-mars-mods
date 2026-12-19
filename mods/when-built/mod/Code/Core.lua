@@ -618,6 +618,7 @@ M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Valida
 
 M.Has, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
   Has, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
+M.LabelSites = LabelSites
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
 M.Observed = Observed -- For smoke/.
