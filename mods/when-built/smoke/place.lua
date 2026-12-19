@@ -7,7 +7,8 @@
 -- before the mod applies the settings; unlock(bld) runs in check.lua's first run, once the mod has
 -- applied them and the copy's params are gathered, before the comparison, and the text it returns
 -- is a mismatch. copy is what the copy is expected to hold, when it differs from the building;
--- label names a case whose class another case has.
+-- label names a case whose class another case has. instant names the game's template its copy is,
+-- placed with no site as ConstructionController:Place places an instant one.
 
 local AI, AUTOMATION, AMPLIFY =
   "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Automation", "MachinePartsFactory_Amplify"
@@ -182,6 +183,25 @@ local cases = {
       ["GetResStorageMode(Fuel)"] = "auto",
     },
   },
+  -- Copied as the game's own depot is placed, instantly.
+  {
+    "SmrDevDump",
+    { storage_modes = { WasteRock = "remove" } },
+    { ["GetResStorageMode(WasteRock)"] = "remove", ["storage_modes.WasteRock"] = "nil" },
+    instant = "WasteRockDumpBig",
+  },
+  {
+    "SmrDevFoodDepot",
+    { storage_modes = { Herbs = "remove", Spices = "stockpile", Sugar = "store" } },
+    {
+      ["GetResStorageMode(Herbs)"] = "remove",
+      ["GetResStorageMode(Spices)"] = "stockpile",
+      ["GetResStorageMode(Sugar)"] = "store",
+      ["GetResStorageMode(Bread)"] = "auto",
+    },
+    dlc = "norman",
+    instant = "UniversalIngredientsDepot",
+  },
   { "TriboelectricScrubber", { UIRange = 7 }, { UIRange = 7 } },
   { "DroneHub", { UIWorkRadius = 20 }, { work_radius = 20 } },
   {
@@ -309,6 +329,7 @@ for i, case in ipairs(cases) do
     handle = bld.handle,
     expect = case[3],
     copy = case.copy,
+    instant = case.instant,
     unlock = case.unlock,
     notify = case[2].notify,
   }

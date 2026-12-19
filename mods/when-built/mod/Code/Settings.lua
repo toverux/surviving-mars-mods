@@ -1,6 +1,7 @@
 -- When Built: the settings, one entry per copy_params key, in panel order:
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
---   class     the buildings that have it; when(view, class) narrows it.
+--   class     the buildings that have it; except, the classes among them that do not; when(view,
+--             class) narrows it.
 --   row       the row builder, or none for a key another row edits.
 --   values    the cycle of values a click steps through (default: booleans).
 --   valid     valid(value): whether a stored value is one it takes, when values does not say.
@@ -8,7 +9,8 @@
 --   toggle    the building's own method stepping the value, used to apply it.
 --   apply     apply(bld, value) when no single setter does, returning a note for the log line or
 --             nil; false: the game applies it.
---   gather    gather(bld) for GetCopyParams (default: get, or the field); false: copies leave it.
+--   gather    gather(bld) for GetCopyParams, even where the game applies it (default: get, or the
+--             field, where the mod applies it); false: copies leave it.
 --   initial   initial(view, class): the value the building sets itself in Init or GameInit.
 --   whole     also set from a site joining a built building as a part of it.
 --   shows     the building's getter whose result picks a PolicyRow's look (default: the value).
@@ -82,6 +84,11 @@ local function Settings()
     return view.life_support
   end -- sectionDome's condition (ipBuilding).
 
+  -- A check's reason for a class method a setting's code calls that is missing.
+  local function MissingMethod(class, method)
+    return type(g_Classes[class][method]) ~= "function" and "no " .. class .. ":" .. method
+  end
+
   -- A check's reason for the first of the game globals a setting's code reads that is missing.
   local function MissingGlobal(names)
     for _, name in ipairs(names) do
@@ -91,10 +98,34 @@ local function Settings()
     end
   end
 
-  -- The universal depot's copy keys: storage_modes holds Store and Stockpile, forbidden_resources
-  -- lists the removed resources, Auto is in neither. A copy of a depot whose resource had no
-  -- request when set to Remove carries it in storage_modes (StorageDepot:SetResStorageMode).
+  -- The depots' copy key, storage_modes, holds Store, Stockpile and a pending removal: the mode of
+  -- a resource with no request yet when set to Remove (StorageDepot:SetResStorageMode). The
+  -- universal depot lists its removed resources in forbidden_resources instead. Auto is in neither.
   local DEPOT_MODES = { store = true, stockpile = true, remove = true }
+
+  local function Universal(class)
+    return IsKindOf(class, "UniversalStorageDepotBase")
+  end
+
+  -- The resources a depot lists: the universal depot's adds to its template's list
+  -- (UniversalStorageDepotBase:CreateResourceRequests), the multi-resource depot's expands the
+  -- resource groups its Init copies (MultiResourceDepotBase:CreateResourceRequests), the dump's is
+  -- its class's.
+  local function DepotResources(view, class)
+    local depot = setmetatable({}, { __index = view })
+
+    if Universal(class) then
+      class.SetStorableResources(depot)
+      return depot.storable_resources
+    end
+
+    if IsKindOf(class, "MultiResourceDepotBase") then
+      depot.active_resource_groups = table.copy(view.storable_resource_groups or empty_table)
+      return class.ExpandStorableResources(depot)
+    end
+
+    return view.storable_resources
+  end
 
   local function Forbidden(view)
     local list = view.forbidden_resources
@@ -692,23 +723,21 @@ local function Settings()
       end,
     },
     -- Last, as the game's storage section follows its upgrades. The game applies both keys and
-    -- copies them; the mechanized depots keep their storage_mode setting.
+    -- copies them; the mechanized depots keep their storage_mode setting, the stations theirs.
     {
       key = "storage_modes",
-      class = "UniversalStorageDepotBase",
-      apply = false,
+      class = { "UniversalStorageDepotBase", "MultiResourceDepotBase", "WasteRockDumpSite" },
+      except = "Station",
       row = M.ResourceRows,
-      when = function(view)
-        return view.show_depot_details
+      -- ipWasteRockSite draws the dump's rows with no condition.
+      when = function(view, class)
+        return IsKindOf(class, "WasteRockDumpSite") or view.show_depot_details
       end,
-      needs = {
-        "GetResAcceptIcon",
-        "ResourceRolloverText",
-        "GetStorageRowHints",
-        "SetStorableResources",
-      },
+      needs = { "GetResAcceptIcon", "ResourceRolloverText", "GetStorageRowHints" },
       check = function()
         return MissingGlobal { "GroupResourcesForIP", "GroupResourceIds" }
+          or MissingMethod("UniversalStorageDepotBase", "SetStorableResources")
+          or MissingMethod("MultiResourceDepotBase", "ExpandStorableResources")
       end,
       valid = function(value)
         -- A depot with no modes set copies as false (StorageDepot:GatherCopyParams).
@@ -725,28 +754,47 @@ local function Settings()
         return true
       end,
       answers = { GetResStorageMode = DepotMode },
-      -- UniversalStorageDepotBase:CreateResourceRequests adds to the template's list.
-      resources = function(view, class)
-        local depot = setmetatable({}, { __index = view })
-        class.SetStorableResources(depot)
-        return depot.storable_resources
-      end,
+      resources = DepotResources,
       modes = { "store", "auto", "stockpile", "remove" }, -- StorageDepotModes.
       mode = "GetResStorageMode",
       write = function(params, view, resources, mode)
+        local universal = Universal(g_Classes[view.class])
         local modes = table.copy(view.storage_modes or empty_table)
         local forbidden = table.icopy(Forbidden(view))
 
         for _, res in ipairs(resources) do
-          modes[res] = (mode == "store" or mode == "stockpile") and mode or nil
+          local forbid = universal and mode == "remove"
+
+          modes[res] = mode ~= "auto" and not forbid and mode or nil
           table.remove_entry(forbidden, res)
-          if mode == "remove" then
+          if forbid then
             forbidden[#forbidden + 1] = res
           end
         end
 
         params.storage_modes = next(modes) and modes or nil
-        params.forbidden_resources = forbidden
+        if universal then
+          params.forbidden_resources = forbidden
+        end
+      end,
+      -- The game applies the modes, and a depot's requests take a pending removal as they are
+      -- created (MultiResourceDepotBase:ApplyResStorageMode, and Hooks.lua for the dump).
+      apply = false,
+      -- The game copies storage_modes, which loses a removal once its request exists. The copy of a
+      -- depot other than the universal one, which lists its removals in forbidden_resources, keeps
+      -- it as a pending removal.
+      gather = function(bld)
+        local modes = table.copy(bld.storage_modes or empty_table)
+
+        if not Universal(bld) then
+          for res in pairs(bld.demand or empty_table) do
+            if bld:GetResStorageMode(res) == "remove" then
+              modes[res] = "remove"
+            end
+          end
+        end
+
+        return next(modes) and modes or false
       end,
     },
     -- { [res] = "stockpile" or "disabled" }: a key of the mod's own, as the game's getters run on

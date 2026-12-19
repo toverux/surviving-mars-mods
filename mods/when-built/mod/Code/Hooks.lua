@@ -140,6 +140,24 @@ end, function(original, hook)
   end
 end)
 
+-- A dump's requests ignore a pending removal in storage_modes, which its getter reads as Remove
+-- while the dump stores: it is applied as the requests are created, after a site's completion as
+-- after an instant placement (ConstructionController:Place), where the mod's apply never runs.
+M.Hook(
+  "WasteRockDumpSite",
+  "CreateResourceRequests",
+  "PendingRemoval",
+  M.Guarded("pending removal", function(dump)
+    for res, mode in sorted_pairs(dump.storage_modes or empty_table) do
+      if mode == "remove" then
+        dump.storage_modes[res] = nil
+        dump:SetResStorageMode(res, "remove")
+      end
+    end
+  end),
+  M.After
+)
+
 -- Copying a site carries the settings set on it. The game puts the site's construction priority
 -- under priority, the key the building's is applied from (Building:GatherCopyParams).
 local function CopySettings(site, params)

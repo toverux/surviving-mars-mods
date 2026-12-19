@@ -59,12 +59,23 @@ for i, case in ipairs(pending) do
     .. (#bad == 0 and "ok" or table.concat(bad, ", "))
 
   if not pending.copies then
-    local site = PlaceConstructionSite(UICity, case.class, point(100000 + i * 45000, 470000), 0)
-    site.copy_params = params
+    local pos, copy = point(100000 + i * 45000, 470000), nil
+
+    -- ConstructionController:Place applies the params before the building's GameInit.
+    if case.instant then
+      copy = PlaceBuildingIn(case.instant, MainMap, { city = UICity })
+      copy:SetPos(pos)
+      copy:ApplyCopyParams(params)
+    else
+      local site = PlaceConstructionSite(UICity, case.class, pos, 0)
+      site.copy_params = params
+      copy = site:Complete(true)
+    end
+
     copies[#copies + 1] = {
       class = case.class,
       label = case.label,
-      handle = site:Complete(true).handle,
+      handle = copy.handle,
       expect = case.copy or case.expect,
     }
   end

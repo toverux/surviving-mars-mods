@@ -189,9 +189,14 @@ end
 
 local Is = IsKindOfClasses -- A class name or a list of them.
 
+-- Whether obj (a building or its class) is of the setting's classes and not of its except ones.
+local function Has(obj, setting)
+  return Is(obj, setting.class) and not (setting.except and Is(obj, setting.except))
+end
+
 -- Whether setting is one a building of class has, view being its site's View.
 local function Matches(setting, view, class)
-  return Is(class, setting.class) and (not setting.when or setting.when(view, class))
+  return Has(class, setting) and (not setting.when or setting.when(view, class))
 end
 
 -- The labels the building will join (Building:AddToCityLabels), recorded instead of joined.
@@ -298,7 +303,7 @@ local function View(site)
       end
 
       local getter = M.SETTINGS_BY_GETTER[key]
-      if getter and Is(class, getter.class) then
+      if getter and Has(class, getter) then
         return getter.answers and getter.answers[key]
           or function(view)
             return view[getter.key]
@@ -306,7 +311,7 @@ local function View(site)
       end
 
       local setting = M.SETTINGS_BY_KEY[key]
-      if setting and setting.initial and Is(class, setting.class) then
+      if setting and setting.initial and Has(class, setting) then
         value = setting.initial(view, class)
         if value ~= nil then
           return value
@@ -431,7 +436,7 @@ local function ApplySettings(bld, params, whole)
   local outcomes = {}
   for _, setting in ipairs(M.SETTINGS) do
     local key, value = setting.key, params[setting.key]
-    if value ~= nil and Is(bld, setting.class) and (not whole or setting.whole) then
+    if value ~= nil and Has(bld, setting) and (not whole or setting.whole) then
       outcomes[#outcomes + 1] = key
         .. "="
         .. ValueToLuaCode(value):gsub("%s+", " ")
@@ -449,7 +454,8 @@ end
 
 local function GatherSettings(bld, params)
   for _, setting in ipairs(M.SETTINGS) do
-    if setting.apply ~= false and setting.gather ~= false and Is(bld, setting.class) then
+    local gathers = setting.gather or setting.apply ~= false and setting.gather ~= false
+    if gathers and Has(bld, setting) then
       local ok, value =
         M.Guard("gather " .. setting.key .. " (" .. bld.class .. ")", Observed, bld, setting)
       if ok then
@@ -551,6 +557,12 @@ local function Broken(setting)
     return "no button class " .. button.class
   end
 
+  -- A renamed class there would let the setting reach the buildings it leaves out.
+  local except = setting.except
+  if except and not g_Classes[except] then
+    return "no class " .. except
+  end
+
   -- A renamed label would leave Ctrl+click reaching no other site, silently.
   local label = setting.broadcast
   if type(label) == "table" and not g_Classes[label.class] then
@@ -604,8 +616,8 @@ end
 
 M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Validate runs.
 
-M.Is, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
-  Is, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
+M.Has, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
+  Has, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
 M.Observed = Observed -- For smoke/.

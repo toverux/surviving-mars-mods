@@ -156,6 +156,47 @@ const pins: [boolean, string][] = [
       'write on storage_modes, mod/Code/Settings.lua',
   ],
   [
+    body('Lua/XDef/ipWasteRockSite.generated.lua', 'ipWasteRockSite:Init').includes(
+      '\tcontextResourceAcceptToggles:new(nil, parent, context)',
+    ) &&
+      file('Lua/XDef/sectionMultiResourceStorage.generated.lua').includes(
+        'IsKindOfClasses(context, "MultiResourceDepotBase", "UniversalStorageDepotBase", ' +
+          '"MechanizedDepot") and context.show_depot_details',
+      ),
+    "the dump or the multi-resource depot shows its storage rows under another condition: " +
+      'check when on storage_modes, mod/Code/Settings.lua',
+  ],
+  [
+    body('Lua/Buildings/StorageDepot.lua', 'StorageDepot:SetResStorageMode').includes(
+      'if mode == "remove" and has_requests then return end',
+    ),
+    'Remove on a depot with requests now records the mode in storage_modes: check gather on ' +
+      'storage_modes, mod/Code/Settings.lua, and the PendingRemoval hook, mod/Code/Hooks.lua',
+  ],
+  [
+    !body('Lua/WasteRock.lua', 'WasteRockDumpSite:CreateResourceRequests').includes('"remove"'),
+    "the dump's requests now take a pending removal themselves: drop the PendingRemoval hook, " +
+      'mod/Code/Hooks.lua',
+  ],
+  [
+    body('Lua/Buildings/MultiResourceDepot.lua', 'MultiResourceDepotBase:RegisterResourceRequest')
+      .includes('self:ApplyResStorageMode(resource)') &&
+      body('Lua/Buildings/MultiResourceDepot.lua', 'MultiResourceDepotBase:ApplyResStorageMode')
+        .includes('modes[resource] == "remove"'),
+    "a multi-resource depot's requests no longer take a pending removal as they are created: " +
+      'check gather on storage_modes, mod/Code/Settings.lua, and the PendingRemoval hook, ' +
+      'mod/Code/Hooks.lua',
+  ],
+  [
+    body('Lua/Buildings/MultiResourceDepot.lua', 'MultiResourceDepotBase:Init').includes(
+      'table.copy(self.storable_resource_groups)',
+    ) &&
+      body('Lua/Buildings/MultiResourceDepot.lua', 'MultiResourceDepotBase:CreateResourceRequests')
+        .includes('self.storable_resources = self:ExpandStorableResources()'),
+    "a multi-resource depot no longer lists its template's resource groups expanded: check " +
+      'DepotResources, mod/Code/Settings.lua',
+  ],
+  [
     [
       'not self:IsStoring(res) then\n\t\treturn "remove"',
       'self.storage_modes[res] or "auto"',

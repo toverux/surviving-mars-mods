@@ -16,7 +16,7 @@ local function Checked(class)
   local settings = {}
 
   for _, setting in ipairs(M.SETTINGS) do
-    if (setting.apply ~= false or setting.row) and M.Is(class, setting.class) then
+    if (setting.apply ~= false or setting.row) and M.Has(class, setting) then
       settings[#settings + 1] = setting
     end
   end
