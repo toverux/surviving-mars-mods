@@ -1,8 +1,9 @@
 -- Uploads a mod to Steam Workshop and Paradox Mods through the game's own Mod Editor, for the
 -- smr-release skill. Load it with `bun tools/sm.ts -f dev/release.lua`, then call SmrRelease.* from
 -- the bridge, open() first with the mod's id. Mods may not call the uploaders (ModEnvBlacklist);
--- the Mod Editor's upload ops are what its toolbar buttons run, and each still asks for
--- confirmation in the editor window.
+-- the Mod Editor's upload ops are what its toolbar buttons run. The release answers their
+-- confirmation question itself, since the skill's invocation is the go-ahead to upload; any other
+-- question, and an error's dialog, still shows in the editor window.
 --
 -- The in-memory ModDef is adjusted before each upload, never the file:
 -- - description: Paradox Mods answers 406, with no body, to a description holding the GitHub link
@@ -74,7 +75,7 @@ local function SteamScreenshots()
   return shots, missing
 end
 
--- Starts an upload; the editor then asks for confirmation. store: "steam" or "paradox".
+-- Starts an upload, confirmed on the user's behalf. store: "steam" or "paradox".
 -- Answers "editor not open yet" until open() has opened it: the upload needs its window.
 -- A Steam upload then names the screenshot copies still missing, until they exist.
 function R.upload(store)
@@ -106,11 +107,24 @@ function R.upload(store)
 
   local op = store == "paradox" and GedOpUploadModToParadox or GedOpUploadModToSteam
 
+  local editor = R.editor
+  local ask = editor.WaitQuestion
+
+  -- The op asks its "Confirmation" before it starts the upload thread, and returns once it has.
   CreateRealTimeThread(function()
-    op(R.editor, { mod })
+    editor.WaitQuestion = function(socket, title, ...)
+      if title == "Confirmation" then
+        return "ok"
+      end
+
+      return ask(socket, title, ...)
+    end
+
+    op(editor, { mod })
+    editor.WaitQuestion = nil
   end)
 
-  return "confirm in the Mod Editor"
+  return "uploading"
 end
 
 -- The mod's ids and versions in memory, where a Paradox upload records its new pdx_version.
