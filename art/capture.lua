@@ -35,6 +35,10 @@ function A.Begin()
     terminal.desktop
   )
   A.shield:SetVisible(false)
+
+  -- A cursor resting at the window's edge would scroll the camera off the framed view.
+  A.edge_scroll = A.edge_scroll or hr.CameraRTSDisableMouseScroll
+  hr.CameraRTSDisableMouseScroll = 1
 end
 
 -- The same light for every scene, and no status sign floating over a building.
@@ -123,6 +127,11 @@ function A.End()
   end
 
   cameraRTS.Activate(1)
+
+  if A.edge_scroll then
+    hr.CameraRTSDisableMouseScroll = A.edge_scroll
+  end
+
   SetGameSpeed("pause")
   rawset(_G, "Art", nil)
 end
