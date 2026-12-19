@@ -256,6 +256,9 @@ def not_covered():
   step = min(150, 680 // per)
   d = ImageDraw.Draw(c, 'RGBA')
 
+  # One size for every label, the longest fitting its box with a margin.
+  size = min(fitted(label.strip(), 46, 640).size for _, label in rows)
+
   for i, (icon, label) in enumerate(rows):
     x, y = 120 + (i // per) * 880, 350 + (i % per) * step
     d.rounded_rectangle((x + 50, y + 8, x + 820, y + 100), 10, fill=(22, 34, 62, 225),
@@ -264,7 +267,7 @@ def not_covered():
     glyph = recolour(
       Image.open(f'{SECTIONS}/{icon.strip()}.png').resize((72, 62), Image.LANCZOS))
     c.alpha_composite(hexagon('base', glyph).resize((126, 108), Image.LANCZOS), (x - 8, y))
-    text(c, (x + 140, y + 54), label.strip(), font(46), CREAM, 'lm')
+    text(c, (x + 140, y + 54), label.strip(), font(size), CREAM, 'lm')
 
   return c
 

@@ -14,14 +14,14 @@ Almost everything you can set on the finished building. Each site shows only the
 - <style ModManagerDetailsBold>Every building:</style> priority, on/off, upgrades to start once it’s built.
 - <style ModManagerDetailsBold>Work and housing:</style> shifts (Robots too, with Machine Utopia), worker slots, Heavy Workload, specialists or tourists only, residence slots.
 - <style ModManagerDetailsBold>Training:</style> school and sanatorium traits, university specialization and training mode, trainee slots.
-- <style ModManagerDetailsBold>Domes:</style> births, immigration, work and services in connected domes.
+- <style ModManagerDetailsBold>Domes:</style> traits filter, births, immigration, work and services in connected domes.
 - <style ModManagerDetailsBold>Production:</style> crops, recipes, building ranges, open or closed Stirling generators.
 - <style ModManagerDetailsBold>Storage and transport:</style> storage modes in depots and stations, shuttle access, shuttle hub mode, drone hub radius.
 
 <style ModManagerHeading2>Not covered yet</style>
 These still have to wait for the finished building. They will be covered in future updates.
 
-- <style ModManagerDetailsBold>Settings:</style> dome traits filter, pasture and vegetation harvests, cable and pipe switches, mechanized depot shuttle access, Robotics Hub radius.
+- <style ModManagerDetailsBold>Settings:</style> Micro-G Habitat immigration and traits filter, pasture and vegetation harvests, cable and pipe switches, mechanized depot shuttle access, Robotics Hub radius.
 - <style ModManagerDetailsBold>Orders:</style> trade pads, drones, rovers.
 
 <style ModManagerHeading2>Compatibility with other mods</style>
@@ -34,7 +34,7 @@ In any case, When Built should never interfere with other mods.
 <style ModManagerHeading2>Removing the mod & savegame safety</style>
 You can remove the mod from a save that has used it, even if that save has settings set in construction sites.
 Those sites will keep what the game already has “hidden” support for, like priority, on/off, shifts, work and residence slots, and some storage settings.
-The rest, like ranges, crops, dome policies and queued upgrades, is dropped safely.
+The rest, like ranges, crops, queued upgrades, dome policies and traits filter, is dropped safely.
 
 <style ModManagerHeading2>Game updates</style>
 The mod is built to be as resilient as possible to game updates.

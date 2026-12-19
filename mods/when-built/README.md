@@ -15,7 +15,7 @@ A Surviving Mars: Relaunched mod. Select a construction site and set what the bu
 </tr>
 <tr>
   <td>
-    <img src="mod/Images/screenshot-3.jpg" alt="When Built sections on a university, a farm, a dome and an apartment building">
+    <img src="mod/Images/screenshot-3.jpg" alt="When Built sections on a university, a farm, an apartment building and a freight station">
   </td>
   <td>
     <img src="mod/Images/screenshot-4.jpg" alt="The settings When Built does not cover yet">
@@ -27,7 +27,7 @@ A Surviving Mars: Relaunched mod. Select a construction site and set what the bu
 
 Select a construction site. Its panel gets a When Built section with the same rows the finished building's panel has. Change them like you would on the building. Rows you leave alone keep the game's defaults.
 
-Ctrl+click works as it does on built buildings: on a row, or on a crop, recipe, trait or specialization in its list, it sets that value on every site of the same building, a dome's policies on every dome site, and a station's resource storage mode on every train and freight station site.
+Ctrl+click works as it does on built buildings: on a row, or on a crop, recipe, trait or specialization in its list, it sets that value on every site of the same building, a dome's policies and traits filter on every dome site, and a station's resource storage mode on every train and freight station site.
 
 Turn on Notify When Built to get a notification when the site completes. Click it to jump to the building.
 
@@ -40,7 +40,7 @@ A site placed with the game's Copy button starts with the copied building's sett
 - Single-shift buildings (farms, ministries...): which shift they work.
 - Schools, sanatoriums, universities: trained traits or specialization, training mode, trainee slots.
 - Residences: closed slots.
-- Domes: birth policy, immigration, working and services in connected domes.
+- Domes: traits filter, birth policy, immigration, working and services in connected domes.
 - Farms: crops. Food processing plants: recipes.
 - Triboelectric scrubbers, subsurface heaters and other ranged buildings: range. Drone hubs: work radius.
 - Storage and elevators: shuttle access. Mechanized depots: storage mode. Other depots with a construction site: each resource's storage mode. That covers universal depots from mods, such as Red Horizon's Large Universal Depot, and a dumping site or Delicacies Depot placed where drones must first clear the ground.
@@ -51,7 +51,7 @@ A site placed with the game's Copy button starts with the copied building's sett
 
 ## Not covered yet
 
-- Dome traits filter.
+- Micro-G Habitats: immigration and traits filter.
 - Pasture and vegetation harvest choices.
 - Trade pad orders.
 - Cable and pipe switch state.
@@ -65,7 +65,7 @@ A game update can rename something a setting relies on. When that happens, the m
 
 ## Removing the mod
 
-A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot's shuttle access, a depot's storage modes (except Remove on a dumping site) and a shuttle hub's transport mode. The others, such as ranges, crops, dome policies, an elevator's shuttle access and queued upgrades, need the mod and are dropped.
+A save made with the mod loads without it, once you confirm the game's warning about the missing mod. Sites you configured still get the settings the game copies itself: priority, on/off, work shifts and slots, residence slots, specialist-only workforce, a storage depot's shuttle access, a depot's storage modes (except Remove on a dumping site) and a shuttle hub's transport mode. The others, such as ranges, crops, an elevator's shuttle access, queued upgrades, dome policies and traits filter, need the mod and are dropped.
 
 ## Reporting a problem
 

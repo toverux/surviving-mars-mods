@@ -23,7 +23,7 @@ caption_3 = Universities, farms, residences, stations, depots and more
 # Each row: game icon name | text. Keep the icon name; add or remove todo_N lines freely.
 title_4 = Not covered yet
 sub_4 = Still to be set on the finished building, for now.
-todo_1 = traits | Dome traits filter
+todo_1 = traits | Micro-G Habitats: immigration and traits filter
 todo_2 = select_plant | Pasture and vegetation harvest choices
 todo_4 = resource_exporting | Trade pad orders
 todo_5 = grid | Cable and pipe switches
