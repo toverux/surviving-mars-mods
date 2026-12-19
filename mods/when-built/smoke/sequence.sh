@@ -16,6 +16,7 @@ SM_TIMEOUT_MS=30000 step panels
 step broadcast
 sleep 2
 step broadcast
+SM_TIMEOUT_MS=30000 step filter
 step defaults
 sleep 3
 SM_TIMEOUT_MS=30000 step defaults

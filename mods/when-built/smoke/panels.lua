@@ -55,15 +55,23 @@ for id in sorted_pairs(BuildingTemplates) do
   if ok and IsValid(site) then
     count = count + 1
 
+    local _, class = WhenBuilt.View(site)
     local before = table.copy(WhenBuilt.failures)
     local window = XWindow:new({}, terminal.desktop)
     sectionConstructionSite.WhenBuiltAddSections(window, site)
 
     -- A range slider sits where its title says (a range outside its bounds gets no slider), and
-    -- every text fills its tags.
+    -- every text fills its tags. The traits filter row is on the sites with the dome policy rows,
+    -- above them.
+    local rows, filter_at, immigration_at = 0, nil, nil
     local function walk(win, section)
       if IsKindOf(win, "InfopanelSection") then
         section = win
+      end
+      if IsKindOf(win, "InfopanelActiveSection") then
+        rows = rows + 1
+        filter_at = TGetID(win:GetTitle()) == 362 and rows or filter_at -- Filter by Traits
+        immigration_at = TGetID(win:GetRolloverTitle()) == 364 and rows or immigration_at
       end
       if win.GetRolloverText then -- Sections, rows, slot icons.
         table.iappend(failures, UnfilledTags(id, win))
@@ -87,6 +95,17 @@ for id in sorted_pairs(BuildingTemplates) do
     walk(window)
     window:delete()
     DoneObject(site)
+
+    if
+      (filter_at ~= nil) ~= (immigration_at ~= nil)
+      or filter_at and (filter_at > immigration_at or not IsKindOf(class, "Dome"))
+    then
+      failures[#failures + 1] = id
+        .. ": the Filter by Traits row is at "
+        .. tostring(filter_at)
+        .. ", Immigration at "
+        .. tostring(immigration_at)
+    end
 
     for context, n in pairs(WhenBuilt.failures) do
       if n ~= before[context] then

@@ -6,7 +6,9 @@
 -- before() runs before the site is placed; after(bld) runs on the building as soon as it completes,
 -- before the mod applies the settings; unlock(bld) runs in check.lua's first run, once the mod has
 -- applied them and the copy's params are gathered, before the comparison, and the text it returns
--- is a mismatch. copy is what the copy is expected to hold, when it differs from the building;
+-- is a mismatch. site(site) runs there too, on the site its copy is placed from, before it
+-- completes, and the text it returns is a mismatch of the copy. copy is what the copy is expected
+-- to hold, when it differs from the building.
 -- label names a case whose class another case has. instant names the game's template its copy is,
 -- placed with no site as ConstructionController:Place places an instant one.
 
@@ -207,17 +209,54 @@ local cases = {
   {
     "DomeBasic",
     {
+      traits_filter = {
+        Enthusiast = TraitFilterState.Positive,
+        Coward = TraitFilterState.Negative,
+      },
       birth_policy = 0,
       accept_colonists = false,
       allow_work_in_connected = false,
       allow_service_in_connected = false,
     },
     {
+      ["traits_filter.Enthusiast"] = TraitFilterState.Positive,
+      ["traits_filter.Coward"] = TraitFilterState.Negative,
       birth_policy = 0,
       accept_colonists = false,
       allow_work_in_connected = false,
       allow_service_in_connected = false,
     },
+    -- The copy's site, and a site placed from its own GetCopyParams, read "2 set".
+    site = function(site)
+      local again = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 520000), 0)
+
+      again.copy_params = site:GetCopyParams()
+
+      local bad = {}
+      for name, target in sorted_pairs { copy = site, ["copy of the copy"] = again } do
+        local window, right = XWindow:new({}, terminal.desktop), nil
+
+        sectionConstructionSite.WhenBuiltAddSections(window, target)
+
+        local function walk(win)
+          if IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetTitle()) == 362 then
+            right = TTranslate(win:GetTitleRight(), target)
+          end
+          for _, child in ipairs(win) do
+            walk(child)
+          end
+        end
+        walk(window)
+        window:delete()
+
+        if right ~= "2 set" then
+          bad[#bad + 1] = name .. "'s site's Filter by Traits reads " .. tostring(right)
+        end
+      end
+      DoneObject(again)
+
+      return #bad > 0 and table.concat(bad, ", ") or nil
+    end,
   },
   { "School", { trait1 = "Enthusiast" }, { trait1 = "Enthusiast" } },
   {
@@ -331,6 +370,7 @@ for i, case in ipairs(cases) do
     copy = case.copy,
     instant = case.instant,
     unlock = case.unlock,
+    site = case.site,
     notify = case[2].notify,
   }
   ::next::

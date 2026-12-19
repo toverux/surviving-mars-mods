@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { body, file, params } from '../../../tools/game-source.ts';
+import { body, file, files, params } from '../../../tools/game-source.ts';
 
 // The mod's folder, which the paths below start from.
 const mod = join(import.meta.dir, '..');
@@ -40,6 +40,81 @@ for (const entry of settings.split(/\bkey = "/).slice(1)) {
   }
 }
 
+// The traits filter dialog (DomeTraits) on a site: the site stands in for the dialog's dome, so
+// every member the dialog reads from its dome is one the site answers while the dialog is open, and
+// every function the dome is handed to is one that takes a site or one the mod keeps a site from.
+const DOME_MEMBERS = new Set(['labels', 'GetDisplayName', 'traits_filter', 'ApplyTraitsFilter']);
+const DOME_CALLEES = [
+  'ViewAndSelectDome(', // Native calls a site answers.
+  'table.find(communities, ', // CycleFilterTraits, behind the PREVIOUS/NEXT DOME the mod removes.
+  'OpenCommandCenter({dome = ', // Behind the double-click the guard blocks.
+  'TraitCycle(trait, ', // SelectColonistsInDome, which nothing calls.
+];
+const DOME_ACCESS = /\b(?:self\.context|self|obj|context)\.dome\b(?:[.:](\w+))?/g;
+
+for (const path of [
+  'Lua/Traits.lua',
+  'Lua/XDef/PropDomeFilter.generated.lua',
+  'Lua/XDef/DomeTraits.generated.lua',
+]) {
+  for (const line of file(path).split('\n')) {
+    for (const match of line.matchAll(DOME_ACCESS)) {
+      const before = line.slice(0, match.index);
+      const after = line.slice(match.index + match[0].length);
+      const member = match[1];
+      const read = member
+        ? DOME_MEMBERS.has(member)
+        : /^\s*(then|and|or|=[^=]|$)/.test(after) ||
+          DOME_CALLEES.some(callee => before.endsWith(callee));
+
+      if (!read) {
+        failures.push(
+          `the traits filter dialog now uses its dome in ${path}: ${line.trim()}: check that a ` +
+            'site answers it while the dialog is open (OpenTraitsFilter, mod/Code/Rows.lua)',
+        );
+      }
+    }
+  }
+}
+
+// The steps OpenTraitsFilter repeats, whole: a step added or changed is one the mod lacks.
+const openFilterTraits = `function Community:OpenFilterTraits(category)
+	local camera = DomeTraitsCameraParams or {GetCamera()}
+	DomeTraitsCameraParams = false
+	CloseDialog("DomeTraits")
+	local dlg = OpenDialog("DomeTraits", nil, {category = category, dome = self, filter = self.traits_filter, colonists = self.labels.Colonist})
+	if category and type(category) == "string" then
+		local prop_meta = table.find_value(dlg.context:GetProperties(), "id", category)
+		if prop_meta then
+			SetDialogMode(dlg, "items", prop_meta)
+		end
+	end
+	self.accept_colonists = true
+	DomeTraitsCameraParams = camera
+	if HintsEnabled ~= "off" then
+		HintTrigger("HintFilters")
+	end`;
+
+const copyParams = [...files].flatMap(([path, text]) =>
+  [...text.matchAll(/function (\w+:(?:Apply|Gather)CopyParams)\(/g)].map(match =>
+    body(path, match[1]!),
+  ),
+);
+
+// Some of the game's files end their lines in CRLF.
+const lf = (text: string) => text.replaceAll('\r', '');
+
+const traits = lf(file('Lua/Traits.lua'));
+const domeTraits = lf(file('Lua/XDef/DomeTraits.generated.lua'));
+const propDomeFilter = lf(file('Lua/XDef/PropDomeFilter.generated.lua'));
+const sectionDome = lf(file('Lua/XDef/sectionDome.generated.lua'));
+// Where TraitsObject:ApplyDomeFilter writes the dome's whole filter, then one category's, then
+// calls its ApplyTraitsFilter, in that order.
+const applySteps = [
+  'self.dome.traits_filter = table.copy(self.filter)',
+  'dome_traits[trait.id] = self.filter[trait.id]',
+  'self.dome:ApplyTraitsFilter()',
+].map(step => body('Lua/Traits.lua', 'TraitsObject:ApplyDomeFilter').indexOf(step));
 const serviceHintBlanked =
   /if ActiveLaws\.Policy_Services_DomeFocused then\s*(--[^\n]*\s*)?self:SetRolloverHint\(""\)/;
 const stationCycle =
@@ -308,6 +383,83 @@ const pins: [boolean, string][] = [
       ),
     "the storage section's groups no longer open one at a time, the last one opened or the " +
       'first: check ResourceGroupTitle and ResourceRows, mod/Code/Rows.lua',
+  ],
+  [
+    lf(body('Lua/Buildings/Community.lua', 'Community:OpenFilterTraits')) === openFilterTraits &&
+      body('Lua/XDef/DomeTraits.generated.lua', 'DomeTraits:Close').includes(
+        'SetCamera(table.unpack(DomeTraitsCameraParams))',
+      ),
+    "the dome's Filter by Traits button opens the dialog with other steps " +
+      '(Community:OpenFilterTraits, DomeTraits:Close): check OpenTraitsFilter, mod/Code/Rows.lua',
+  ],
+  [
+    applySteps.every((at, i) => at > (applySteps[i - 1] ?? -1)),
+    "the traits filter dialog's APPLY no longer writes the dome's traits_filter, then calls its " +
+      'ApplyTraitsFilter: check ApplyTraitsFilter in SITE_METHODS, mod/Code/Hooks.lua, and apply ' +
+      'on traits_filter, mod/Code/Settings.lua',
+  ],
+  [
+    body('Lua/Traits.lua', 'CycleFilterTraits').includes('UICity.labels.Community') &&
+      ['ActionId = "prev"', 'ActionId = "next"'].every(id => domeTraits.includes(id)),
+    "the traits filter dialog's PREVIOUS/NEXT DOME no longer cycle the built domes, or changed " +
+      'their action ids: check OpenTraitsFilter, mod/Code/Rows.lua',
+  ],
+  [
+    body('Lua/XDef/PropDomeFilter.generated.lua', 'PropDomeFilter:OnMouseButtonDoubleClick')
+      .includes('OpenCommandCenter({dome = obj.dome') &&
+      propDomeFilter.includes(
+        'shortcut == "ButtonX" then\n\t  return self:OnMouseButtonDoubleClick(nil, "L")',
+      ),
+    "a trait's double-click or gamepad X no longer opens the Command Center on the dialog's dome " +
+      "through PropDomeFilter:OnMouseButtonDoubleClick: check the traits guard, mod/Code/Hooks.lua",
+  ],
+  [
+    [
+      'local gamepad_hint = T(7580, "<DPadLeft> Change value <DPadRight>")',
+      'gamepad_hint = gamepad_hint .. T(7776, "<newline><ButtonX> to select colonists")',
+      'hint = T(7777, "<left_click><left_click> to select colonists")',
+    ].every(text => traits.includes(text)) &&
+      ['context:GetProperties()', 'GetDialogModeParam(parent).items(context)'].every(text =>
+        file('Lua/XDef/FilterTable.generated.lua').includes(text),
+      ) &&
+      body('CommonLua/X/XDef.lua', 'XContentTemplate:Init').includes('self:RequestRespawn()') &&
+      ['if self.request_respawn then', 'self:RespawnContent()'].every(text =>
+        body('CommonLua/X/XDef.lua', 'XContentList:Measure').includes(text),
+      ),
+    "a trait's select colonists line, or how or when the dialog lists categories and traits, " +
+      'changed: check DropSelectHints, mod/Code/Rows.lua',
+  ],
+  [
+    body('CommonLua/X/XDialog.lua', 'XDialog:Done').includes('Msg("DialogClose", self, result)'),
+    'a dialog closing no longer sends DialogClose: check OnMsg.DialogClose, mod/Code/Rows.lua',
+  ],
+  [
+    ['Layer = "XHideInGameInterfaceLayer"', 'Layer = "XPauseLayer"'].every(text =>
+      body('Lua/XDef/DomeTraits.generated.lua', 'DomeTraits:Init').includes(text),
+    ),
+    'the traits filter dialog no longer pauses the game or hides its interface, so a save can ' +
+      "happen while it is open: strip a site's traits_filter and labels on load " +
+      '(OpenTraitsFilter, mod/Code/Rows.lua)',
+  ],
+  [
+    [
+      'RolloverText = T(363,',
+      'RolloverTitle = T(362,',
+      'self:SetRolloverHint(T{10947, "<left_click><hint> Activate", hint = hint})',
+      'OnPressParam = "OpenFilterTraits",\n\t\t\t' +
+        'Icon = "UI/IconsRemaster/IPButtons/colonists_accept.png"',
+    ].every(text => sectionDome.includes(text)) &&
+      lf(file('Lua/XDef/ipBuilding.generated.lua')).includes(
+        'local cond = context.life_support\n\t\t\tif cond then\n\t\t\t\tsectionDome:new',
+      ),
+    "the dome's Filter by Traits button changed its texts, icon or condition (sectionDome, " +
+      'ipBuilding): check TraitsFilterRow, mod/Code/Rows.lua, and when on traits_filter, ' +
+      'mod/Code/Settings.lua',
+  ],
+  [
+    copyParams.length > 0 && !copyParams.some(text => text.includes('traits_filter')),
+    "the game now copies a dome's traits_filter itself: check gather and apply on traits_filter, " +
+      'mod/Code/Settings.lua, and the README\'s "Removing the mod"',
   ],
   [
     !sectionStorageRow.includes('OnAltActivate'),

@@ -9,7 +9,12 @@
 --            value, and the rest of the text whole, with one failure and one log line.
 --   ctrl     the game's Ctrl test failing: a row's click still sets the clicked site, with one
 --            failure and one log line.
---   bad      a stored value the setting does not take reads as unset and is not applied.
+--   bad      a stored value the setting does not take reads as unset and is not applied: a dome's
+--            policies, a traits filter of another shape.
+--   stale    a traits filter's trait the game no longer has is dropped on completion, named in the
+--            log line, the rest applied.
+--   guard    the traits double-click guard failing does nothing, with one failure and one log line,
+--            on a built Dome's dialog too; with no guard installed the traits filter is disabled.
 --   shared   sites given one table (Copy places several) get their own on the first write.
 --   upgrades a queued id the template lacks is skipped and named in the log line while the others
 --            start, an upgrade locked again before completion is skipped, and a queue of another
@@ -225,6 +230,7 @@ DoneObject(site)
 -- bad
 local dome = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 470000), 0)
 dome.copy_params = {
+  traits_filter = { Enthusiast = 5 },
   birth_policy = "garbage",
   accept_colonists = 7,
   closed_workplaces = {},
@@ -232,7 +238,9 @@ dome.copy_params = {
 }
 local view = M.View(dome)
 Expect(
-  view.birth_policy == BirthPolicy.Enabled and view.accept_colonists == true,
+  view.birth_policy == BirthPolicy.Enabled
+    and view.accept_colonists == true
+    and not next(view.traits_filter),
   "bad: the View reads stored garbage"
 )
 
@@ -241,12 +249,101 @@ Titles(dome)
 local built = dome:Complete(true)
 Sleep(1000) -- The apply waits for GameInit, in game time.
 Expect(
-  built.birth_policy == BirthPolicy.Enabled and built.accept_colonists == true,
+  built.birth_policy == BirthPolicy.Enabled
+    and built.accept_colonists == true
+    and not next(built.traits_filter),
   "bad: garbage applied"
 )
 Expect(SmrPlay.Logged('birth_policy="garbage" ignored') > 0, "bad: no log line")
+Expect(
+  SmrPlay.Logged("traits_filter={ Enthusiast = 5, } ignored") > 0,
+  "bad: no log line for the traits filter"
+)
 DoneObject(built)
 Expect(not next(M.failures), "bad: recorded a failure")
+
+-- stale
+local Positive, Negative = TraitFilterState.Positive, TraitFilterState.Negative
+local site = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 470000), 0)
+
+site.copy_params = {
+  traits_filter = { Enthusiast = Positive, WhenBuiltNoSuchTrait = Negative },
+  closed_workplaces = {},
+  forbidden_resources = {},
+}
+
+local built = site:Complete(true)
+Sleep(1000)
+Expect(
+  built.traits_filter.Enthusiast == Positive and built.traits_filter.WhenBuiltNoSuchTrait == nil,
+  "stale: holds " .. ValueToLuaCode(built.traits_filter):gsub("%s+", " ")
+)
+Expect(SmrPlay.Logged("applied, dropped WhenBuiltNoSuchTrait") > 0, "stale: the drop is not named")
+DoneObject(built)
+Expect(not next(M.failures), "stale: recorded a failure")
+
+-- guard: failing, on a built Dome's dialog, where the game's double-click would close it.
+local dome = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 470000), 0):Complete(true)
+local guard = PropDomeFilter[M.TRAITS_GUARD]
+
+dome:OpenFilterTraits("Positive")
+local dialog, trait = GetDialog("DomeTraits"), nil
+for _ = 1, 40 do
+  local function walk(win)
+    if IsKindOf(win, "PropDomeFilter") and win.prop_meta.value == "Enthusiast" then
+      trait = win
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(dialog)
+  if trait then
+    break
+  end
+  Sleep(50)
+end
+
+PropDomeFilter[M.TRAITS_GUARD] = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+local done = trait and pcall(trait.OnMouseButtonDoubleClick, trait, nil, "L")
+PropDomeFilter[M.TRAITS_GUARD] = guard
+config.DisableErrorReporting = reporting
+Sleep(100)
+
+Expect(trait and done, "guard: no trait to double-click")
+Expect(
+  GetDialog("DomeTraits") == dialog and not GetCommandCenterDialog(),
+  "guard: a failing guard let the double-click through"
+)
+Expect(M.failures["traits double-click"] == 1, "guard: not recorded once")
+Expect(SmrPlay.Logged("traits double-click failed") > 0, "guard: no log line")
+M.failures["traits double-click"] = nil
+CloseCommandCenter()
+CloseDialog("DomeTraits")
+DoneObject(dome)
+
+-- guard: not installed.
+local key = M.TRAITS_GUARD
+M.TRAITS_GUARD = nil
+M.Validate()
+
+local site = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 470000), 0)
+local titles = Titles(site)
+DoneObject(site)
+
+local disabled = table.find_value(M.disabled, "what", "setting traits_filter")
+M.TRAITS_GUARD = key
+M.Validate()
+
+Expect(
+  disabled and disabled.why == "no guard on a trait's double-click",
+  "guard: the traits filter is not disabled without its guard"
+)
+Expect(not titles[_InternalTranslate(T(362, "Filter by Traits"))], "guard: its row is still there")
+Expect(#M.disabled == 0, "guard: still disabled after restoring")
 
 -- shared
 local shared = { priority = 2, closed_workplaces = {}, forbidden_resources = {} }

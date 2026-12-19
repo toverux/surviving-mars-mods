@@ -304,6 +304,72 @@ local function Settings()
         return class.GetStorageMode(view)
       end,
     },
+    -- The dome's Filter by Traits: the game's sparse map { trait_id = state }, a state among
+    -- TraitFilterState's but Neutral, which the game never stores. The dialog is the game's, with
+    -- the site as its dome (TraitsFilterRow).
+    {
+      key = "traits_filter",
+      class = "Dome",
+      row = M.TraitsFilterRow,
+      when = LifeSupport,
+      broadcast = false,
+      needs = { "ApplyTraitsFilter" },
+      -- No site's dialog opens without the guard keeping it from the Command Center (Hooks.lua).
+      check = function()
+        if not M.TRAITS_GUARD then
+          return "no guard on a trait's double-click"
+        end
+
+        return MissingGlobal {
+          "TraitFilterState",
+          "TraitPresets",
+          "DomeTraitsCameraParams",
+          "HintTrigger",
+        } or not g_Classes.DomeTraits and "no DomeTraits"
+      end,
+      -- Shape only: one stale trait id must not void the whole filter.
+      valid = function(value)
+        if type(value) ~= "table" then
+          return false
+        end
+
+        local states = {}
+        for name, state in pairs(TraitFilterState) do
+          states[state] = name ~= "Neutral"
+        end
+
+        for id, state in pairs(value) do
+          if type(id) ~= "string" or not states[state] then
+            return false
+          end
+        end
+
+        return true
+      end,
+      initial = function() -- Community:Init.
+        return {}
+      end,
+      -- A copy, as the game edits a dome's table in place on a category's APPLY. Then the game's
+      -- step after every write (TraitsObject:ApplyDomeFilter): residents the filter scores 0 or
+      -- below choose a dome again.
+      apply = function(bld, value)
+        local filter, dropped = {}, {}
+        for id, state in sorted_pairs(value) do
+          if TraitPresets[id] then
+            filter[id] = state
+          else
+            dropped[#dropped + 1] = id
+          end
+        end
+
+        bld.traits_filter = filter
+        bld:ApplyTraitsFilter()
+
+        if #dropped > 0 then
+          return "dropped " .. table.concat(dropped, " ")
+        end
+      end,
+    },
     {
       key = "birth_policy",
       class = "Dome",

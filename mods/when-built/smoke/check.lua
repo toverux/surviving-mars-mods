@@ -17,6 +17,7 @@ for i, case in ipairs(pending) do
   if case.unlock then
     bad[#bad + 1] = case.unlock(bld)
   end
+  bad[#bad + 1] = case.problem
 
   -- A path walks the building's fields (closed_shifts.2,
   -- upgrades_under_construction.<id>.canceled) or calls its methods (GetResStorageMode(Metals));
@@ -59,7 +60,7 @@ for i, case in ipairs(pending) do
     .. (#bad == 0 and "ok" or table.concat(bad, ", "))
 
   if not pending.copies then
-    local pos, copy = point(100000 + i * 45000, 470000), nil
+    local pos, copy, problem = point(100000 + i * 45000, 470000), nil, nil
 
     -- ConstructionController:Place applies the params before the building's GameInit.
     if case.instant then
@@ -69,6 +70,7 @@ for i, case in ipairs(pending) do
     else
       local site = PlaceConstructionSite(UICity, case.class, pos, 0)
       site.copy_params = params
+      problem = case.site and case.site(site)
       copy = site:Complete(true)
     end
 
@@ -77,6 +79,7 @@ for i, case in ipairs(pending) do
       label = case.label,
       handle = copy.handle,
       expect = case.copy or case.expect,
+      problem = problem,
     }
   end
 

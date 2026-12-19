@@ -14,7 +14,7 @@ SRC = f'{HERE}/../../../art/work/game/IconsRemaster/IPButtons'
 OUT = f'{HERE}/../mod/Images/Buttons'
 
 PLAIN = ['normal_priority', 'high_priority', 'urgent_priority', 'specialization_all',
-     'specialization_off', 'specialization_on', 'colonists_all', 'tourist',
+     'specialization_off', 'specialization_on', 'colonists_all', 'colonists_accept', 'tourist',
      'shuttle_transport_all', 'shuttle_transport_cargo', 'shuttle_transport_people', 'open',
      'close']  # Translucent dark hex.
 COLOURED = ['turn_off', 'turn_on', 'turn_warning', 'shuttle_allowed',

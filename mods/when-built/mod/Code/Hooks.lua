@@ -98,6 +98,13 @@ local SITE_METHODS = {
   GetStoredResourceAmount = function()
     return 0
   end,
+  -- The traits filter dialog's APPLY (TraitsObject:ApplyDomeFilter) calls this once it has written
+  -- the site's traits_filter field (TraitsFilterRow, Rows.lua): the whole filter on the main page,
+  -- that category's traits on a category page.
+  ApplyTraitsFilter = function(site)
+    Params(site).traits_filter = table.copy(site.traits_filter)
+    ObjModified(site)
+  end,
 }
 
 local SITE_FALLBACKS = { -- What a failing method returns.
@@ -107,8 +114,9 @@ local SITE_FALLBACKS = { -- What a failing method returns.
 
 ---- Hooks ----------------------------------------------------------------------
 -- Through the library's Hook (Lib.lua). A wrapper returns the game's own result, except the site's
--- range preview, which answers in the game's place and falls back to its result; the hook it calls
--- runs under Guard.
+-- range preview, which answers in the game's place and falls back to its result, and the traits
+-- guard, which answers "break" on a site and when its check fails.
+-- The hook a wrapper calls runs under Guard.
 
 M.Hook(
   "sectionConstructionSite",
@@ -156,6 +164,31 @@ M.Hook(
     end
   end),
   M.After
+)
+
+-- On a site's traits filter dialog (TraitsFilterRow, Rows.lua), double-clicking a trait or pressing
+-- the gamepad's X on it would close the dialog and open the Command Center on the site, which
+-- leaves the game with no interface: it does nothing. Unlike the mod's other hooks it fails closed,
+-- as the game's own result is that broken state: a failing check does nothing too, and the
+-- traits_filter setting is disabled without this hook (its check).
+M.TRAITS_GUARD = M.Hook(
+  "PropDomeFilter",
+  "OnMouseButtonDoubleClick",
+  "SiteTraitsGuard",
+  function(control)
+    return IsKindOf(GetDialog(control).context.dome, "ConstructionSite")
+  end,
+  function(original, hook)
+    return function(control, ...)
+      local ok, site = M.Guard("traits double-click", hook, control)
+
+      if not ok or site then
+        return "break"
+      end
+
+      return original(control, ...)
+    end
+  end
 )
 
 -- Copying a site carries the settings set on it. The game puts the site's construction priority

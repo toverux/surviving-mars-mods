@@ -65,6 +65,7 @@ local BUTTON_BACKS = {
   specialization_off = "base",
   specialization_on = "base",
   colonists_all = "base",
+  colonists_accept = "base",
   tourist = "base",
   shuttle_allowed = "on",
   shuttle_forbidden = "off",
@@ -148,10 +149,10 @@ end
 -- building (M.Broadcast), as the game's rows do. row.all: Shift+click and the gamepad's X pass all,
 -- as on the game's storage rows. row.broadcast, as the SETTINGS field: a label to reach instead, or
 -- false for a row that does neither, a picker (its items do it) or a control the game does not
--- broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines; a row whose
--- update blanks its hint gets none. Under row.own_hints they are the game's own, broadcast lines
--- included, and the row takes no right click, as the game's storage row (XSection:OnAltActivate is
--- empty). Returns the row.
+-- broadcast. row.hint and row.hint_gamepad are its hints without the broadcast lines, which follow
+-- row.hint_gamepad in place of the Change line; a row whose update blanks its hint gets none.
+-- Under row.own_hints they are the game's own, broadcast lines included, and the row takes no right
+-- click, as the game's storage row (XSection:OnAltActivate is empty). Returns the row.
 local function AddRow(parent, site, row)
   local broadcasts = row.broadcast ~= false
 
@@ -171,8 +172,10 @@ local function AddRow(parent, site, row)
   local win = g_Classes[row.class or "InfopanelActiveSection"]:new({
     TitleHAlign = row.title_align or "center",
     OnContextUpdate = Guarded("draw", function(self)
+      local hint_gamepad = row.hint_gamepad or T(594802000047, "<ButtonA> Change")
+
       self:SetRolloverHint(row.hint) -- row.update may set its own.
-      self:SetRolloverHintGamepad(row.hint_gamepad or T(594802000047, "<ButtonA> Change"))
+      self:SetRolloverHintGamepad(hint_gamepad)
       row.update(self, (View(site)))
 
       if hints and self:GetRolloverHint() ~= "" then
@@ -183,8 +186,9 @@ local function AddRow(parent, site, row)
           name = name,
         })
         self:SetRolloverHintGamepad(T {
-          594802000045,
-          "<ButtonA> Change<newline><ButtonY> Set for all <name> sites",
+          594802000050,
+          "<hint><newline><ButtonY> Set for all <name> sites",
+          hint = hint_gamepad,
           name = name,
         })
       end
@@ -949,6 +953,123 @@ local function AddPickerRow(window, site, idx, row)
   AddRow(window, site, row)
 end
 
+-- On a site's dialog, a trait's rollover leaves out the double-click and the gamepad's X, which the
+-- guard blocks there (Hooks.lua).
+local function DropSelectHint(list)
+  for _, item in ipairs(list) do
+    if item.rollover then
+      item.rollover.hint = nil
+      item.rollover.gamepad_hint = T(7580) -- <DPadLeft> Change value <DPadRight>
+    end
+  end
+end
+
+-- The dialog's object lists its categories from copies of its properties, whose items drop the
+-- select colonists line. Its lists fill on their first layout (XContentList:Measure), after this.
+local function DropSelectHints(dlg)
+  local context, props = dlg.context, {}
+
+  for i, prop in ipairs(context:GetProperties()) do
+    local items = prop.items
+
+    props[i] = table.copy(prop)
+    props[i].items = items
+      and function(obj)
+        local list = items(obj)
+
+        -- The game lists a category page through this, unguarded (FilterTable).
+        M.Guard("traits rollover", DropSelectHint, list)
+        return list
+      end
+  end
+
+  context.GetProperties = function()
+    return props
+  end
+end
+
+-- Community:OpenFilterTraits's steps, run here: called on the site, it would lift the quarantine on
+-- the site object, not in its settings. The site is the dialog's dome (DomeTraits:Open selects and
+-- frames it), holding for the dialog's life the dome fields the dialog reads: a copy of its filter
+-- and no colonists. The dialog's APPLY calls site:ApplyTraitsFilter (Hooks.lua).
+local function OpenTraitsFilter(site)
+  -- The camera the dialog's Close returns to: the one before any filter dialog opened.
+  local camera = DomeTraitsCameraParams or { GetCamera() }
+  DomeTraitsCameraParams = false
+  CloseDialog("DomeTraits")
+
+  site.traits_filter = table.copy(View(site).traits_filter)
+  site.labels = { Colonist = {} }
+
+  local dlg = OpenDialog("DomeTraits", nil, {
+    dome = site,
+    filter = site.traits_filter,
+    colonists = site.labels.Colonist,
+  })
+
+  -- Opening the filter lifts the quarantine.
+  Params(site).accept_colonists = true
+  DomeTraitsCameraParams = camera
+
+  if HintsEnabled ~= "off" then
+    HintTrigger("HintFilters")
+  end
+
+  -- PREVIOUS/NEXT DOME cycle the built domes (CycleFilterTraits).
+  for _, id in ipairs { "prev", "next" } do
+    local action = dlg:ActionById(id)
+
+    if action then
+      dlg:RemoveAction(action)
+    end
+  end
+  DropSelectHints(dlg)
+end
+
+-- Every way the dialog closes ends in XDialog:Done, which sends DialogClose: the site drops the
+-- dome fields, and its panel redraws with the quarantine lifted.
+local function DropDomeFields(dlg)
+  local site = dlg.context.dome
+
+  if IsKindOf(site, "ConstructionSite") then
+    site.traits_filter, site.labels = nil, nil
+    ObjModified(site)
+  end
+end
+
+function OnMsg.DialogClose(dlg)
+  if IsKindOf(dlg, "DomeTraits") then
+    M.Guard("traits filter close", DropDomeFields, dlg)
+  end
+end
+
+-- As the dome's Filter by Traits button (sectionDome): a click opens the game's dialog on the site,
+-- as does a Ctrl+click.
+local function TraitsFilterRow(window, site, view, class, setting)
+  AddRow(window, site, {
+    title_align = "left",
+    broadcast = setting.broadcast,
+    hint = T { 10947, hint = "" }, -- <left_click><hint> Activate
+    hint_gamepad = T { 827604137453, hint = T(362) }, -- <ButtonA> <hint>, Filter by Traits
+    change = function(step)
+      if step > 0 then
+        OpenTraitsFilter(site)
+      end
+    end,
+    update = function(self, view)
+      local count = table.count(view.traits_filter)
+
+      SetButtonIcon(self, IPBUTTONS .. "colonists_accept.png")
+      self:SetTitle(T(362)) -- Filter by Traits
+      self:SetTitleRight(
+        count > 0 and T { 594802000049, "<count> set", count = count } or T(6761) -- None
+      )
+      self:SetRolloverTitle(T(362))
+      self:SetRolloverText(T(363)) -- Filter by Traits rollover
+    end,
+  })
+end
+
 -- As the building's trait slots (sectionTraits).
 local function TraitRows(window, site, view)
   for n = 1, view.max_traits do
@@ -1160,6 +1281,7 @@ M.ShiftRows = ShiftRows
 M.ResidenceSection = ResidenceSection
 M.RangeSection = RangeSection
 M.TraitRows = TraitRows
+M.TraitsFilterRow = TraitsFilterRow
 M.CropRows = CropRows
 M.RecipeRows = RecipeRows
 M.SpecializationRow = SpecializationRow
