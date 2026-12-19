@@ -5,8 +5,8 @@ return PlaceObj('ModDef', {
 	'id', "SmrStub",
 	'author', "toverux",
 	'version', 1,
-	'lua_revision', 411514,
-	'saved_with_revision', 411514,
+	'lua_revision', 413407,
+	'saved_with_revision', 413407,
 	'code', {
 		"Code/Lib.lua",
 		"Code/Stub.lua",

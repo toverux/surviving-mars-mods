@@ -21,8 +21,8 @@ return PlaceObj('ModDef', {
 	'version_minor', 2,
 	'version', 8,
 	'last_changes', "Set each resource's storage mode on a universal depot's construction site, such as Red Horizon's Large Universal Depot.\nSet each resource's mode on a train or freight station's construction site. Copying a station, or rebuilding a destroyed one, keeps its modes.\nNew icons for the construction complete notification and the Notify When Built row.",
-	'lua_revision', 411514,
-	'saved_with_revision', 411514,
+	'lua_revision', 413407,
+	'saved_with_revision', 413407,
 	'code', {
 		"Code/Lib.lua",
 		"Code/Core.lua",

@@ -5,8 +5,6 @@
 -- confirmation in the editor window.
 --
 -- The in-memory ModDef is adjusted before each upload, never the file:
--- - tags: the uploaders send ModDef.tags, a set of ModManagerTag ids, where both stores expect a
---   list of tag names: Steam then shows no tags.
 -- - description: Paradox Mods answers 406, with no body, to a description holding the GitHub link
 --   (as a link or as text); its sidebar shows the ModDef's external_links instead. Links become
 --   their text for Paradox.
@@ -47,22 +45,11 @@ function R.open(id)
   R.screenshots = R.screenshots or mod.screenshots
   R.version = R.version or mod.version
 
-  if type(next(mod.tags)) == "string" then
-    local names = {}
-
-    for id in pairs(mod.tags) do
-      names[#names + 1] = g_Classes.ModManagerTag.id_to_paradox_tag_id[id] or id
-    end
-
-    table.sort(names)
-    mod.tags = names
-  end
-
   CreateRealTimeThread(function()
     R.editor = OpenModEditor(mod)
   end)
 
-  return table.concat(mod.tags, ", ")
+  return table.concat(g_Classes.ModManagerTag:ConvertToProviderTags(mod.tags, "steam"), ", ")
 end
 
 local function UploadFolder()
