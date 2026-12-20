@@ -159,7 +159,8 @@ for _, id in ipairs { "TriboelectricScrubber", "DroneHub" } do
 end
 
 -- A site stands in for its building: the recipe picker's rollover reads its output and stock, and
--- the Copy button copies the settings set on it.
+-- the Copy button copies the settings set on it, its construction priority going to the sites
+-- placed from the copy (ConstructionController:Place passes the copy as copy_params).
 local bakery = PlaceConstructionSite(UICity, "Bakery", point(150000, 470000), 0)
 local ok, amount, stored = pcall(function()
   return bakery:GetRecipeOutputAmount(1000), bakery:GetStoredResourceAmount("Food")
@@ -181,7 +182,64 @@ WhenBuilt.Params(bakery).priority = 1
 if bakery:GetCopyParams().priority ~= 1 then
   failures[#failures + 1] = "Bakery: a copied site drops its settings"
 end
+
+-- A site placed from a copied site, then one placed from a copied building.
+local built = PlaceBuildingIn("Bakery", MainMap, { city = UICity })
+
+built:SetPos(point(240000, 470000))
+built:SetPriority(3) -- The building's priority: not a construction one.
+
+for _, case in ipairs { { bakery, 3 }, { built, 2 } } do
+  local copy = PlaceConstructionSite(
+    UICity,
+    "Bakery",
+    point(195000, 470000),
+    0,
+    { copy_params = case[1]:GetCopyParams() }
+  )
+
+  if copy.priority ~= case[2] then
+    failures[#failures + 1] = "Bakery: a site placed from a copied "
+      .. case[1].class
+      .. " has construction priority "
+      .. tostring(copy.priority)
+      .. ", not "
+      .. case[2]
+  end
+
+  DoneObject(copy)
+end
+
+DoneObject(built)
 DoneObject(bakery)
+
+-- A site placed from a copied elevator site: the game places both its ends from params of its own,
+-- the copy going to their group's leader (ElevatorBase:PlaceConstructionSite).
+local elevator = Elevator:PlaceConstructionSite(UICity, "Elevator", point(100000, 470000), 0, {})
+
+elevator:SetPriority(3)
+
+local copy = Elevator:PlaceConstructionSite(
+  UICity,
+  "Elevator",
+  point(100000, 470000),
+  0,
+  { copy_params = elevator:GetCopyParams() }
+)
+
+for _, site in ipairs(copy.construction_group) do
+  if site.priority ~= 3 then
+    failures[#failures + 1] = "Elevator: a site placed from a copied site has construction priority "
+      .. tostring(site.priority)
+      .. ", not 3"
+  end
+end
+
+for _, group in ipairs { elevator.construction_group, copy.construction_group } do
+  for _, site in ipairs(table.icopy(group)) do
+    DoneObject(site)
+  end
+end
 
 -- The On/Off rollover reports the value set, not the site's own status (a dome's updater replaces
 -- the text), and its gamepad hint is the A line and one Y line, counted by line: a PlayStation

@@ -476,7 +476,18 @@ const pins: [boolean, string][] = [
   [
     copyParams.length > 0 && !copyParams.some(text => text.includes('traits_filter')),
     "the game now copies a dome's traits_filter itself: check gather and apply on traits_filter, " +
-      'mod/Code/Settings.lua, and the README\'s "Removing the mod"',
+      'mod/Code/Settings.lua',
+  ],
+  [
+    body('Lua/X/Infopanel.lua', 'CopyBuilding').includes('copy_params = copy_params,') &&
+      body('Lua/Construction/Construction.lua', 'ConstructionController:Place').includes(
+        'instance.copy_params = self.copy_params',
+      ) &&
+      body('Lua/Buildings/ConstructionSite.lua', 'PlaceConstructionSite').includes(
+        'Msg("ConstructionSitePlaced", site,',
+      ),
+    "a site placed from a copy no longer holds the copy's table, or is no longer announced by " +
+      'ConstructionSitePlaced: check OnMsg.ConstructionSitePlaced, mod/Code/Hooks.lua',
   ],
   [
     !sectionStorageRow.includes('OnAltActivate'),

@@ -6,7 +6,12 @@ I actually found that it reduces my stress! Being able to properly set up many b
 <style ModManagerHeading2>How it works</style>
 Select a construction site. Its panel has a When Built section with the same rows as the finished building’s panel. Change them like you would on the building. The default values are the game’s.
 
-Ctrl+click works like it does on built buildings: it sets the value on every construction site of the same building (not already built ones). Turn on “Notify When Built” to get a notification when the site completes. Click it to jump to the building. A site placed with the game’s Copy button starts with the copied building’s settings.
+Ctrl+click does what you expect: it sets the value on every construction site of the same building (not already built ones).
+
+<style ModManagerHeading2>Bonus features</style>
+- “Notify When Built” notifies you when the site completes. Click to cycle built buildings.
+- A copy of a building (completed or construction site) starts with its settings.
+- Copy a construction site and the new sites inherit its construction priority.
 
 <style ModManagerHeading2>What you can set</style>
 Almost everything you can set on the finished building. Each site shows only the rows its building has.
@@ -25,7 +30,7 @@ These still have to wait for the finished building. They will be covered in futu
 - <style ModManagerDetailsBold>Orders:</style> trade pads, drones, rovers.
 
 <style ModManagerHeading2>Compatibility with other mods</style>
-Modded buildings based on the game’s own building types get their rows too, upgrades included.
+Modded buildings based on the game’s building types get their rows too, upgrades included.
 
 For other cases, When Built might not show the mod’s rows.
 If you use a mod that When Built does not support properly, please make a feature request!
@@ -33,8 +38,8 @@ In any case, When Built should never interfere with other mods.
 
 <style ModManagerHeading2>Removing the mod & savegame safety</style>
 You can remove the mod from a save that has used it, even if that save has settings set in construction sites.
-Those sites will keep what the game already has “hidden” support for, like priority, on/off, shifts, work and residence slots, and some storage settings.
-The rest, like ranges, crops, queued upgrades, dome policies and traits filter, is dropped safely.
+Those sites will keep basic settings that the game already has “hidden” support for, like priority, on/off, shifts, work and residence slots, and some storage settings.
+The rest, which only When Built supports, is dropped safely.
 
 <style ModManagerHeading2>Game updates</style>
 The mod is built to be as resilient as possible to game updates.

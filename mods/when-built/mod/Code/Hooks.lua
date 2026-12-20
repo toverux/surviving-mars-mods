@@ -199,9 +199,13 @@ M.TRAITS_GUARD = M.Hook(
   end
 )
 
--- Copying a site carries the settings set on it. The game puts the site's construction priority
--- under priority, the key the building's is applied from (Building:GatherCopyParams).
+-- Copying a site carries the settings set on it, and its construction priority to the sites placed
+-- from the copy. The game puts the construction priority under priority, the key the building's is
+-- applied from (Building:GatherCopyParams), so it moves out to here, keyed by the copy's table.
+local copied_priority = setmetatable({}, { __mode = "k" })
+
 local function CopySettings(site, params)
+  copied_priority[params] = params.priority
   params.priority = nil
 
   for key, value in pairs(table.copy(M.Shared(site) or empty_table, true)) do
@@ -226,6 +230,19 @@ end, function(original, hook)
     hook(bld, results[1])
 
     return table.unpack(results, 1, results.n)
+  end
+end)
+
+-- PlaceConstructionSite announces each site it places, which holds the copy it was placed from, or
+-- whose group's leader does (an elevator's two ends); the site's priority button sets the priority
+-- the same way.
+OnMsg.ConstructionSitePlaced = M.Guarded("copied priority", function(site)
+  local group = site.construction_group
+  local copy = site.copy_params or group and group[1].copy_params
+  local priority = copy and copied_priority[copy]
+
+  if priority then
+    site:SetPriority(priority)
   end
 end)
 

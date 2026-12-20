@@ -18,7 +18,7 @@ The mod writes every setting into `site.copy_params` and applies only the keys t
 
 ## Consequences
 
-- A save made with the mod still gets the settings the game copies once the mod is removed; the README's "Removing the mod" lists them, and the rest drop.
+- A save made with the mod still gets the settings the game copies once the mod is removed; `ApplyCopyParams` defines them, and the rest drop.
 - Copy and rebuild carry the mod's keys too, through a `GetCopyParams` wrapper; an intent is gathered from the built building's state (an upgrade built and on, or under construction and not canceled).
 - The game's `ApplyCopyParams` shapes what the mod writes: tables it iterates must exist, and keys it knows are applied by the game, not by the mod. An intent's key never takes a name the View reads from the template (`upgrades`).
 - A replay checks state first where the game's action toggles: `ConstructUpgrade` cancels an upgrade already under construction.

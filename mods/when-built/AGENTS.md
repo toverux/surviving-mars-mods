@@ -37,7 +37,7 @@ It writes `site.copy_params` keys. `/smr-save-safety when-built` runs the two lo
 
 - **Stage**: sites placed unbuilt, each with the `copy_params` its `smoke/place.lua` case writes, at positions a later script finds them by. Two scratch scripts from a `place.lua` case table: one places the sites, the other completes them and puts them in the global `WhenBuiltSmoke` as `place.lua` does; a later bridge call reports each building's fields, since one read in the call completing it has not run `GameInit`. Skip cases with an `after`: it acts on a built building. A release before the `Smr` rename names the dev depot `WhenBuiltDevDepot`: place `SmrDevDepot` instead.
 - **Check**: complete the sites, then run `smoke/check.lua` twice: it checks the buildings, then their copies; both PASS.
-- **Without the mod**: every site completes, and each building holds only what the game copies itself (`ApplyCopyParams`; `README.md`, "Removing the mod"), none of the mod's own keys taking effect.
+- **Without the mod**: every site completes, and each building holds only what the game copies itself (`ApplyCopyParams`), none of the mod's own keys taking effect.
 
 ## Decisions
 
