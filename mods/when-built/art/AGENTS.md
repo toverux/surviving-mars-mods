@@ -6,7 +6,7 @@ When Built's icons and its store images, each written to its `mod/Images/` by a 
 
 1. The repo's `art/unpack.sh`, when its `art/AGENTS.md` says.
 2. The script that owns what changed:
-   - `python3 mods/when-built/art/icons.py`: the mod's four icons and the preview's logo glyph. Styles and motifs sit at its top; each style copies one family of the game's glyphs.
+   - `python3 mods/when-built/art/icons.py`: the mod's four icons, the preview's logo glyph and screenshot 4's glyphs. Styles and motifs sit at its top; each style copies one family of the game's glyphs.
    - `python3 mods/when-built/art/buttons.py`: `mod/Images/Buttons/`, the row icons cut from the game's button sprites. A new name goes in its lists and in `BUTTON_BACKS` (`mod/Code/Rows.lua`).
    - `python3 mods/when-built/art/store.py`: the preview, its square Steam version and the four screenshots, from `texts.txt`, `backgrounds/` and `work/`. A fresh clone has no `work/`: run `icons.py`, then capture, first.
 3. `mise images:optimize`, then open every image rewritten. For an icon, also look at it in game: `tools/game.sh reload when-built`, then a construction site's panel; the notification icon shows once its notification is removed for a few seconds and raised again, greyed: only its light and shade count.
@@ -27,9 +27,9 @@ To reframe the dome shot: `bun tools/sm.ts 'Art.View("unbuilt")'`, move the came
 ## Rules
 
 - `store.py` prints each store image's size, against the repo's 1 MB cap.
-- Screenshot 4 lists the README's "Not covered yet": change both together.
+- Screenshot 4 lists the README's "Bonus features" and "Not covered yet": change the image with them.
 - `backgrounds/` are Morgan's own night shots of a colony; no script makes them.
-- A game update that restyles the interface shows in a capture first: retake, then compare the icons' styles with the game's glyphs (`art/work/game/IconsRemaster/`).
+- A game update that restyles the interface shows in a capture first: retake, then compare the icons' styles with the game's glyphs (`art/work/game/IconsRemaster/`), and `HEXES` (`store.py`) with its section hexes.
 
 ## Requirements
 

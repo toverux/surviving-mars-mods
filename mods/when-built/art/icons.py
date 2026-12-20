@@ -1,7 +1,7 @@
 """The mod's own icons, drawn as SVG and rendered through inkscape.
 Usage: python3 mods/when-built/art/icons.py
-Writes mod/Images/{when_built,notify,notify_on,notification}.png and work/cuts/badge.png (the
-preview's logo glyph, 8x)."""
+Writes mod/Images/{when_built,notify,notify_on,notification}.png and, 8x for the store images,
+work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's)."""
 
 import os, subprocess, tempfile
 import numpy as np
@@ -50,6 +50,16 @@ MOTIFS = {
                 ('line', 'M8,11 H44', 5.5),
                 ('path', 'M2,8 H9 V20 H2 Z')]),
           dict(prims=[('line', 'M24,30 L30,37 L43,21', 7)], paint='b')],
+  # Two sheets, as the game's Copy button.
+  'copy': [dict(prims=[('path', 'M21,13 H37 A4,4 0 0 1 41,17 V39 A4,4 0 0 1 37,43 H21 A4,4 0 0 1 17,39 V17 A4,4 0 0 1 21,13 Z')]),
+       dict(prims=[('path', 'M11,5 H27 A4,4 0 0 1 31,9 V31 A4,4 0 0 1 27,35 H11 A4,4 0 0 1 7,31 V9 A4,4 0 0 1 11,5 Z')],
+          paint='b')],
+  # The three chevrons of the game's priority button.
+  'priority': [dict(prims=[('path', 'M24,3 L42,15 H6 Z'), ('path', 'M24,17 L42,29 H6 Z'),
+               ('path', 'M24,31 L42,43 H6 Z')])],
+  # The shelves and tray of the game's storage glyph.
+  'depot': [dict(prims=[('path', 'M12,4.5 H36 V10.5 H12 Z'), ('path', 'M12,14.5 H36 V20.5 H12 Z'),
+              ('path', 'M12,24.5 H36 V30.5 H12 Z'), ('path', 'M5,35.5 H43 L39,44 H9 Z')])],
 }
 
 OUTPUTS = {  # File: motif, style, scale of the rendering.
@@ -58,6 +68,10 @@ OUTPUTS = {  # File: motif, style, scale of the rendering.
   f'{IMAGES}/notify_on.png': ('bell-ringing', 'cream', 1),
   f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
+  f'{HERE}/work/cuts/glyph-notify.png': ('bell-ringing', 'cream', 8),
+  f'{HERE}/work/cuts/glyph-copy.png': ('copy', 'cream', 8),
+  f'{HERE}/work/cuts/glyph-priority.png': ('priority', 'cream', 8),
+  f'{HERE}/work/cuts/glyph-depot.png': ('depot', 'cream', 8),
 }
 
 def prim(p, paint, extra):

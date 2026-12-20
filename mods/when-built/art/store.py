@@ -64,6 +64,20 @@ def ui(im, k=1.0):
 
   return im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS)
 
+def snapped(name):
+  """A panel cut over the frame's whole height, to place against its right edge. The game draws a
+    soft shadow around the panel, blends its edges and lets the building's icon rise above the
+    header: the cut is trimmed to where the header is solid, so no margin shows along the frame."""
+  p = cut(name)
+  alpha = np.asarray(p.split()[3])
+  right = np.where((alpha > 150).mean(axis=0) > .9)[0].max()
+  # The header reaches the panel's right edge; the foot, narrower, ends the solid rows.
+  top = np.where(alpha[:, right] > 128)[0].min() + 1
+  bottom = np.where((alpha > 150).any(axis=1))[0].max()
+  p = p.crop((0, top, right + 1, bottom + 1))
+
+  return p.resize((round(p.width * 1080 / p.height), 1080), Image.LANCZOS)
+
 def scene(name, box, size):
   """The part of a scene given in 1920x1080 coordinates, resized to size."""
   im = Image.open(f'{WORK}/scenes/{name}.jpg').convert('RGBA')
@@ -98,18 +112,40 @@ def place(canvas, im, xy, shadow=140, dim=.74):
          solid.filter(ImageFilter.GaussianBlur(1)))
   canvas.alpha_composite(im, (x, y))
 
-def hexagon(back, glyph):
-  """A glyph on one of the game's section hexes, backed with the hex's own colour: the game's
-    hex is translucent."""
-  h = Image.open(f'{SECTIONS}/ip_sections_{back}.png').convert('RGBA').resize(
-    glyph.size, Image.LANCZOS)
+# A section hex of the game (ip_sections_<back>.png): its edge colour, and the colours of its
+# face from the top left to the bottom right.
+HEXES = {
+  'on': ((77, 166, 96), ((0, (44, 160, 90)), (.27, (35, 131, 75)), (.5, (32, 100, 60)),
+              (.74, (27, 74, 46)), (1, (24, 52, 36)))),
+  'base': ((86, 86, 80), ((0, (19, 31, 45)), (1, (19, 31, 45)))),
+}
 
-  solid =Image.new('RGBA', h.size, tuple(h.getpixel((h.width // 2, h.height // 2))[:3]) + (255,))
-  solid.putalpha(h.split()[3].point(lambda v: min(255, v * 3)))
-  solid.alpha_composite(h)
-  solid.alpha_composite(glyph)
+def hexagon(back, glyph, width):
+  """A glyph on a section hex `width` wide. The hex is drawn here after the game's, which is 72
+    pixels wide and blurs when enlarged."""
+  k = 4
+  w, h = width * k, round(width * 62 / 72) * k
+  edge, stops = HEXES[back]
 
-  return solid
+  def mask(bx, by):
+    m = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(m).polygon(
+      [((.5 + (x - .5) * (1 - 2 * bx)) * w, (.5 + (y - .5) * (1 - 2 * by)) * h)
+       for x, y in ((0, .5), (.25, 0), (.75, 0), (1, .5), (.75, 1), (.25, 1))], fill=255)
+
+    return m
+
+  t = np.linspace(0, .45, w)[None, :] + np.linspace(0, .55, h)[:, None]
+  face = np.dstack([np.interp(t, [o for o, _ in stops], [c[i] for _, c in stops])
+            for i in range(3)]).astype(np.uint8)
+
+  im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+  im.paste(edge + (255,), (0, 0), mask(0, 0))
+  im.paste(Image.fromarray(face, 'RGB'), (0, 0), mask(2.3 / 72, 2 / 62))
+  im = im.resize((w // k, h // k), Image.LANCZOS)
+  im.alpha_composite(glyph.resize(im.size, Image.LANCZOS))
+
+  return im
 
 def recolour(icon, dark=(23, 35, 48), light=(226, 210, 178)):
   """One style for icons the game draws in several (steel, cream, coloured): each keeps its
@@ -129,18 +165,15 @@ def preview():
   c = background('dome-night-2', (1920, 1080), .3)
   shade(c, (0, 0, 1240, 1080), 215, 0)
 
-  p = cut('panel-site')
-  p = p.resize((round(p.width * 960 / p.height), 960), Image.LANCZOS)
-  place(c, p, (1920 - p.width - 70, 60))
+  p = snapped('panel-site')
+  place(c, p, (1920 - p.width, 0))
 
-  badge = hexagon('on', cut('badge'))
-  c.alpha_composite(badge.resize((230, round(230 * badge.height / badge.width)), Image.LANCZOS),
-           (70, 70))
-  title = fitted(TEXTS['title'], 236, max_w=1920 - p.width - 70 - 40 - (70 + 230 + 34))
+  c.alpha_composite(hexagon('on', cut('badge'), 230), (70, 70))
+  title = fitted(TEXTS['title'], 236, max_w=1920 - p.width - 40 - (70 + 230 + 34))
   text(c, (70 + 230 + 34, 70 + 4 - title.size // 14), TEXTS['title'], title, TITLE_BLUE)
 
   # Each text as large as its widest line fits left of the panel, at most at the size given.
-  room = 1920 - p.width - 70 - 40 - 76
+  room = 1920 - p.width - 40 - 76
   y = 400
   for key, size, bold, fill, gap in (('tagline', 120, False, TEXT, 1.1),
                      ('details', 84, True, SOFT, 1.2)):
@@ -160,9 +193,7 @@ def steam_preview():
   c = background('dome-night-2', (1080, 1080), .3)
   shade(c, (0, 0, 1080, 1080), 225, 60, horizontal=False)
 
-  badge = hexagon('on', cut('badge'))
-  c.alpha_composite(badge.resize((190, round(190 * badge.height / badge.width)), Image.LANCZOS),
-           (60, 56))
+  c.alpha_composite(hexagon('on', cut('badge'), 190), (60, 56))
   title = fitted(TEXTS['title'], 200, max_w=1080 - 60 - 190 - 30 - 50)
   text(c, (60 + 190 + 30, 56 + 2 - title.size // 14), TEXTS['title'], title, TITLE_BLUE)
 
@@ -211,14 +242,14 @@ def site_and_building():
   return c
 
 def dome_site():
-  """Screenshot 2. The panel as tall as the frame allows; the caption under the dome."""
+  """Screenshot 2. The panel over the frame's whole height, against its right edge; the caption
+    under the dome."""
   c = scene('dome', (0, 0, 1920, 1080), (1920, 1080))
-  p = cut('panel-DomeBasic')
-  p = ui(p, min(1.6, 1020 / (p.height * PANEL_W / p.width)))
-  left = 1920 - 24 - p.width
+  p = snapped('panel-DomeBasic')
+  left = 1920 - p.width
 
   shade(c, (0, 910, 1920, 1080), 0, 235, horizontal=False)
-  place(c, p, (left, (1080 - p.height) // 2))
+  place(c, p, (left, 0))
   text(c, (left // 2, 984), TEXTS['caption_2'], fitted(TEXTS['caption_2'], 60, left - 80),
      anchor='ma')
 
@@ -243,38 +274,104 @@ def four_panels():
 
   return c
 
-def not_covered():
-  """Screenshot 4: the todo_N rows of texts.txt in two columns, each `game icon | text`."""
+def rows(prefix):
+  """The `<prefix>N = a | b...` lines of texts.txt, in the order of N."""
+  keys = sorted((k for k in TEXTS if k.startswith(prefix)), key=lambda k: int(k[len(prefix):]))
+
+  return [[part.strip() for part in TEXTS[k].split('|')] for k in keys]
+
+def pill():
+  """The mod's notification as a pill, in the cut's own pixels: the game's banner is a little
+    lower than its round icon and fades out over the screen; this one is as tall as the icon and
+    opaque to a round end."""
+  n = cut('notification')
+  ink = np.asarray(n)
+  lit = np.where(((ink[..., :3].mean(axis=2) > 190) & (ink[..., 3] > 200)).any(axis=0))[0]
+  w, h = lit.max() + 56, n.height
+
+  # The banner's colours from top to bottom, read right of its text, its end rows repeated up
+  # to the icon's height.
+  column = ink[:, lit.max() + 10]
+  rows = np.where(column[:, 3] > 128)[0]
+  fill = column[np.clip(np.arange(h), rows.min() + 2, rows.max() - 2), :3]
+
+  shape = Image.new('L', (w, h), 0)
+  ImageDraw.Draw(shape).rounded_rectangle((0, 0, w - 1, h - 1), h // 2, fill=255)
+  # The banner starts under the icon's middle: left of it, the icon keeps its own edge.
+  shape.paste(0, (0, 0, h // 2, h))
+
+  out = Image.fromarray(np.ascontiguousarray(np.broadcast_to(fill[:, None], (h, w, 3))), 'RGB')
+  out.putalpha(shape)
+  out.alpha_composite(n.crop((0, 0, w, h)))
+  alpha = np.asarray(out.split()[3]).copy()
+  alpha[:, h // 2:] = np.asarray(shape)[:, h // 2:]
+  out.putalpha(Image.fromarray(alpha))
+
+  return out
+
+def wrapped(s, f, max_w):
+  """s in lines no wider than max_w."""
+  lines = ['']
+  for word in s.split():
+    longer = (lines[-1] + ' ' + word).strip()
+    if f.getlength(longer) > max_w and lines[-1]:
+      lines.append(word)
+    else:
+      lines[-1] = longer
+
+  return lines
+
+def bonus_and_not_covered():
+  """Screenshot 4. Left, the bonus_N rows of texts.txt, each `glyph | title | detail`, the glyph
+    one of icons.py's work/cuts/glyph-*.png. Right, the todo_N rows, each `game icon | text`."""
   c = background('dome-night-2', (1920, 1080), .3).filter(ImageFilter.GaussianBlur(6))
   shade(c, (0, 0, 1920, 1080), 170, 170)
-  text(c, (120, 70), TEXTS['title_4'], font(120), TITLE_BLUE)
-  text(c, (124, 222), TEXTS['sub_4'], font(50), SOFT)
-
-  rows = [TEXTS[k].split('|', 1)
-      for k in sorted((k for k in TEXTS if k.startswith('todo_')), key=lambda k: int(k[5:]))]
-  per = (len(rows) + 1) // 2
-  step = min(150, 680 // per)
   d = ImageDraw.Draw(c, 'RGBA')
 
-  # One size for every label, the longest fitting its box with a margin.
-  size = min(fitted(label.strip(), 46, 640).size for _, label in rows)
+  text(c, (100, 50), TEXTS['title_bonus'], font(112), TITLE_BLUE)
 
-  for i, (icon, label) in enumerate(rows):
-    x, y = 120 + (i // per) * 880, 350 + (i % per) * step
-    d.rounded_rectangle((x + 50, y + 8, x + 820, y + 100), 10, fill=(22, 34, 62, 225),
-              outline=(70, 92, 140, 255), width=2)
+  bonus = rows('bonus_')
+  step = min(196, 790 // len(bonus))
+  for i, (glyph, title, detail) in enumerate(bonus):
+    y = 240 + i * step
+    d.rounded_rectangle((196, y + 8, 1160, y + 158), 10, fill=(22, 34, 62, 225),
+              outline=(74, 150, 112, 255), width=2)
+    c.alpha_composite(hexagon('on', cut('glyph-' + glyph), 194), (92, y))
 
-    glyph = recolour(
-      Image.open(f'{SECTIONS}/{icon.strip()}.png').resize((72, 62), Image.LANCZOS))
-    c.alpha_composite(hexagon('base', glyph).resize((126, 108), Image.LANCZOS), (x - 8, y))
-    text(c, (x + 140, y + 54), label.strip(), font(size), CREAM, 'lm')
+    # The notification itself, on the corner of the row that announces it, as a badge.
+    room = beside = 820
+    if glyph == 'notify':
+      n = pill()
+      place(c, n, (1188 - n.width, y - 29), shadow=120, dim=1)
+      beside = 1188 - n.width - 30 - 308
+
+    text(c, (308, y + 59), title, fitted(title, 50, beside), CREAM, 'lm')
+    text(c, (308, y + 116), detail, fitted(detail, 35, room), SOFT, 'lm')
+
+  d.rounded_rectangle((1230, 60, 1850, 1020), 18, fill=(8, 14, 30, 200),
+            outline=(70, 92, 140, 255), width=2)
+  text(c, (1270, 86), TEXTS['title_4'], font(70), TITLE_BLUE)
+  for i, line in enumerate(TEXTS['sub_4'].split(' / ')):
+    text(c, (1272, 178 + i * 40), line, font(34), SOFT)
+
+  todo = rows('todo_')
+  step = min(100, 720 // len(todo))
+  for i, (icon, label) in enumerate(todo):
+    y = 290 + i * step
+    glyph = recolour(Image.open(f'{SECTIONS}/{icon}.png'))
+    c.alpha_composite(hexagon('base', glyph, 92), (1262, y))
+
+    lines = wrapped(label, font(33), 440)
+    for j, line in enumerate(lines):
+      text(c, (1374, y + 40 + round((j - (len(lines) - 1) / 2) * 38)), line, font(33), CREAM,
+         'lm')
 
   return c
 
 images = {'preview': (preview(), 92), 'preview-steam': (steam_preview(), 92),
      'screenshot-1': (site_and_building(), 88),
      'screenshot-2': (dome_site(), 88),
-     'screenshot-3': (four_panels(), 88), 'screenshot-4': (not_covered(), 88)}
+     'screenshot-3': (four_panels(), 88), 'screenshot-4': (bonus_and_not_covered(), 88)}
 
 for name, (im, quality) in images.items():
   path = f'{OUT}/{name}.jpg'
