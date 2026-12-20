@@ -296,10 +296,21 @@ end)
 -- PlaceConstructionSite announces each site it places, which holds the copy it was placed from, or
 -- whose group's leader does (an elevator's two ends); the site's priority button sets the priority
 -- the same way.
-OnMsg.ConstructionSitePlaced = M.Guarded("copied priority", function(site)
+-- A Copy (marked is_copy, Infopanel.lua) leaves the extender's uplink behind, as the game never
+-- copies a link, while a rebuild's copy keeps it. The handler drops it at placement, from the table
+-- the sites of one placement share, before any pick writes a site's own.
+OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
   local group = site.construction_group
   local copy = site.copy_params or group and group[1].copy_params
-  local priority = copy and copied_priority[copy]
+  if not copy then
+    return
+  end
+
+  if copy.is_copy then
+    copy.uplink_handle = nil
+  end
+
+  local priority = copied_priority[copy]
 
   if priority then
     site:SetPriority(priority)

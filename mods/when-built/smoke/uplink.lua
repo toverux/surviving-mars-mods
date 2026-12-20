@@ -14,6 +14,11 @@
 --            out-of-range warning.
 --   arrows   selecting a site linked to an extender linked to a hub draws the game's arrows on
 --            both, up the chain.
+--   copy     two sites placed from one Copy of a linked site, as the Copy button places them:
+--            placing the first drops the link from the table both share, the first then takes a
+--            pick through the link mode and links at completion, and the second completes unlinked.
+--   rebuild  a linked extender destroyed: its rebuild site keeps the link and the rebuilt extender
+--            links again.
 
 local M = WhenBuilt
 
@@ -60,6 +65,24 @@ local function Row(site)
   return window, rows[UPLINK_TITLE]
 end
 
+-- A pick through the game's link mode, run by the site's Uplink row.
+local function Pick(site, target)
+  SelectObj(site)
+
+  local window, row = Row(site)
+  local ok, err = pcall(function()
+    local dlg = GetInGameInterfaceModeDlg()
+    row:OnActivate(site, false)
+    dlg:UpdateInteractionObj(target, target:GetPos())
+    dlg:InteractWithPos(target:GetPos())
+  end)
+
+  window:delete()
+  SelectObj()
+
+  return ok, err
+end
+
 local state = rawget(_G, "WhenBuiltUplink")
 if not state then
   state = {}
@@ -71,6 +94,7 @@ if not state then
     gone = { "DroneHub", 350000, 360000 },
     ruin_hub = { "DroneHub", 450000, 360000 },
     shrunk_hub = { "DroneHub", 550000, 360000 },
+    destroyed = { "DroneHubExtender", 200000, 340000 },
   } do
     state[name] = Built(table.unpack(at))
   end
@@ -193,6 +217,47 @@ if not state.acted then
   state.shrunk_hub:SetWorkRadius(10)
   state.shrunk = site:Complete(true)
 
+  -- copy
+  local source = Site(650000)
+  M.Params(source).uplink_handle = hub.handle
+
+  local copy = source:GetCopyParams()
+  copy.is_copy = true -- As the Copy button marks it (Infopanel.lua).
+
+  local first = PlaceConstructionSite(UICity, "DroneHubExtender", point(215000, 345000), 0, {
+    copy_params = copy,
+  })
+  Expect(
+    first.copy_params == copy and copy.uplink_handle == nil,
+    "copy: placing the first site left the link in the copy's table"
+  )
+
+  local second = PlaceConstructionSite(UICity, "DroneHubExtender", point(230000, 345000), 0, {
+    copy_params = copy,
+  })
+  ok, err = Pick(first, hub)
+  Expect(ok, "copy: error: " .. tostring(err))
+  Expect(
+    M.Get(first, "uplink_handle") == hub.handle,
+    "copy: the pick on the copied site wrote " .. tostring(M.Get(first, "uplink_handle"))
+  )
+  Expect(M.Get(first, "is_copy"), "copy: the picked site no longer holds is_copy")
+  Expect(not M.Get(second, "uplink_handle"), "copy: the pick reached the other copied site")
+  Done(source)
+  state.copied = first:Complete(true)
+  state.copied_other = second:Complete(true)
+
+  -- rebuild
+  state.destroyed:SetUplink(hub)
+  state.destroyed:Destroy()
+
+  local rebuild = state.destroyed:Rebuild()
+  Expect(
+    M.Get(rebuild, "uplink_handle") == hub.handle,
+    "rebuild: the rebuild site holds " .. tostring(M.Get(rebuild, "uplink_handle"))
+  )
+  state.rebuilt = rebuild:Complete(true)
+
   -- arrows, read once the selection's change is announced, on the next tick.
   state.near:SetUplink(state.hub)
   state.arrows = Site(230000)
@@ -214,6 +279,9 @@ Expect(state.pick.uplink == state.hub, "pick: the extender is not linked to the 
 Expect(not state.deleted.uplink, "deleted: the extender is linked")
 Expect(state.ruin.uplink == state.ruin_hub, "ruin: the extender is not linked to the ruin")
 Expect(state.shrunk.uplink == state.shrunk_hub, "shrunk: the extender is not linked")
+Expect(state.copied.uplink == state.hub, "copy: the picked copied site's extender is not linked")
+Expect(not state.copied_other.uplink, "copy: the other copied site's extender is linked")
+Expect(state.rebuilt.uplink == state.hub, "rebuild: the rebuilt extender is not linked")
 Expect(
   select(2, state.shrunk:GetUIWarning()) == "UplinkOutOfRange",
   "shrunk: the extender does not show the out-of-range warning"

@@ -216,6 +216,7 @@ local cases = {
     "DroneHubExtender",
     UPLINK,
     LINKED,
+    copy = { ["uplink.handle"] = "nil" }, -- The game never copies the link.
     before = function()
       local hub = PlaceConstructionSite(UICity, "DroneHub", point(300000, 445000), 0):Complete(true)
 

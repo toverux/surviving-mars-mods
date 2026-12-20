@@ -616,6 +616,12 @@ const pins: [boolean, string][] = [
       'ConstructionSitePlaced: check OnMsg.ConstructionSitePlaced, mod/Code/Hooks.lua',
   ],
   [
+    body('Lua/X/Infopanel.lua', 'CopyBuilding').includes('copy_params.is_copy = true'),
+    'the Copy button no longer marks its copy is_copy, so a Copy keeps the uplink: check the drop ' +
+      'in OnMsg.ConstructionSitePlaced, mod/Code/Hooks.lua, and the marks smoke/check.lua and ' +
+      'smoke/uplink.lua set',
+  ],
+  [
     /count_as_bld = template\.count_as_building or IsKindOf\(self, "StorageDepot"\)\s*\n/.test(
       body('Lua/Buildings/BaseBuilding.lua', 'BaseBuilding:CanCopy'),
     ) &&

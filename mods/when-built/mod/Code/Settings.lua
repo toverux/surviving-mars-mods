@@ -725,6 +725,7 @@ local function Settings()
     -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
     -- copy. Linked once built through the game's SetUplink, as the player's click would, with no
     -- range check: the game keeps a link out of range and warns. A target gone leaves it unlinked.
+    -- A rebuild keeps it; a Copy drops it at placement (Hooks.lua).
     {
       key = "uplink_handle",
       class = "DroneHubExtenderBase",
