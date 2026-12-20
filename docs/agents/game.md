@@ -40,6 +40,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 - A bridge call running a UI action (an item dialog's `action`) can hang the reply: run it in `CreateRealTimeThread`, read the result in a second call.
 - A Lua error in a mod raises a Mod Flagged message box: `game.sh dismiss`. Reloading DevBridge kills it: restart instead. The bridge has no `MapForEach`: iterate `UICity.labels`, or query through `CurrentMap:` (`CurrentMap:MapCount(...)`), which counts attached SpotLights too.
 - The game log is buffered: a `print` lands after `FlushLogFile()`.
+- `SelectObj` sends `SelectionChange` through `DelayedCall`, so what a selection triggers (the uplink arrows, a link mode ending) is read in the next bridge call.
 - Jump the clock with `Colony.hour` and `RestartGlobalGameTimeThread("DateTimeThread")`: `SetTimeOfDay(hour, 0)` crashes the game, its second argument being the hour's length. After a jump the lightmodel can keep its previous phase: jump to before the phase change and run game time through it.
 - A mod's generated payload (`mise build`) loads at the game's start: restart after a rebuild.
 - `dxvk.conf` beside `Mars.exe` caps the game at 15 fps to keep the laptop cool; write it again after a Steam validate.

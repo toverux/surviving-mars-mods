@@ -20,4 +20,4 @@ A `ConstructionSitePlaced` handler needs the copy a site was placed from (`copy_
 
 ## Fix
 
-`site.copy_params or group and group[1].copy_params`, `group` being `site.construction_group`: the `copied priority` handler in `mods/when-built/mod/Code/Hooks.lua`.
+`site.copy_params or group and group[1].copy_params`, `group` being `site.construction_group`: the `OnMsg.ConstructionSitePlaced` handler in `mods/when-built/mod/Code/Hooks.lua`.
