@@ -149,6 +149,14 @@ function OnMsg.CurrentMapChangeDone()
   end)
 end
 
+-- The game's window comes up over what the user is doing, and their cursor crossing its edge would
+-- scroll the camera off the view an agent set: edge scrolling stays off, whatever the Mouse Edge
+-- Scrolling option says. The game applies that option on this message (ProjectOptions.lua), before
+-- this handler runs.
+function OnMsg.ApplyAccountOptions()
+  hr.CameraRTSDisableMouseScroll = 1
+end
+
 -- An agent drives the game unattended: a popup never waits for an answer. Each takes its last
 -- choice the moment it would show, the one Escape picks in the game's own popup (Close, OK), and
 -- its title and text go to the log for the agent to read. The game's own unattended mode
