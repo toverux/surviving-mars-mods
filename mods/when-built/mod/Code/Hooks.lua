@@ -246,6 +246,28 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied priority", function(site)
   end
 end)
 
+-- CanCopy, which the Copy shortcut and button ask, lets a template not counted as a building
+-- through only on a StorageDepot, which a depot's site is not: every depot's site refuses Copy.
+-- Such a site answers as its building's class does, through the game's own CanCopy, which resolves
+-- a class's template from its name and keeps the build menu check the game's.
+M.Hook("BaseBuilding", "CanCopy", "DepotSiteCopy", function(site)
+  local class = g_Classes[site.building_class]
+
+  return IsKindOf(class, "StorageDepot") and class:CanCopy()
+end, function(original, hook)
+  return function(bld, ...)
+    local result = original(bld, ...)
+
+    if result or not IsKindOf(bld, "ConstructionSite") then
+      return result
+    end
+
+    local ok, answer = M.Guard("copy (" .. tostring(bld.building_class) .. ")", hook, bld)
+
+    return ok and answer or result
+  end
+end)
+
 -- A range preview (HexRange) asks for GetSelectionRadiusScale, which the game answers from the
 -- building class's defaults, on a site as on the construction cursor. The range stored for the
 -- building (copy_params: set on the site, or carried by a copy) is what it will show: these hooks

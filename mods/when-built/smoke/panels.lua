@@ -590,6 +590,32 @@ if law then
   end
 end
 
+-- A depot's site offers Copy as the depot does, the game refusing it on the site alone, and another
+-- site of a template not counted as a building still does not. The game's own depots: the dev ones
+-- have no build menu preset, which CanCopy requires. The fixture has landed no rocket, which keeps
+-- the build menu locked, CanCopy included.
+local COPIES = {
+  UniversalStorageDepot = true,
+  StorageMetals = true,
+  WasteRockDumpBig = true,
+  RCRoverBuilding = false,
+}
+local unlocked = g_UnlockedMenuAfterLanding
+g_UnlockedMenuAfterLanding = true
+
+for id, expected in sorted_pairs(COPIES) do
+  local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
+  local copies = site:CanCopy()
+
+  if copies ~= expected then
+    failures[#failures + 1] = id .. ": a site's CanCopy is " .. tostring(copies)
+  end
+
+  DoneObject(site)
+end
+
+g_UnlockedMenuAfterLanding = unlocked
+
 return (#failures == 0 and "PASS" or "FAIL")
   .. " panels of "
   .. count

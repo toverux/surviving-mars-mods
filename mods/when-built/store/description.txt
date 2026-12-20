@@ -1,5 +1,6 @@
 A pure QoL mod to set a building’s settings and queue upgrades while it’s still a construction site. Optionally get a notification on completion.
 Once built, the building starts with those settings and starts its upgrades, so you don’t have to come back to it (or forget to)!
+Copy (Ctrl+C) carries those settings too, even when you copy a construction site.
 
 I actually found that it reduces my stress! Being able to properly set up many buildings in advance and not having to constantly go back and forth and try to keep what’s being built in my working memory greatly increases my focus and peace of mind.
 
@@ -10,8 +11,9 @@ Ctrl+click does what you expect: it sets the value on every construction site of
 
 <style ModManagerHeading2>Bonus features</style>
 - “Notify When Built” notifies you when the site completes. Click to cycle built buildings.
-- A copy of a building (completed or construction site) starts with its settings.
+- A copy (Ctrl+C) of a building or of its construction site starts with its settings.
 - Copy a construction site and the new sites inherit its construction priority.
+- You can copy the construction site of a depot or a dumping site, which the game only allows once it’s built.
 
 <style ModManagerHeading2>What you can set</style>
 Almost everything you can set on the finished building. Each site shows only the rows its building has.

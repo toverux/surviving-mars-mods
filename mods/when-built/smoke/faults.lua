@@ -16,6 +16,8 @@
 --   guard    the traits double-click guard failing does nothing, with one failure and one log line,
 --            on a built Dome's dialog too; with no guard installed the traits filter is disabled.
 --   shared   sites given one table (Copy places several) get their own on the first write.
+--   copy     a depot site's Copy check failing leaves the game's refusal, with one failure and one
+--            log line.
 --   upgrades a queued id the template lacks is skipped and named in the log line while the others
 --            start, an upgrade locked again before completion is skipped, and a queue of another
 --            shape is ignored, logged.
@@ -358,6 +360,28 @@ Expect(
 )
 DoneObject(a)
 DoneObject(b)
+
+-- copy
+local depot = g_Classes.UniversalStorageDepot
+local can_copy = rawget(depot, "CanCopy")
+
+depot.CanCopy = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+
+local site = PlaceConstructionSite(UICity, "UniversalStorageDepot", point(100000, 470000), 0)
+local copies = site:CanCopy()
+
+depot.CanCopy = can_copy
+config.DisableErrorReporting = reporting
+DoneObject(site)
+
+context = "copy (UniversalStorageDepot)"
+Expect(copies == false, "copy: a failing hook answered " .. tostring(copies))
+Expect(M.failures[context] == 1, "copy: not recorded once")
+Expect(SmrPlay.Logged(context .. " failed") > 0, "copy: no log line")
+M.failures[context] = nil
 
 -- upgrades
 local AI, AUTOMATION = "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Automation"

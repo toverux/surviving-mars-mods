@@ -490,6 +490,16 @@ const pins: [boolean, string][] = [
       'ConstructionSitePlaced: check OnMsg.ConstructionSitePlaced, mod/Code/Hooks.lua',
   ],
   [
+    /count_as_bld = template\.count_as_building or IsKindOf\(self, "StorageDepot"\)\s*\n/.test(
+      body('Lua/Buildings/BaseBuilding.lua', 'BaseBuilding:CanCopy'),
+    ) &&
+      body('Lua/Buildings/BaseBuilding.lua', 'ResolveBaseBuildingTemplate').includes(
+        'class_name = obj.class',
+      ),
+    "CanCopy no longer refuses a depot's site, or no longer resolves a class's template from its " +
+      'name: if a depot site copies without the mod, drop the CanCopy hook, mod/Code/Hooks.lua',
+  ],
+  [
     !sectionStorageRow.includes('OnAltActivate'),
     "the depot's resource row now takes a right click: check the own_hints right click in " +
       'AddRow, mod/Code/Rows.lua',
