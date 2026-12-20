@@ -14,7 +14,7 @@ Bare paths in this file start from `mods/when-built/`.
 ## Structure
 
 - `mod/Code/`: its code files, sharing the `WhenBuilt` table. `Core.lua`: the View, `Validate` and the settings' plumbing. `Settings.lua`: `SETTINGS`. `Rows.lua`: the row builders. `Hooks.lua`: the "When Built" section and the hooks into the game.
-- `smoke/`: `place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `faults.lua`: the error paths, each clearing the failure it injects.
+- `smoke/`: `place.lua`: per setting family, the `copy_params` the panel writes and the fields expected on the building and on a copy. `defaults.lua`: an untouched site's View matches the building it becomes, per template. `broadcast.lua`: Ctrl+click. `freight.lua`: freight lines, whose settings live on the line that becomes the station. `uplink.lua`: an extender's uplink, the game's link mode run with the site as its controlled unit. `faults.lua`: the error paths, each clearing the failure it injects.
 - `checks/`: `buttons.ts` fails on a game button action neither a `SETTINGS` toggle nor in `buttons.txt`. `pins.ts` fails on a game rule the rows or Ctrl+click mirror that the game's source (`tools/game-source.ts`) no longer holds; to see one fail, edit its rule in a copy of `ModTools/Src` under a fake `HOME`.
 
 ## Commits

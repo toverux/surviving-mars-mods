@@ -74,6 +74,8 @@ local BUTTON_BACKS = {
   shuttle_transport_people = "base",
   open = "base",
   close = "base",
+  link_drone_hub_extender = "base",
+  cancel = "on",
 }
 
 -- Shows a button's icon (the game's sprite path) as a row icon; a sprite without a glyph draws as
@@ -948,6 +950,45 @@ local function RangeSection(window, site, view, class, setting)
   slider:SetScroll(view[setting.key])
 end
 
+-- Clears the site's interaction_mode where no link mode runs on it: a save keeps the field and
+-- drops the mode, which the game's link mode would then read as running.
+local function DropStaleLinkMode(site)
+  if site.interaction_mode and not GetUnitControlDlg(site) then
+    site.interaction_mode = false
+  end
+end
+
+-- The extender's Uplink section (sectionUplink) and its Link button (customDroneHubExtender) as one
+-- row: the section's title and target, the button's icon, text, and action, which runs the game's
+-- link mode with the site as its controlled unit.
+-- The site answers the mode as a built extender does (the link methods, Hooks.lua). The row takes
+-- no Ctrl+click, as the button does not.
+local function UplinkRow(window, site, view, class, setting)
+  AddRow(window, site, {
+    title_align = "left",
+    broadcast = false,
+    hint = InfopanelButton.RolloverHint,
+    hint_gamepad = InfopanelButton.RolloverHintGamepad,
+    update = function(self, view)
+      local target = M.UplinkTarget(view[setting.key])
+
+      DropStaleLinkMode(site)
+      view[setting.toggle .. "_Update"](site, self)
+      SetButtonIcon(self, self.idIcon:GetImage())
+      self:SetTitle(sectionUplink.Title)
+      self:SetTitleRight(target and target:GetDisplayName() or T(836581396126)) -- No Uplink
+      self:SetRolloverTitle(T(957705978986)) -- Uplink
+      self:SetRolloverText(T(12867)) -- Link extender rollover
+    end,
+    change = function(step)
+      if step > 0 then
+        DropStaleLinkMode(site)
+        View(site)[setting.toggle](site)
+      end
+    end,
+  })
+end
+
 -- Picker rows open the game's items dialog with the site as its object (see SITE_METHODS); row
 -- holds the hints and update, as for AddRow.
 local function AddPickerRow(window, site, idx, row)
@@ -1373,6 +1414,7 @@ M.OvertimeRow = OvertimeRow
 M.ShiftRows = ShiftRows
 M.ResidenceSection = ResidenceSection
 M.RangeSection = RangeSection
+M.UplinkRow = UplinkRow
 M.TraitRows = TraitRows
 M.TraitsFilterRow = TraitsFilterRow
 M.CropRows = CropRows

@@ -1,5 +1,5 @@
--- When Built: the "When Built" section, the items dialog's stand-in methods and the hooks into the
--- game.
+-- When Built: the "When Built" section, the site's stand-in methods (the items dialog's, the link
+-- mode's), and the hooks into the game.
 
 local M = WhenBuilt
 local Matches, View, Params, Get, JoinsBuilt = M.Matches, M.View, M.Params, M.Get, M.JoinsBuilt
@@ -60,7 +60,64 @@ local function SetListEntry(key)
   end
 end
 
+-- The building class of an extender's site, while the uplink setting is on, else nil.
+local function Extender(site)
+  local setting = M.SETTINGS_BY_KEY.uplink_handle
+  local view, class = View(site)
+
+  return setting and view and Matches(setting, view, class) and class or nil
+end
+
+-- The game's link mode, run on an extender's site by its Uplink row (UplinkRow, Rows.lua), makes
+-- the site its controlled unit (UnitDirectionModeDialog), which it asks what it asks of a built
+-- extender: the extender class's own answer, run on the site.
+local function LinkMethod(name)
+  return function(site, ...)
+    local class = Extender(site)
+    if class then
+      return class[name](site, ...)
+    end
+  end
+end
+
 local SITE_METHODS = {
+  SetInteractionState = LinkMethod("SetInteractionState"),
+  OnInteractionModeChanged = LinkMethod("OnInteractionModeChanged"),
+  GetCursor = LinkMethod("GetCursor"),
+  ResolveObjAt = LinkMethod("ResolveObjAt"),
+  CanBeControlled = LinkMethod("CanBeControlled"),
+  -- DroneHubExtenderBase:CanInteractWithObject's rule, whose loop check reads fields of a built
+  -- extender: a built hub or extender, a ruin included, whose radius reaches the site, with the
+  -- game's texts. A built target is never the site, nor links up to it, so the rule's self and loop
+  -- checks have nothing to refuse.
+  CanInteractWithObject = function(site, obj)
+    if
+      not Extender(site)
+      or not IsKindOfClasses(obj, "DroneHubExtenderBase", "DroneHubBase")
+      or IsKindOf(obj, "AncientArtifactInterfaceBase")
+      or site.interaction_mode ~= "set_uplink"
+    then
+      return false
+    end
+
+    if HexAxialDistance(site, obj) > obj.work_radius then
+      return false, T(13052) -- <red>Extender is out of Uplink range</red>
+    end
+
+    return true, IsKindOf(obj, "DroneHubExtenderBase") and T(13054) or T(13055) -- Connect to ...
+  end,
+  -- DroneHubExtenderBase:InteractWithObject, the link kept for completion.
+  InteractWithObject = function(site, obj)
+    local class = Extender(site)
+    if not class then
+      return false
+    end
+
+    Params(site).uplink_handle = obj.handle
+    ObjModified(site)
+    class.SetInteractionState(site, false)
+    return true
+  end,
   GetInfopanelSelectorItems = function(site, dataset, list)
     local view, class = View(site)
     if not view or not class.GetInfopanelSelectorItems then
@@ -116,6 +173,9 @@ local SITE_METHODS = {
 }
 
 local SITE_FALLBACKS = { -- What a failing method returns.
+  CanBeControlled = false,
+  CanInteractWithObject = false,
+  InteractWithObject = false,
   GetInfopanelSelectorItems = empty_table,
   GetRecipeOutputAmount = 0,
 }
@@ -246,6 +306,22 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied priority", function(site)
   end
 end)
 
+-- Selecting a built extender draws arrows up its uplink chain (DroneHubExtender.lua's
+-- OnMsg.SelectionChange); selecting an extender's site draws them from its target up, by the game's
+-- walk.
+OnMsg.SelectionChange = M.Guarded("uplink arrows", function()
+  local site = SelectedObj
+  if not IsKindOf(site, "ConstructionSite") or not Extender(site) then
+    return
+  end
+
+  local current = M.UplinkTarget(Get(site, "uplink_handle"))
+  while current do
+    SelectionArrowAdd(current)
+    current = current:HasMember("uplink") and current.uplink
+  end
+end)
+
 -- CanCopy, which the Copy shortcut and button ask, lets a template not counted as a building
 -- through only on a StorageDepot, which a depot's site is not: every depot's site refuses Copy.
 -- Such a site answers as its building's class does, through the game's own CanCopy, which resolves
@@ -320,9 +396,14 @@ for _, method in ipairs { "Activate", "RecreateCursorObj" } do
   )
 end
 
--- The items dialog's methods are new on sites; the mod leaves alone one the game already defines.
+-- The site's stand-in methods are new on sites; the mod leaves alone one the game or another mod
+-- already defines, and validation disables the settings that need it (M.site_refused).
+M.site_refused = {}
+
 for name, method in pairs(SITE_METHODS) do
-  M.AddMethod("ConstructionSite", name, method, SITE_FALLBACKS[name])
+  if not M.AddMethod("ConstructionSite", name, method, SITE_FALLBACKS[name]) then
+    M.site_refused[name] = true
+  end
 end
 
 -- Validation needs built classes and the building templates (a broadcast label). At startup the

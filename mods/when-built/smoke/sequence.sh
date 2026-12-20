@@ -12,6 +12,11 @@ sleep 2
 step freight
 sleep 2
 step freight
+step uplink
+sleep 2
+step uplink
+sleep 2
+step uplink
 SM_TIMEOUT_MS=30000 step panels
 step broadcast
 sleep 2

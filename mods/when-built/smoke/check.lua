@@ -1,6 +1,7 @@
 -- Smoke test, step 2 (run twice by tools/game.sh smoke): compares the buildings with their
--- expectations, then quick-builds a copy of each from its GetCopyParams, as the Copy button does;
--- the second run compares the copies. One line per building, "ok" or the mismatches.
+-- expectations, then quick-builds a copy of each as the Copy button does, from its GetCopyParams
+-- marked is_copy and handed to the site at placement; the second run compares the copies, then
+-- deletes what a case's before() built for both. One line per building, "ok" or the mismatches.
 
 local pending = rawget(_G, "WhenBuiltSmoke")
 if not pending then
@@ -61,6 +62,7 @@ for i, case in ipairs(pending) do
 
   if not pending.copies then
     local pos, copy, problem = point(100000 + i * 45000, 470000), nil, nil
+    params.is_copy = true -- As the Copy button marks it (Infopanel.lua).
 
     -- ConstructionController:Place applies the params before the building's GameInit.
     if case.instant then
@@ -68,8 +70,7 @@ for i, case in ipairs(pending) do
       copy:SetPos(pos)
       copy:ApplyCopyParams(params)
     else
-      local site = PlaceConstructionSite(UICity, case.class, pos, 0)
-      site.copy_params = params
+      local site = PlaceConstructionSite(UICity, case.class, pos, 0, { copy_params = params })
       problem = case.site and case.site(site)
       copy = site:Complete(true)
     end
@@ -80,10 +81,19 @@ for i, case in ipairs(pending) do
       handle = copy.handle,
       expect = case.copy or case.expect,
       problem = problem,
+      made = case.made,
     }
   end
 
   DoneObject(bld)
+
+  -- A hub's drones too, which would otherwise wander off as orphans.
+  for _, obj in ipairs(pending.copies and case.made or empty_table) do
+    for _, drone in ipairs(table.copy(obj.drones or empty_table)) do
+      DoneObject(drone)
+    end
+    DoneObject(obj)
+  end
 end
 
 -- The first run deleted the notified buildings: the notification must have dropped them.

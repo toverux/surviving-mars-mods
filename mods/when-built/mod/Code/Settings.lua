@@ -19,7 +19,8 @@
 --   broadcast the label a Ctrl+click reaches, with its _Construction suffix left out (default:
 --             the building's own); { class = name }: the sites of every building of that class;
 --             false where the game's control does not broadcast.
---   needs     other methods of the building its functions call, checked like get/set/toggle/shows.
+--   needs     other methods of the building its functions call, or the game calls on the site in
+--             the building's place, checked like get/set/toggle/shows.
 --   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
 --             requests a site lacks; the View answers each with its fn, and Validate checks the
 --             names.
@@ -542,6 +543,7 @@ local function Settings()
         "GetInfopanelSelectorItems",
         "SetRecipeAtSlot",
         "GetRecipeOutputAmount",
+        "GetStoredResourceAmount",
       },
       initial = function(view) -- RecipeProductionBuilding:GameInit.
         for slot, slot_def in ipairs(view.RecipeSlots) do
@@ -720,6 +722,47 @@ local function Settings()
         return bld.work_radius
       end,
     }, -- UIWorkRadius is not saved.
+    -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
+    -- copy. Linked once built through the game's SetUplink, as the player's click would, with no
+    -- range check: the game keeps a link out of range and warns. A target gone leaves it unlinked.
+    {
+      key = "uplink_handle",
+      class = "DroneHubExtenderBase",
+      row = M.UplinkRow,
+      broadcast = false,
+      toggle = "ToggleLinkInteractionMode",
+      -- What the game's link mode asks of its controlled unit, which the site answers with
+      -- (SITE_METHODS, Hooks.lua).
+      needs = {
+        "ToggleLinkInteractionMode_Update",
+        "SetUplink",
+        "CanBeControlled",
+        "SetInteractionState",
+        "OnInteractionModeChanged",
+        "GetCursor",
+        "ResolveObjAt",
+        "CanInteractWithObject",
+        "InteractWithObject",
+      },
+      check = function()
+        return MissingGlobal { "GetUnitControlDlg", "SelectionArrowAdd", "HandleToObject" }
+          or not g_Classes.sectionUplink and "no sectionUplink"
+      end,
+      valid = function(value)
+        return type(value) == "number"
+      end,
+      apply = function(bld, value)
+        local target = M.UplinkTarget(value)
+        if not target then
+          return "target gone, left unlinked"
+        end
+
+        bld:SetUplink(target)
+      end,
+      gather = function(bld)
+        return IsValid(bld.uplink) and bld.uplink.handle or nil
+      end,
+    },
     -- Upgrades to start once built, { [upgrade_id] = true }: a key of the mod's own, as upgrades
     -- would shadow the template's list on the View, and an intent no building field holds.
     {

@@ -3,7 +3,8 @@
 -- A case with lines = n places n adjacent freight station lines, which merge into one station; the
 -- settings go on the last line and are expected on the station. A case with dlc runs only with that
 -- DLC.
--- before() runs before the site is placed; after(bld) runs on the building as soon as it completes,
+-- before() runs before the site is placed, and returns the buildings it built, which check.lua
+-- deletes once it has compared the copies; after(bld) runs on the building as soon as it completes,
 -- before the mod applies the settings; unlock(bld) runs in check.lua's first run, once the mod has
 -- applied them and the copy's params are gathered, before the comparison, and the text it returns
 -- is a mismatch. site(site) runs there too, on the site its copy is placed from, before it
@@ -38,6 +39,11 @@ local function SetLocked(locked)
     set(Resources[res], "locked", "WhenBuiltSmoke")
   end
 end
+
+-- The extender's uplink, to a Drone Hub built before its site, whose handle is known only then. The
+-- hub stands between the rows of sites and copies, away from the map's edge, where a hub's
+-- requester scan raises the game's own error (Landscape_ForEachHex).
+local UPLINK, LINKED = {}, {}
 
 local function With(expect, more)
   local merged = table.copy(expect)
@@ -207,6 +213,18 @@ local cases = {
   { "TriboelectricScrubber", { UIRange = 7 }, { UIRange = 7 } },
   { "DroneHub", { UIWorkRadius = 20 }, { work_radius = 20 } },
   {
+    "DroneHubExtender",
+    UPLINK,
+    LINKED,
+    before = function()
+      local hub = PlaceConstructionSite(UICity, "DroneHub", point(300000, 445000), 0):Complete(true)
+
+      UPLINK.uplink_handle = hub.handle
+      LINKED["uplink.handle"] = hub.handle
+      return { hub }
+    end,
+  },
+  {
     "DomeBasic",
     {
       traits_filter = {
@@ -342,9 +360,7 @@ for i, case in ipairs(cases) do
     goto next
   end
 
-  if case.before then
-    case.before()
-  end
+  local made = case.before and case.before()
 
   local bld
   if case.lines then
@@ -372,6 +388,7 @@ for i, case in ipairs(cases) do
     unlock = case.unlock,
     site = case.site,
     notify = case[2].notify,
+    made = made,
   }
   ::next::
 end

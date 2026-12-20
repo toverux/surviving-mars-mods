@@ -342,6 +342,17 @@ local function View(site)
   return view, class
 end
 
+-- The hub or extender an extender's uplink handle names (the uplink_handle setting), or nil. The
+-- handle is resolved on every read, so a target deleted since reads as none.
+local function UplinkTarget(handle)
+  local target = type(handle) == "number" and HandleToObject[handle]
+
+  return IsValid(target)
+      and IsKindOfClasses(target, "DroneHubBase", "DroneHubExtenderBase")
+      and target
+    or nil
+end
+
 -- The value after value in the setting's cycle (setting.values, or booleans), step 1 or -1.
 local function NextValue(setting, value, step)
   local values = setting.values
@@ -519,8 +530,9 @@ end
 ---- Validation -----------------------------------------------------------------
 
 -- Why the setting cannot work in this game, or nil: a class it names is gone, or a method it calls
--- by name (get, set, toggle, shows, needs, answers), its button class or status getter, or what its
--- check() reports. Lookups run on built classes, which hold inherited methods.
+-- by name (get, set, toggle, shows, needs, answers), its button class or status getter, a site
+-- method it needs that the mod could not add, or what its check() reports. Lookups run on built
+-- classes, which hold inherited methods.
 local function Broken(setting)
   if setting.dlc and not IsDlcAvailable(setting.dlc) then
     return
@@ -550,6 +562,12 @@ local function Broken(setting)
       if type(class[method]) ~= "function" then
         return "no " .. name .. ":" .. method
       end
+    end
+  end
+
+  for _, method in pairs(methods) do
+    if M.site_refused[method] then
+      return "no site method " .. method
     end
   end
 
@@ -618,7 +636,7 @@ M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Valida
 
 M.Has, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
   Has, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
-M.LabelSites = LabelSites
+M.LabelSites, M.UplinkTarget = LabelSites, UplinkTarget
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
 M.Observed = Observed -- For smoke/.

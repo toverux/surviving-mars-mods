@@ -1,6 +1,8 @@
 -- Smoke test: the error paths, by breaking settings at run time and restoring them.
 --   gone     validation disables a setting whose game method is gone: its row is absent, the other
 --            rows build, one log line, no failure, and the section says features are off.
+--   refused  validation disables a setting whose site method the mod could not add (another mod's
+--            stands there): the uplink, one log line.
 --   carried  with robot_shifts disabled, a site placed by Copy still carries its key: its Robots
 --            shift draws open, with no failure, and a click closes it.
 --   failing  a setting raising an error is one failure and one log line, and the game's own result
@@ -88,6 +90,20 @@ Expect(
   "gone: the section does not say features are off"
 )
 Expect(not next(M.failures), "gone: recorded a failure")
+
+-- refused
+local refused = M.site_refused
+M.site_refused = { CanBeControlled = true }
+M.Validate()
+Expect(not M.SETTINGS_BY_KEY.uplink_handle, "refused: the uplink setting is still on")
+Expect(
+  SmrPlay.Logged("disabled setting uplink_handle: no site method CanBeControlled") > 0,
+  "refused: no log line"
+)
+
+M.site_refused = refused
+M.Validate()
+Expect(#M.disabled == 0, "refused: still disabled after restoring")
 
 -- carried
 local robots = table.find_value(M.ALL, "key", "robot_shifts")

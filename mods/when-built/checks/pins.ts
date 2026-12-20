@@ -77,6 +77,107 @@ for (const path of [
   }
 }
 
+// The game's link mode on an extender's site (UplinkRow, mod/Code/Rows.lua): the site stands in for
+// the mode dialog's controlled unit, so every member the unit-control code reads from its unit (or
+// its target, also named obj there), and the extender methods the site runs as its own (its
+// CanBeControlled, the Link button's toggle and update, and InteractionController's) read from
+// self, is one the site answers (SITE_METHODS, mod/Code/Hooks.lua), one the game guards with
+// HasMember, or one of a mode a site never enters (a move, a route, a multi-selection).
+const UNIT_MEMBERS = new Set([
+  'CanBeControlled',
+  'CanInteractWithObject',
+  'GetCursor',
+  'HasMember',
+  'InteractWithObject',
+  'OnInteractionModeChanged',
+  'OnUnitControlActiveChanged', // Behind HasMember.
+  'ResolveObjAt',
+  'interaction_mode',
+  'ui_data_propagate', // Read, or cleared once read.
+  'GetAttaches', // On the target.
+  'group', // On the target.
+  'objects', // A multi-selection's.
+  'SetSafariRoute', // A route's.
+  'SetTransportRoute', // A route's.
+  'GetMap', // A move's, behind CanBeControlled("move").
+  'GoToPos',
+  'IsKindOf',
+  'SetCommandUserInteraction',
+  'pfclass',
+]);
+const UNIT_ACCESS = /\b(?:self\.unit|unit|u|obj)\s*[:.]\s*(\w+)/g;
+
+for (const line of file('Lua/UnitControl.lua').split('\n')) {
+  for (const match of line.matchAll(UNIT_ACCESS)) {
+    if (!UNIT_MEMBERS.has(match[1]!)) {
+      failures.push(
+        `the unit-control code now uses its unit in Lua/UnitControl.lua: ${line.trim()}: check ` +
+          "that an extender's site answers it in the link mode (SITE_METHODS, mod/Code/Hooks.lua)",
+      );
+    }
+  }
+}
+
+const extender = 'Lua/Buildings/DroneHubExtender.lua';
+const SITE_RUNS = [
+  'DroneHubExtenderBase:CanBeControlled',
+  'DroneHubExtenderBase:ToggleLinkInteractionMode',
+  'DroneHubExtenderBase:ToggleLinkInteractionMode_Update',
+  'Lua/InteractionController.lua',
+];
+
+for (const where of SITE_RUNS) {
+  const text = where.endsWith('.lua') ? file(where) : body(extender, where);
+
+  for (const match of text.matchAll(/\bself\s*[:.]\s*(\w+)/g)) {
+    if (!['interaction_mode', 'SetInteractionState'].includes(match[1]!)) {
+      failures.push(
+        `${where} now uses self.${match[1]}: check that an extender's site answers it ` +
+          '(UplinkRow, mod/Code/Rows.lua, and SITE_METHODS, mod/Code/Hooks.lua)',
+      );
+    }
+  }
+}
+
+// Whitespace runs as one space, so a pin on a whole body ignores the layout.
+const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+// The link mode's target rule and pick, which the site copies (CanInteractWithObject and
+// InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua), and the uplink-chain arrows, whose walk
+// it repeats (OnMsg.SelectionChange there).
+const canInteract = flat(`function DroneHubExtenderBase:CanInteractWithObject(obj)
+	if not IsKindOfClasses(obj, "DroneHubExtenderBase", "DroneHubBase") or IsKindOf(obj, "AncientArtifactInterfaceBase") then
+		return false
+	end
+	if self.interaction_mode == "set_uplink" then
+		if self == obj then
+			return false, T(13051, "<red>Cannot link with self</red>")
+		end
+		if HexAxialDistance(self, obj) > obj.work_radius then
+			return false, T(13052, "<red>Extender is out of Uplink range</red>")
+		end
+		if not self:IsValidUplink(obj) then
+			return false, T(13053, "<red>Link would cause a loop</red>")
+		end
+		if IsKindOf(obj, "DroneHubExtenderBase") then
+			return true, T(13054, "Connect to Extender")
+		elseif IsKindOf(obj, "DroneHubBase") then
+			return true, T(13055, "Connect to Hub")
+		end
+	end
+	return false`);
+const interact = flat(`function DroneHubExtenderBase:InteractWithObject(obj, mode, point)
+	assert(mode == "set_uplink")
+	assert(IsKindOfClasses(obj, "DroneHubBase", "DroneHubExtenderBase"))
+	self:SetUplink(obj)
+	self:SetInteractionState(false)
+	return true`);
+const arrows = flat(`local current = SelectedObj.uplink
+	while current do
+		SelectionArrowAdd(current)
+		current = current:HasMember("uplink") and current.uplink
+	end`);
+
 // The steps OpenTraitsFilter repeats, whole: a step added or changed is one the mod lacks.
 const openFilterTraits = `function Community:OpenFilterTraits(category)
 	local camera = DomeTraitsCameraParams or {GetCamera()}
@@ -128,6 +229,31 @@ const contextResourceAcceptToggles = file('Lua/XDef/contextResourceAcceptToggles
 const station = file('Lua/Buildings/Station.lua');
 
 const pins: [boolean, string][] = [
+  [
+    flat(body(extender, 'DroneHubExtenderBase:CanInteractWithObject')) === canInteract,
+    "the extender's link target rule (DroneHubExtenderBase:CanInteractWithObject) changed: " +
+      'check CanInteractWithObject in SITE_METHODS, mod/Code/Hooks.lua',
+  ],
+  [
+    flat(body(extender, 'DroneHubExtenderBase:InteractWithObject')) === interact,
+    "the extender's link pick (DroneHubExtenderBase:InteractWithObject) changed: check " +
+      'InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua',
+  ],
+  [
+    flat(body(extender, 'OnMsg.SelectionChange')).includes(arrows),
+    "the extender's uplink-chain arrows (OnMsg.SelectionChange, DroneHubExtender.lua) changed " +
+      'their walk: check the uplink arrows, mod/Code/Hooks.lua',
+  ],
+  [
+    ['RolloverText = T(12867,', 'OnPressParam = "ToggleLinkInteractionMode",'].every(text =>
+      file('Lua/XDef/customDroneHubExtender.generated.lua').includes(text),
+    ) &&
+      ['T(957705978986,', 'T(836581396126, "No Uplink")'].every(text =>
+        file('Lua/XDef/sectionUplink.generated.lua').includes(text),
+      ),
+    "the extender's Link button or Uplink section changed its texts or action: check UplinkRow, " +
+      'mod/Code/Rows.lua',
+  ],
   [
     body('Lua/Buildings/Community.lua', 'Community:SetPolicyState').includes(
       'self.city.labels.Community',

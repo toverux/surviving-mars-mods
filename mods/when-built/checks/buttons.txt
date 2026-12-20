@@ -37,7 +37,6 @@ ToggleControlMode: rover mode
 ToggleDeployDrones: rover mode
 ToggleDrillMode: rover mode
 ToggleInteraction: rover mode
-ToggleLinkInteractionMode: rover mode
 ToggleReassignAllInteractionMode: rover mode
 ToggleReassignInteractionMode: rover mode
 ToggleSiegeMode: rover mode
