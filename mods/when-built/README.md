@@ -33,7 +33,7 @@ Select a construction site. Its panel has a When Built section with the same row
 
 Ctrl+click does what you expect: it sets the value on every construction site of the same building (not already built ones).
 
-## Bonus features
+## Also included
 
 - "Notify When Built" notifies you when the site completes. Click to cycle built buildings.
 - A copy (Ctrl+C) of a building or of its construction site starts with its settings.

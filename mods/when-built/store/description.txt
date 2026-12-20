@@ -9,7 +9,7 @@ Select a construction site. Its panel has a When Built section with the same row
 
 Ctrl+click does what you expect: it sets the value on every construction site of the same building (not already built ones).
 
-<style ModManagerHeading2>Bonus features</style>
+<style ModManagerHeading2>Also included</style>
 - “Notify When Built” notifies you when the site completes. Click to cycle built buildings.
 - A copy (Ctrl+C) of a building or of its construction site starts with its settings.
 - Copy a construction site and the new sites inherit its construction priority.

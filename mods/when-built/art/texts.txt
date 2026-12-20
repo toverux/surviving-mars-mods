@@ -19,14 +19,14 @@ caption_2 = Dome policies, set before the dome is built
 # Screenshot 3: four panels
 caption_3 = Universities, farms, residences, stations, depots and more
 
-# Screenshot 4: the README's "Bonus features" and "Not covered yet" lists.
-# Each bonus row: glyph | title | detail. The glyph is one of art/icons.py (work/cuts/glyph-*.png).
-# Each todo row: game icon name | text. Add or remove bonus_N and todo_N lines freely.
-title_bonus = Bonus features
-bonus_1 = notify | Notify When Built | A notification when the site completes
-bonus_2 = copy | Copy (Ctrl+C) keeps the settings | From a building or from its construction site
-bonus_3 = priority | Copies inherit construction priority | From the construction site you copied
-bonus_4 = depot | Copy a depot’s construction site | Dumping sites too, before they are built
+# Screenshot 4: the README's "Also included" and "Not covered yet" lists.
+# Each also row: glyph | title | detail. The glyph is one of art/icons.py (work/cuts/glyph-*.png).
+# Each todo row: game icon name | text. Add or remove also_N and todo_N lines freely.
+title_also = Also included
+also_1 = notify | Notify When Built | A notification when the site completes
+also_2 = copy | Copy (Ctrl+C) keeps the settings | From a building or from its construction site
+also_3 = priority | Copies inherit construction priority | From the construction site you copied
+also_4 = depot | Copy a depot’s construction site | Dumping sites too, before they are built
 title_4 = Not covered yet
 sub_4 = Still to be set on the / finished building, for now.
 todo_1 = traits | Micro-G Habitats: immigration and traits filter

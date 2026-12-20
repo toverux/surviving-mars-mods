@@ -321,18 +321,18 @@ def wrapped(s, f, max_w):
 
   return lines
 
-def bonus_and_not_covered():
-  """Screenshot 4. Left, the bonus_N rows of texts.txt, each `glyph | title | detail`, the glyph
+def included_and_not_covered():
+  """Screenshot 4. Left, the also_N rows of texts.txt, each `glyph | title | detail`, the glyph
     one of icons.py's work/cuts/glyph-*.png. Right, the todo_N rows, each `game icon | text`."""
   c = background('dome-night-2', (1920, 1080), .3).filter(ImageFilter.GaussianBlur(6))
   shade(c, (0, 0, 1920, 1080), 170, 170)
   d = ImageDraw.Draw(c, 'RGBA')
 
-  text(c, (100, 50), TEXTS['title_bonus'], font(112), TITLE_BLUE)
+  text(c, (100, 50), TEXTS['title_also'], font(112), TITLE_BLUE)
 
-  bonus = rows('bonus_')
-  step = min(196, 790 // len(bonus))
-  for i, (glyph, title, detail) in enumerate(bonus):
+  also = rows('also_')
+  step = min(196, 790 // len(also))
+  for i, (glyph, title, detail) in enumerate(also):
     y = 240 + i * step
     d.rounded_rectangle((196, y + 8, 1160, y + 158), 10, fill=(22, 34, 62, 225),
               outline=(74, 150, 112, 255), width=2)
@@ -371,7 +371,7 @@ def bonus_and_not_covered():
 images = {'preview': (preview(), 92), 'preview-steam': (steam_preview(), 92),
      'screenshot-1': (site_and_building(), 88),
      'screenshot-2': (dome_site(), 88),
-     'screenshot-3': (four_panels(), 88), 'screenshot-4': (bonus_and_not_covered(), 88)}
+     'screenshot-3': (four_panels(), 88), 'screenshot-4': (included_and_not_covered(), 88)}
 
 for name, (im, quality) in images.items():
   path = f'{OUT}/{name}.jpg'

@@ -27,7 +27,7 @@ To reframe the dome shot: `bun tools/sm.ts 'Art.View("unbuilt")'`, move the came
 ## Rules
 
 - `store.py` prints each store image's size, against the repo's 1 MB cap.
-- Screenshot 4 lists the README's "Bonus features" and "Not covered yet": change the image with them.
+- Screenshot 4 lists the README's "Also included" and "Not covered yet": change the image with them.
 - `backgrounds/` are Morgan's own night shots of a colony; no script makes them.
 - A game update that restyles the interface shows in a capture first: retake, then compare the icons' styles with the game's glyphs (`art/work/game/IconsRemaster/`), and `HEXES` (`store.py`) with its section hexes.
 
