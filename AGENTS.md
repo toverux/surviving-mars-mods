@@ -38,7 +38,7 @@ Bars every change is held to, in a review as much as in the work:
   - `manifest.json`: its string-id block (`stringBlock`, nine digits under the repo's `594802`).
   - `mod/`: its payload, linked as `Mods/<ModId>` and uploaded; its `metadata.lua` gives the id and title the tools read, and lists its code files in load order.
   - `smoke/`: its in-game test, `sequence.sh` the steps `game.sh smoke` runs. `checks/*.ts`: its own `mise check` checks. `bench/`: its benchmark, `testmap/`: its test map's scenes, where it has them (`docs/agents/game.md`).
-  - `art/`: the scripts behind every image in `mod/Images/`. `store/`: the store page texts; edit them, not their copy in `mod/metadata.lua`.
+  - `art/`: the scripts behind every image in `mod/Images/`. `store/`: the store page texts; edit them, not their copy in `mod/metadata.lua`, and carry each description edit to `README.md`, the same text in Markdown.
   - `README.md`; `.claude/skills/`: its own skills; `AGENTS.md`: what the mod is, then its Glossary, Structure, Commits, Code, Save safety, Benchmark, Test map, Decisions and After a game update (the steps `/smr-game-update` runs for it) sections, each only where the mod has some.
 - `dev/`: the bridge (`DevBridge/`, mod `SmrDevBridge`, never published), the fixture, the test map builder (`testmap/`), the play harness and the release driver (`docs/agents/game.md`); `checks/`: the `mise check` pins of game rules the bridge and harness copy.
 - `lib/`: the shared library's source, which every mod ships a copy of (`docs/agents/code.md`).
