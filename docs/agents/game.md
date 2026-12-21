@@ -15,7 +15,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
 - `tools/game.sh`:
   - `start`, `stop` (kills it), `restart`, `wait` (for the bridge).
   - `load [save]`, `save [name]` (overwrites; both default to `SmrTest`).
-  - `reload <mod>`: re-runs its `mod/` in place, reopens the infopanel.
+  - `reload <mod>`: re-runs its `mod/` in place, reopens the infopanel. It keeps the hook wrappers of the earlier load, which still use that load's local tables: test a change to a wrap, or to a local it shares with other code, after a restart.
   - `fixture`: new game, fixed seed, a dome: what smoke needs.
   - `testmap <mod> [step...]`: builds the mod's test map from a new game (Test maps), printing each step, then `done` with each step's time; step names run only those steps, on the map as it stands.
   - `smoke [mod]`: each mod's `smoke/sequence.sh` under one play harness, after its generated payload's check (`mise check:payload`), which skips its steps with one FAIL line, then the health step (`dev/health.lua`) on that mod's namespace, failing on a disabled feature or a recorded failure; its lines under its name. A step injecting a failure clears it, and its error text holds the word `injected`, which the log step of `verify` lets through. Smoke runs on the running game, so a step that removes a game global puts it back even when it throws.
