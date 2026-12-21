@@ -49,7 +49,7 @@ Almost everything you can set on the finished building. Each site shows only the
 - **Training:** school and sanatorium traits, university specialization and training mode, trainee slots.
 - **Domes:** traits filter, births, immigration, work and services in connected domes.
 - **Production:** crops, recipes, building ranges, open or closed Stirling generators.
-- **Storage and transport:** storage modes in depots and stations, shuttle access, shuttle hub mode, drone hub radius.
+- **Storage and transport:** storage modes in depots and stations, drone hub radius, drone hub extender uplink, shuttle access, shuttle hub mode.
 
 ## Not covered yet
 

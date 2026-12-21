@@ -33,11 +33,17 @@ Areas, scoped `when-built/<area>`: `core` (View, hooks, `Validate`), `rows`, `se
 
 ## Save safety
 
-It writes `site.copy_params` keys. `/smr-save-safety when-built` runs the two loads, with:
+It writes `site.copy_params` keys, and one field on a built building: `uplink_handle`, a number, the target site a built extender waits on (`LinkUplink`, `Core.lua`), cleared once the wait ends. The link mode also leaves the game's `interaction_mode` field on an extender's site, which a save keeps. `/smr-save-safety when-built` runs the two loads, with:
 
-- **Stage**: sites placed unbuilt, each with the `copy_params` its `smoke/place.lua` case writes, at positions a later script finds them by. Two scratch scripts from a `place.lua` case table: one places the sites, the other completes them and puts them in the global `WhenBuiltSmoke` as `place.lua` does; a later bridge call reports each building's fields, since one read in the call completing it has not run `GameInit`. Skip cases with an `after`: it acts on a built building. A release before the `Smr` rename names the dev depot `WhenBuiltDevDepot`: place `SmrDevDepot` instead.
-- **Check**: complete the sites, then run `smoke/check.lua` twice: it checks the buildings, then their copies; both PASS.
-- **Without the mod**: every site completes, and each building holds only what the game copies itself (`ApplyCopyParams`), none of the mod's own keys taking effect.
+- **Stage**: at positions a later script finds them by, what the staged release's code writes:
+  - Sites placed unbuilt, each with the `copy_params` its `smoke/place.lua` case writes. Two scratch scripts from a `place.lua` case table: one places the sites, running each case's `before`; the other completes them and puts them in the global `WhenBuiltSmoke` as `place.lua` does; a later bridge call reports each building's fields, since one read in the call completing it has not run `GameInit`. Skip cases with an `after`: it acts on a built building. The extender case's `before` builds its hub: at completion, read its `LINKED["uplink.handle"]` from the site's `copy_params.uplink_handle`. A release before the `Smr` rename names the dev depot `WhenBuiltDevDepot`: place `SmrDevDepot` instead.
+  - From a release with the uplink setting, the uplink cases, under the play harness, around one Drone Hub site as their target, and `SmrPlay.End()` before the save:
+    - An extender site linked to the target.
+    - Two extenders completed from sites linked to the target, game time then run until each one's `uplink_handle` field holds the target's handle.
+    - One of those two then destroyed into a ruin (`Destroy`), its rebuild params (`orig_state[3]`) holding the handle.
+    - An extender site in link mode: the UI set to selection mode (`GetInGameInterface():SetMode("selection")`) and the site selected (`SelectObj`) in one bridge call, its Uplink row clicked (`OnActivate`, as `smoke/uplink.lua`'s `LinkMode` does) in the next, until its `interaction_mode` reads `set_uplink`.
+- **Check**: complete the sites, the uplink ones in this order: the linked and link-mode sites, the target, then the ruin's `Rebuild()` site. Run `smoke/check.lua` twice: it checks the buildings, then their copies; both PASS. Once `SmrPlay.Begin()` has run game time, the extenders of the linked site, the waiting extender and the rebuild link to the target's building, each `uplink_handle` field cleared, and the link-mode site's extender stays unlinked. Selecting the site saved in link mode starts no link mode, and its `interaction_mode` reads false.
+- **Without the mod**: every site completes, the ruin's `Rebuild()` site too, and each building holds only what the game copies itself (`ApplyCopyParams`), none of the mod's own keys taking effect. Every extender completes unlinked, with the game's "not connected to an Uplink" warning; the waiting one keeps its `uplink_handle`, which the game never reads, and linked by hand (`SetUplink`), it takes the same uplink and warnings as a fresh extender linked the same way. Selecting the site saved in link mode starts no link mode, and it completes.
 
 ## Decisions
 
