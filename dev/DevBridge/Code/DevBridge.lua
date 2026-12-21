@@ -126,6 +126,14 @@ local function EnableDeveloperMode()
       dev:CreateDevMenu()
     end
 
+    -- A window left new takes none of its host's action updates (XActionsView:OnUpdateActions), so
+    -- the bar would keep the entries of the mode it was built in, without Cheats, a Game mode entry.
+    for _, win in ipairs(dev) do
+      if win.window_state == "new" then
+        win:Open()
+      end
+    end
+
     ReloadShortcuts()
     while IsValidThread(XShortcutsThread) do
       Sleep(100)
@@ -138,8 +146,19 @@ end
 
 EnableDeveloperMode()
 
--- Every map change outside the mod editor turns the console off and hides the dev menu (Mod.lua,
--- CurrentMapChangeDone): turn them back on once the game's handler has run.
+-- The game hides the dev menu whenever the shortcuts take a mode other than Editor, the Game mode
+-- its startup ends on included: show it again after each.
+local GameXShortcutsSetMode = XShortcutsSetMode
+
+SetGlobal("XShortcutsSetMode", function(mode, exit_func)
+  GameXShortcutsSetMode(mode, exit_func)
+  if XShortcutsTarget then
+    XShortcutsTarget:SetUIVisible(true)
+  end
+end)
+
+-- Every map change outside the mod editor also turns the console off and hides the dev menu
+-- (Mod.lua, CurrentMapChangeDone): turn them back on once the game's handler has run.
 function OnMsg.CurrentMapChangeDone()
   CreateRealTimeThread(function()
     SetGlobal("ConsoleEnabled", true)
