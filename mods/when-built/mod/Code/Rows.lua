@@ -1,10 +1,12 @@
 -- When Built: the panel rows. Row builders take (window, site, view, class, setting) and draw like
--- the building's own infopanel controls, named beside each. Their callbacks run under Guard, named
--- after M.row_context, the setting AddSections is building (Hooks.lua).
+-- the building's own infopanel controls, named beside each. A clickable row draws its setting's
+-- control (Controls.lua).
 
 local M = WhenBuilt
-local Matches, View, Params, Get, NextValue, SlotsClosedAfterToggle =
-  M.Matches, M.View, M.Params, M.Get, M.NextValue, M.SlotsClosedAfterToggle
+local Matches, View, WithTags, Params, Get = M.Matches, M.View, M.WithTags, M.Params, M.Get
+local NextValue, SlotsClosedAfterToggle = M.NextValue, M.SlotsClosedAfterToggle
+local Text, GuardContext = M.Text, M.GuardContext
+local NewControl, CycleControl = M.NewControl, M.CycleControl
 
 local SECTIONS = "UI/IconsRemaster/Sections/"
 local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
@@ -104,157 +106,42 @@ local function OnOff(value)
   return value and T(471481748053) or T(561095844673) -- On, Off
 end
 
--- Guards a callback under the row being built.
 local function Guarded(phase, fn)
-  return M.Guarded(phase .. " " .. (M.row_context or "row"), fn)
+  return M.Guarded(GuardContext(phase), fn)
 end
 
--- A text (a T object) with its tags filled as the building's would be: from params, the tags the
--- mod computes, then from the View, then from the rollover's context, the site. Wrapped by id: the
--- game fills the tags of a wrapped T object from its own context first, ahead of params.
-local function WithTags(text, view, params)
-  -- A fresh table, so a table passed by mistake (View's class) is never written into.
-  local t = table.copy(params)
+-- Adds a clickable row showing control. look.update(self, view) draws all but the hints from the
+-- View; look.class is the window class (default: the game's active section), look.title_align the
+-- title's (default: center). Returns the row.
+local function AddRow(parent, control, look)
+  local class = g_Classes[look.class or "InfopanelActiveSection"]
 
-  t[1], t[2], t[3] = TGetID(text), TDevModeGetEnglishText(text), view
-  return T(t)
-end
+  local row = class:new({
+    WhenBuiltItem = control.item,
+    TitleHAlign = look.title_align or "center",
+    OnContextUpdate = function(self)
+      control:Draw(self, look.update)
+    end,
+    OnActivate = function(self, context, gamepad)
+      control:Press(gamepad, self)
+    end,
+    OnAltActivate = function(self, context, gamepad)
+      control:AltPress(gamepad, self)
+    end,
+    OnShortcut = function(self, shortcut, ...)
+      return self.enabled and control:Shortcut(shortcut, self)
+        or class.OnShortcut(self, shortcut, ...)
+    end,
+  }, parent, control.site)
 
--- Takes a text, or a function of the View returning one.
-local function Text(text, view)
-  if type(text) == "function" then
-    return text(view)
-  end
-  return text
-end
-
--- Game names a row reads beside its setting, under one Guard context: a break costs only the Ctrl
--- line or the Ctrl+click, with one log line, and the row keeps working.
-local function CtrlHeld()
-  local ok, held = M.Guard("broadcast", IsMassUIModifierPressed)
-  return ok and held
-end
-
-local function BuiltOnlyOnce(site)
-  local ok, once = M.Guard("broadcast", site.CanBuildOnlyOnce, site)
-  return ok and once
-end
-
-local function ShiftHeld()
-  local ok, held = M.Guard("all resources", terminal.IsKeyPressed, const.vkShift)
-  return ok and held
-end
-
--- A clickable row; row.update(self, view) draws it from a fresh View.
--- row.change(step, win, all, broadcast) (step 1 on left click or the gamepad's A, -1 on right
--- click; win is the row; broadcast: Ctrl or the gamepad's Y held) returns the edit to make, a
--- function of the site, which under broadcast it makes on every site of the building (M.Broadcast),
--- as the game's rows do. row.all: Shift+click and the gamepad's X pass all, as on the game's
--- storage rows. row.alt_alone: a right click edits the clicked site alone, Ctrl held or not.
--- row.alt_x: the gamepad's X makes the right click. row.broadcast, as the SETTINGS field: a label
--- to reach instead, or false for a row that does neither, a picker (its items do it) or a control
--- the game does not broadcast. row.hint and row.hint_gamepad, texts or functions of the View, are
--- its hints without the broadcast lines, which follow them, row.hint_gamepad in place of the Change
--- line; a row whose update blanks its hint gets none. Under row.own_hints they are the game's own,
--- broadcast lines included, and the row takes no right click, as the game's storage row
--- (XSection:OnAltActivate is empty). Returns the row.
-local function AddRow(parent, site, row)
-  local broadcasts = row.broadcast ~= false
-
-  local function Click(self, step, broadcast, all)
-    local edit = row.change(step, self, all, broadcasts and broadcast)
-    if edit then
-      M.Broadcast(site, broadcasts and broadcast, edit, row.broadcast)
-    end
-  end
-
-  local name = row.broadcast and T(542298613180, "Dome")
-    or BuildingTemplates[site.building_class].display_name
-
-  -- The game drops these lines on a building built only once, but not on the dome rows.
-  local hints = broadcasts and not row.own_hints and (row.broadcast or not BuiltOnlyOnce(site))
-
-  local win = g_Classes[row.class or "InfopanelActiveSection"]:new({
-    TitleHAlign = row.title_align or "center",
-    OnContextUpdate = Guarded("draw", function(self)
-      local view = View(site)
-      -- The Y line follows this, not what update sets: a toggle's game update writes its own.
-      local hint_gamepad = Text(row.hint_gamepad, view) or T(594802000047, "<ButtonA> Change")
-
-      self:SetRolloverHint(Text(row.hint, view)) -- row.update may set its own.
-      self:SetRolloverHintGamepad(hint_gamepad)
-      row.update(self, view)
-
-      if hints and self:GetRolloverHint() ~= "" then
-        self:SetRolloverHint(T {
-          594802000044,
-          "<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites",
-          hint = self:GetRolloverHint(),
-          name = name,
-        })
-        self:SetRolloverHintGamepad(T {
-          594802000050,
-          "<hint><newline><ButtonY> Set for all <name> sites",
-          hint = hint_gamepad,
-          name = name,
-        })
-      end
-    end),
-    OnActivate = Guarded("click", function(self, context, gamepad)
-      Click(self, 1, not gamepad and CtrlHeld(), not gamepad and row.all and ShiftHeld())
-    end),
-    OnAltActivate = Guarded("click", function(self, context, gamepad)
-      if not gamepad and not row.own_hints then
-        Click(self, -1, not row.alt_alone and CtrlHeld())
-      elseif gamepad and broadcasts then
-        Click(self, 1, true)
-      end
-    end),
-  }, parent, site)
-
-  if row.all or row.alt_x then
-    local Shortcut = Guarded("click", function(self, shortcut)
-      if shortcut == "ButtonX" and self.enabled then
-        if row.all then
-          Click(self, 1, false, true)
-        else
-          Click(self, -1, false)
-        end
-        return "break"
-      end
-    end)
-
-    win.OnShortcut = function(self, shortcut, source)
-      return Shortcut(self, shortcut) or InfopanelActiveSection.OnShortcut(self, shortcut, source)
-    end
-  end
-
-  win:OnContextUpdate(site)
-  return win
-end
-
--- A row cycling the setting through its values; a Ctrl+click sets the clicked site's new value on
--- the other sites the setting applies to (setting.broadcast: a wider label, or false).
-local function AddCycleRow(window, site, setting, row)
-  row.broadcast = setting.broadcast
-  row.change = function(step)
-    local value = NextValue(setting, View(site)[setting.key], step)
-
-    return function(target)
-      local view, class = View(target)
-      if view and Matches(setting, view, class) then
-        Params(target)[setting.key] = value
-      end
-    end
-  end
-
-  AddRow(window, site, row)
+  row:OnContextUpdate(control.site)
+  return row
 end
 
 local function NotifyRow(window, site, view, class, setting)
-  AddCycleRow(window, site, setting, {
+  -- <left_click> Toggle
+  AddRow(window, CycleControl(site, setting, { hint = T(981073571813) }), {
     title_align = "left",
-    hint = T(981073571813), -- <left_click> Toggle
     update = function(self, view)
       self:SetIcon(M.IMAGES .. (view.notify and "notify_on.png" or "notify.png"))
       self:SetIconBack(SECTIONS .. (view.notify and "ip_sections_on.png" or "ip_sections_base.png"))
@@ -273,11 +160,12 @@ end
 
 -- As the building's priority button (ipBuilding).
 local function PriorityRow(window, site, view, class, setting)
-  AddCycleRow(window, site, setting, {
+  -- <left_click> Increase priority <right_click> Decrease priority<binding>, with no shortcut line:
+  -- the priority shortcut, pressed on a site, sets the site's construction priority.
+  local hint = T { 567899375279, binding = "" }
+
+  AddRow(window, CycleControl(site, setting, { hint = hint }), {
     title_align = "left",
-    -- <left_click> Increase priority <right_click> Decrease priority<binding>, with no shortcut
-    -- line: the priority shortcut, pressed on a site, sets the site's construction priority.
-    hint = T { 567899375279, binding = "" },
     update = function(self, view)
       SetButtonIcon(
         self,
@@ -303,7 +191,8 @@ local function ButtonRow(window, site, view, class, setting)
   local button = setting.button
   local vanilla = button.class and g_Classes[button.class]
 
-  AddCycleRow(window, site, setting, {
+  -- <left_click> Toggle
+  AddRow(window, CycleControl(site, setting, { hint = T(981073571813) }), {
     title_align = "left",
     update = function(self, view)
       local value = view[setting.key]
@@ -324,7 +213,6 @@ local function ButtonRow(window, site, view, class, setting)
 
       self:SetRolloverText(WithTags(self:GetRolloverText(), view))
       SetButtonIcon(self, self.idIcon:GetImage()) -- The row keeps its icon on idIcon.
-      self:SetRolloverHint(T(981073571813)) -- <left_click> Toggle
       self:SetTitle(self:GetRolloverTitle())
       self:SetTitleRight(status)
     end,
@@ -336,8 +224,14 @@ end
 -- setting.title and the look's text its rollover. A title or text may be a function of the View.
 -- Under setting.overridden, the row has no hints.
 local function PolicyRow(window, site, view, class, setting)
-  AddCycleRow(window, site, setting, {
-    hint = T(594802000014, "<left_click> Change"),
+  local control = CycleControl(site, setting, {
+    hint = function(view)
+      return setting.overridden and setting.overridden(view) and ""
+        or T(594802000014, "<left_click> Change")
+    end,
+  })
+
+  AddRow(window, control, {
     update = function(self, view)
       local value = view[setting.key]
       if setting.shows then
@@ -351,11 +245,6 @@ local function PolicyRow(window, site, view, class, setting)
       self:SetRolloverImageColor(look[4], true)
       self:SetRolloverTitle(Text(setting.title, view))
       self:SetRolloverText(Text(look[5], view))
-
-      if setting.overridden and setting.overridden(view) then
-        self:SetRolloverHint("")
-        self:SetRolloverHintGamepad("")
-      end
     end,
   })
 end
@@ -364,12 +253,15 @@ end
 local function StorageModeRow(window, site, view, class, setting)
   local res = view.storable_resources[1] -- As MechanizedDepot:GameInit sets resource.
 
-  AddCycleRow(window, site, setting, {
-    title_align = "left",
+  local control = CycleControl(site, setting, {
     hint = T(
       594802000015,
       "<left_click> Select next storage mode <right_click> Select previous storage mode"
     ),
+  })
+
+  AddRow(window, control, {
+    title_align = "left",
     update = function(self, view)
       self:SetIcon(view:GetResAcceptIcon(res))
       self:SetIconBack(SECTIONS .. "ip_sections_base.png")
@@ -381,41 +273,35 @@ local function StorageModeRow(window, site, view, class, setting)
 end
 
 -- As the building's resource row (sectionStorageRow), cycling the resource through setting.modes;
--- Shift+click and the gamepad's X set every resource where the building's row does. Its hints are
--- the building's GetStorageRowHints under storage_row_hint, the row's own otherwise.
+-- Shift+click and the gamepad's X set every resource where the building's row does.
 local function ResourceRow(window, site, view, setting, res)
   local name = Resources[res].display_name
   local cycle = { values = setting.modes }
 
-  return AddRow(window, site, {
-    title_align = "left",
-    broadcast = setting.broadcast,
+  -- A depot row never reads sectionStorageRow, which only the station setting's check names: a game
+  -- update renaming it leaves the depot rows drawing.
+  local function hints(view)
+    if view.storage_row_hint then
+      return view:GetStorageRowHints()
+    end
+    return sectionStorageRow.RolloverHint, sectionStorageRow.RolloverHintGamepad
+  end
+
+  local control = NewControl(site, setting, {
+    item = res,
     all = view.storage_row_hint,
     own_hints = true,
-    update = function(self, view)
-      -- A depot row (storage_row_hint) never reads sectionStorageRow, which only the station
-      -- setting's check names: a game update renaming it leaves the depot rows drawing.
-      local hint, hint_gamepad
-      if view.storage_row_hint then
-        hint, hint_gamepad = view:GetStorageRowHints()
-      else
-        hint, hint_gamepad = sectionStorageRow.RolloverHint, sectionStorageRow.RolloverHintGamepad
-      end
+    hint = function(view)
+      local hint = hints(view)
 
-      local style = view[setting.mode](view, res) == setting.modes[#setting.modes]
-          and "InfopanelResourceNoAccept"
-        or "InfopanelResourceAccept"
-
-      self:SetIcon(view:GetResAcceptIcon(res))
-      self:SetIconBack(SECTIONS .. "ip_sections_base.png")
-      self.idSectionTitle:SetTextStyle(style)
-      self:SetTitle(name)
-      self:SetRolloverTitle(name)
-      self:SetRolloverText(view:ResourceRolloverText(res))
-      self:SetRolloverHint(WithTags(hint, view))
-      self:SetRolloverHintGamepad(WithTags(hint_gamepad, view))
+      return WithTags(hint, view)
     end,
-    change = function(step, _, all)
+    hint_gamepad = function(view)
+      local _, hint = hints(view)
+
+      return WithTags(hint, view)
+    end,
+    change = function(step, broadcast, all)
       local view = View(site)
       local mode = NextValue(cycle, view[setting.mode](view, res), step)
 
@@ -430,6 +316,22 @@ local function ResourceRow(window, site, view, setting, res)
           )
         end
       end
+    end,
+  })
+
+  return AddRow(window, control, {
+    title_align = "left",
+    update = function(self, view)
+      local style = view[setting.mode](view, res) == setting.modes[#setting.modes]
+          and "InfopanelResourceNoAccept"
+        or "InfopanelResourceAccept"
+
+      self:SetIcon(view:GetResAcceptIcon(res))
+      self:SetIconBack(SECTIONS .. "ip_sections_base.png")
+      self.idSectionTitle:SetTextStyle(style)
+      self:SetTitle(name)
+      self:SetRolloverTitle(name)
+      self:SetRolloverText(view:ResourceRolloverText(res))
     end,
   })
 end
@@ -449,6 +351,7 @@ local function ResourceGroupTitle(window, site, group, groups)
   end
 
   local section = InfopanelActiveSection:new({
+    WhenBuiltItem = group.id,
     Title = title,
     Icon = "UI/CommonRemaster/action_arrow.png",
     TitleHAlign = "left",
@@ -531,9 +434,24 @@ end
 
 -- As the building's Heavy Workload row (sectionWorkshifts).
 local function OvertimeRow(window, site, view, class, setting)
-  AddRow(window, site, {
-    title_align = "left",
+  local control = NewControl(site, setting, {
     hint = T(594802000016, "<left_click> Toggle Heavy Workload"),
+    change = function()
+      local on = View(site).overtime
+
+      -- Workplace:ToggleOvertime turns it on only where no law forbids it, and off always.
+      if on or not ActiveLaws.Policy_HeavyWorkload_Protection then
+        local value = not on
+
+        return function(target)
+          Params(target).overtime = value
+        end
+      end
+    end,
+  })
+
+  AddRow(window, control, {
+    title_align = "left",
     update = function(self, view)
       -- Every working shift a Robots one, where the robot_shifts setting is on: sectionWorkshifts
       -- disables the row then, and a disabled row takes no click.
@@ -551,18 +469,6 @@ local function OvertimeRow(window, site, view, class, setting)
       self:SetTitleRight(view:GetUIOvertimeText())
       self:SetRolloverTitle(T(701688904107)) -- Heavy Workload
       self:SetRolloverText(WithTags(T(435300397929), view)) -- Heavy Workload rollover
-    end,
-    change = function(step)
-      local on = View(site).overtime
-
-      -- Workplace:ToggleOvertime turns it on only where no law forbids it, and off always.
-      if step > 0 and (on or not ActiveLaws.Policy_HeavyWorkload_Protection) then
-        local value = not on
-
-        return function(target)
-          Params(target).overtime = value
-        end
-      end
     end,
   })
 end
@@ -710,16 +616,39 @@ local function ShiftRows(window, site, view, class, setting)
   end
 
   for shift = 1, view.max_shifts do
-    AddRow(window, site, {
+    local control = NewControl(site, setting, {
+      item = shift,
+      hint = function(view)
+        return CanUseRobots(view, workplace)
+            and T(594802000037, "<left_click> Cycle work shift: ON, OFF, Robots")
+          or T(594802000038, "<left_click> Toggle work shift")
+      end,
+
+      -- A Ctrl+click cycles the shift on each site whose shift is in the clicked one's state, as
+      -- the game's shift rows do (CycleWorkshiftState).
+      change = function()
+        local state = ShiftState(View(site), shift)
+
+        return function(target)
+          local view = View(target)
+
+          if ShiftState(view, shift) == state then
+            SetShiftState(
+              target,
+              shift,
+              NextState(view, shift, workplace, training),
+              slots_key,
+              max
+            )
+          end
+        end
+      end,
+    })
+
+    AddRow(window, control, {
       class = "sectionWorkshiftsRow",
       update = function(self, view)
         self.FoldWhenHidden = true
-
-        self:SetRolloverHint(
-          CanUseRobots(view, workplace)
-              and T(594802000037, "<left_click> Cycle work shift: ON, OFF, Robots")
-            or T(594802000038, "<left_click> Toggle work shift")
-        )
         self:SetVisible(
           not NightBanned(view, shift, workplace, training) or CanUseRobots(view, workplace)
         )
@@ -771,28 +700,6 @@ local function ShiftRows(window, site, view, class, setting)
           props = slot_props,
           hidden = state == "closed",
         })
-      end,
-
-      -- A Ctrl+click cycles the shift on each site whose shift is in the clicked one's state, as
-      -- the game's shift rows do (CycleWorkshiftState).
-      change = function(step)
-        if step > 0 then
-          local state = ShiftState(View(site), shift)
-
-          return function(target)
-            local view = View(target)
-
-            if ShiftState(view, shift) == state then
-              SetShiftState(
-                target,
-                shift,
-                NextState(view, shift, workplace, training),
-                slots_key,
-                max
-              )
-            end
-          end
-        end
       end,
     })
   end
@@ -907,7 +814,7 @@ local function RangeSection(window, site, view, class, setting)
     end
   end
 
-  local guard = "rollover " .. (M.row_context or "row")
+  local guard = GuardContext("rollover")
   local section = InfopanelSection:new({
     Title = game.Title,
     TitleRight = Untranslated(tostring(view[setting.key])),
@@ -950,29 +857,14 @@ local function RangeSection(window, site, view, class, setting)
   slider:SetScroll(view[setting.key])
 end
 
--- Clears the site's interaction_mode where no link mode runs on it: a save keeps the field and
--- drops the mode, which the game's link mode would then read as running.
-local function DropStaleLinkMode(site)
-  if site.interaction_mode and not GetUnitControlDlg(site) then
-    site.interaction_mode = false
-  end
-end
-
 -- The extender's Uplink section (sectionUplink) and its Link button (customDroneHubExtender) as one
--- row: the section's title and target, the button's icon, text, and action, which runs the game's
--- link mode with the site as its controlled unit.
--- The site answers the mode as a built extender does (the link methods, Hooks.lua). The row takes
--- no Ctrl+click, as the button does not.
+-- row: the section's title and target, the button's icon, text, and action (LinkControl).
 local function UplinkRow(window, site, view, class, setting)
-  AddRow(window, site, {
+  AddRow(window, M.LinkControl(site, setting), {
     title_align = "left",
-    broadcast = false,
-    hint = InfopanelButton.RolloverHint,
-    hint_gamepad = InfopanelButton.RolloverHintGamepad,
     update = function(self, view)
       local target = M.UplinkTarget(view[setting.key])
 
-      DropStaleLinkMode(site)
       view[setting.toggle .. "_Update"](site, self)
       SetButtonIcon(self, self.idIcon:GetImage())
       self:SetTitle(sectionUplink.Title)
@@ -980,216 +872,13 @@ local function UplinkRow(window, site, view, class, setting)
       self:SetRolloverTitle(T(957705978986)) -- Uplink
       self:SetRolloverText(T(12867)) -- Link extender rollover
     end,
-    change = function(step)
-      if step > 0 then
-        DropStaleLinkMode(site)
-        View(site)[setting.toggle](site)
-      end
-    end,
   })
 end
 
--- Picker rows open the game's items dialog with the site as its object (see SITE_METHODS); row
--- holds the hints and update, as for AddRow.
-local function AddPickerRow(window, site, idx, row)
-  row.title_align = "left"
-  row.broadcast = false
-  row.change = function(step, win)
-    if step > 0 then
-      OpenInfopanelItems(site, win, idx)
-    end
-  end
-
-  AddRow(window, site, row)
-end
-
--- On a site's dialog, a trait's rollover leaves out the double-click and the gamepad's X, which the
--- guard blocks there (Hooks.lua).
-local function DropSelectHint(list)
-  for _, item in ipairs(list) do
-    if item.rollover then
-      item.rollover.hint = nil
-      item.rollover.gamepad_hint = T(7580) -- <DPadLeft> Change value <DPadRight>
-    end
-  end
-end
-
--- The dialog's object lists its categories from copies of its properties, whose items drop the
--- select colonists line. Its lists fill on their first layout (XContentList:Measure), after this.
-local function DropSelectHints(dlg)
-  local context, props = dlg.context, {}
-
-  for i, prop in ipairs(context:GetProperties()) do
-    local items = prop.items
-
-    props[i] = table.copy(prop)
-    props[i].items = items
-      and function(obj)
-        local list = items(obj)
-
-        -- The game lists a category page through this, unguarded (FilterTable).
-        M.Guard("traits rollover", DropSelectHint, list)
-        return list
-      end
-  end
-
-  context.GetProperties = function()
-    return props
-  end
-end
-
--- Set for all: the dialog's object names its reach in the header, and its APPLY, which the site's
--- ApplyTraitsFilter makes on every Dome site (Hooks.lua), is enabled while it would change any Dome
--- site's filter, the clicked one's included, a trait's state included (the game's rule compares the
--- traits alone). CLOSE asks under the game's rule, an edit not applied.
-local function SetForAll(dlg, site)
-  local context, setting = dlg.context, M.SETTINGS_BY_KEY.traits_filter
-
-  -- Whether a Dome site's filter differs from the one APPLY writes: on a category page, the site's
-  -- with that category's traits replaced (TraitsObject:ApplyDomeFilter).
-  local function Differs(self, category_id)
-    local result = self.filter
-    if category_id then
-      result = table.copy(site.traits_filter)
-      for id, trait in pairs(TraitPresets) do
-        if trait.group == category_id then
-          result[id] = self.filter[id]
-        end
-      end
-    end
-
-    for _, target in ipairs(M.LabelSites(site, setting.broadcast)) do
-      local view, class = View(target)
-      if
-        view
-        and Matches(setting, view, class)
-        and not table.equal_values(view.traits_filter, result)
-      then
-        return true
-      end
-    end
-
-    return false
-  end
-
-  local function CanApplyToAll(self, category_id)
-    local ok, differs = M.Guard("set for all", Differs, self, category_id)
-    if ok then
-      return differs
-    end
-    return TraitsObject.CanApplyFilter(self, category_id)
-  end
-
-  dlg:ActionById("apply").ActionName = T(594802000054, "APPLY TO ALL SITES")
-  dlg:ActionsUpdated()
-
-  context.WhenBuiltSetForAll = true
-  context.GetDomeName = function() -- As TraitsObject:GetDomeName, on the dome's display name.
-    return GetCargoSumTitle(T {
-      594802000053,
-      "Set for all <name> sites",
-      name = T(542298613180), -- Dome
-    })
-  end
-  context.CanApplyFilter = CanApplyToAll
-  context.WaitAskToApplyTraitsFilter = function(self)
-    self.CanApplyFilter = nil
-    TraitsObject.WaitAskToApplyTraitsFilter(self)
-    self.CanApplyFilter = CanApplyToAll
-  end
-  ObjModified(context) -- Redraws the header, which the dialog drew on open.
-end
-
--- Community:OpenFilterTraits's steps, run here: called on the site, it would lift the quarantine on
--- the site object, not in its settings. The site is the dialog's dome (DomeTraits:Open selects and
--- frames it), holding for the dialog's life the dome fields the dialog reads: a copy of its filter
--- and no colonists. The dialog's APPLY calls site:ApplyTraitsFilter (Hooks.lua); under broadcast,
--- it sets the filter on every Dome site (SetForAll).
-local function OpenTraitsFilter(site, broadcast)
-  -- The camera the dialog's Close returns to: the one before any filter dialog opened.
-  local camera = DomeTraitsCameraParams or { GetCamera() }
-  DomeTraitsCameraParams = false
-  CloseDialog("DomeTraits")
-
-  site.traits_filter = table.copy(View(site).traits_filter)
-  site.labels = { Colonist = {} }
-
-  local dlg = OpenDialog("DomeTraits", nil, {
-    dome = site,
-    filter = site.traits_filter,
-    colonists = site.labels.Colonist,
-  })
-
-  -- Opening the filter lifts the quarantine.
-  Params(site).accept_colonists = true
-  DomeTraitsCameraParams = camera
-
-  if HintsEnabled ~= "off" then
-    HintTrigger("HintFilters")
-  end
-
-  -- PREVIOUS/NEXT DOME cycle the built domes (CycleFilterTraits).
-  for _, id in ipairs { "prev", "next" } do
-    local action = dlg:ActionById(id)
-
-    if action then
-      dlg:RemoveAction(action)
-    end
-  end
-  DropSelectHints(dlg)
-
-  if broadcast then
-    SetForAll(dlg, site)
-  end
-end
-
--- Every way the dialog closes ends in XDialog:Done, which sends DialogClose: the site drops the
--- dome fields, and its panel redraws with the quarantine lifted.
-local function DropDomeFields(dlg)
-  local site = dlg.context.dome
-
-  if IsKindOf(site, "ConstructionSite") then
-    site.traits_filter, site.labels = nil, nil
-    ObjModified(site)
-  end
-end
-
-function OnMsg.DialogClose(dlg)
-  if IsKindOf(dlg, "DomeTraits") then
-    M.Guard("traits filter close", DropDomeFields, dlg)
-  end
-end
-
--- As the dome's Filter by Traits button (sectionDome): a click opens the game's dialog on the site,
--- a Ctrl+click opens it to set the filter on every Dome site. A right click, Ctrl held or not, and
--- the gamepad's X clear the clicked site's filter.
+-- As the dome's Filter by Traits button (sectionDome), with the count of traits set.
 local function TraitsFilterRow(window, site, view, class, setting)
-  AddRow(window, site, {
+  AddRow(window, M.TraitsFilterControl(site, setting), {
     title_align = "left",
-    broadcast = setting.broadcast,
-    alt_alone = true,
-    alt_x = true,
-    hint = function(view)
-      local activate = T { 10947, hint = "" } -- <left_click><hint> Activate
-      return next(view.traits_filter)
-          and T { 594802000051, "<hint><newline><right_click> Clear filter", hint = activate }
-        or activate
-    end,
-    hint_gamepad = function(view)
-      local open = T { 827604137453, hint = T(362) } -- <ButtonA> <hint>, Filter by Traits
-      return next(view.traits_filter)
-          and T { 594802000052, "<hint><newline><ButtonX> Clear filter", hint = open }
-        or open
-    end,
-    change = function(step, win, all, broadcast)
-      if step > 0 then
-        OpenTraitsFilter(site, broadcast)
-      elseif next(View(site).traits_filter) then
-        return function(target)
-          Params(target).traits_filter = nil
-        end
-      end
-    end,
     update = function(self, view)
       local count = table.count(view.traits_filter)
 
@@ -1204,10 +893,27 @@ local function TraitsFilterRow(window, site, view, class, setting)
   })
 end
 
+-- Adds a row whose click opens the game's items dialog beside it, on the building's list idx, with
+-- the site as its object (SITE_METHODS, Hooks.lua). picker holds its hints and update, as for
+-- NewControl and AddRow.
+local function AddPickerRow(window, site, setting, idx, picker)
+  local control = NewControl(site, setting, {
+    item = idx,
+    broadcast = false,
+    hint = picker.hint,
+    hint_gamepad = picker.hint_gamepad,
+    change = function(step, broadcast, all, win)
+      OpenInfopanelItems(site, win, idx)
+    end,
+  })
+
+  AddRow(window, control, { title_align = "left", update = picker.update })
+end
+
 -- As the building's trait slots (sectionTraits).
-local function TraitRows(window, site, view)
+local function TraitRows(window, site, view, class, setting)
   for n = 1, view.max_traits do
-    AddPickerRow(window, site, n, {
+    AddPickerRow(window, site, setting, n, {
       hint = WithTags(T(988789013053), view), -- Trait hint: Change, Ctrl+click Select in all
       hint_gamepad = WithTags(T(958322390788), view), -- Trait hint, gamepad
       update = function(self, view)
@@ -1230,9 +936,9 @@ end
 local CROP_SLOTS = 3 -- sectionCrop's slot count.
 
 -- As the farm's crop slots (sectionCrop, UICropUpdate).
-local function CropRows(window, site, view)
+local function CropRows(window, site, view, class, setting)
   for n = 1, CROP_SLOTS do
-    AddPickerRow(window, site, n, {
+    AddPickerRow(window, site, setting, n, {
       hint = WithTags(view:GetTextSelectNewCropRolloverHint(), view),
       hint_gamepad = WithTags(view:GetTextSelectNewCropRolloverHintGamepad(), view),
       update = function(self, view)
@@ -1284,12 +990,12 @@ local function RecipeRollover(view, recipe)
 end
 
 -- As the building's recipe slots (sectionRecipeProductionBuilding, UIRecipeSlotUpdate).
-local function RecipeRows(window, site, view)
+local function RecipeRows(window, site, view, class, setting)
   for slot, slot_def in ipairs(view.RecipeSlots) do
     local recipes = view:GetRecipes(slot_def.id)
 
     if recipes and next(recipes) then
-      AddPickerRow(window, site, slot, {
+      AddPickerRow(window, site, setting, slot, {
         hint = T(342026793024), -- <left_click> Select new recipe
         hint_gamepad = T(472674965919), -- <ButtonA> Select new recipe
         update = function(self, view)
@@ -1314,8 +1020,8 @@ local function RecipeRows(window, site, view)
 end
 
 -- As the university's Training row (customMartianUniversity).
-local function SpecializationRow(window, site)
-  AddPickerRow(window, site, 1, {
+local function SpecializationRow(window, site, view, class, setting)
+  AddPickerRow(window, site, setting, 1, {
     hint = T(703125928773), -- Specialization hint: Select, Ctrl+click Select in all Universities
     hint_gamepad = T(896744390747), -- Specialization hint, gamepad
     update = function(self, view)
@@ -1354,16 +1060,29 @@ end
 -- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has
 -- unlocked, in the template's order, a queued one drawn as under construction on the lit
 -- background.
-local function UpgradeRows(window, site, view)
-  local guard = "rollover " .. (M.row_context or "row")
+local function UpgradeRows(window, site, view, class, setting)
+  local guard = GuardContext("rollover")
 
   for tier = 1, #(view.upgrades or empty_table) do
     local id = view:GetUpgradeID(tier)
 
     if UIColony:IsUpgradeUnlocked(id) then
-      local row = AddRow(window, site, {
-        title_align = "left",
+      local control = NewControl(site, setting, {
+        item = id,
         hint = T(981073571813), -- <left_click> Toggle
+        change = function()
+          local queue = not Queued(View(site), id)
+
+          return function(target)
+            local queued = table.copy(View(target).queued_upgrades or empty_table)
+            queued[id] = queue or nil
+            Params(target).queued_upgrades = next(queued) and queued or nil
+          end
+        end,
+      })
+
+      local row = AddRow(window, control, {
+        title_align = "left",
         update = function(self, view)
           local queued = Queued(view, id)
           local icon = view:GetUpgradeIcon(tier) or "UI/IconsRemaster/Upgrades/amplify_01"
@@ -1372,17 +1091,6 @@ local function UpgradeRows(window, site, view)
           self:SetIconBack(SECTIONS .. (queued and "ip_sections_on.png" or "ip_sections_base.png"))
           self:SetTitle(T { 11444, name = view:GetUpgradeDisplayName(tier) }) -- Upgrade: <name>
           self:SetTitleRight(YesNo(queued))
-        end,
-        change = function(step)
-          if step > 0 then
-            local queue = not Queued(View(site), id)
-
-            return function(target)
-              local queued = table.copy(View(target).queued_upgrades or empty_table)
-              queued[id] = queue or nil
-              Params(target).queued_upgrades = next(queued) and queued or nil
-            end
-          end
         end,
       })
 
@@ -1403,7 +1111,6 @@ local function UpgradeRows(window, site, view)
 end
 
 M.CROP_SLOTS = CROP_SLOTS
-M.WithTags = WithTags
 M.NotifyRow = NotifyRow
 M.PriorityRow = PriorityRow
 M.ButtonRow = ButtonRow

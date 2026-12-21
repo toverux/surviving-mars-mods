@@ -1,0 +1,226 @@
+#!/usr/bin/env bun
+// Tripwire for game updates: SETTINGS (mod/Code/Settings.lua) lists its entries in the order the
+// game's building panel creates their controls, which is the order it shows them in.
+// The panel is ipBuilding: its Init creates every control in turn, an InfopanelButton going to the
+// panel's top strip and a section to the list under it, some through a class of their own
+// (Lua/XDef). This check walks that Init, finds the control each setting names (strip, section),
+// and compares the two orders, the strip's and the sections'.
+// The panel of a dumping site, ipWasteRockSite, holds one of each, so no order to compare.
+// Prints PASS, or FAIL with what to change. Exit 1 on FAIL. Needs no running game.
+
+import { body, file, isKind, xdefs } from '../../../tools/game-source.ts';
+import { entries, SETTINGS_FILE } from './lib/settings.ts';
+
+type Kind = 'strip' | 'section';
+
+interface Control {
+  kind: Kind;
+  /** The panel classes it is created through, from ipBuilding's own down to its own. */
+  classes: string[];
+  /** The source creating it, where the method its click calls is named. */
+  text: string;
+  /** The building's own panel class (customX) it belongs to: a building has one at most. */
+  custom?: string;
+}
+
+interface Setting {
+  key: string;
+  toggle?: string;
+  strip: string[];
+  section: string[];
+  /** Whether the mod draws a control for it. */
+  drawn: boolean;
+  /** Whether the strip button is the mod's own, with no counterpart in the game. */
+  own: boolean;
+}
+
+// What tells apart, among the controls one class creates, that of a setting with no toggle.
+const MARKS: Record<string, string> = {
+  priority: ':TogglePriority(',
+  specialization: 'OpenInfopanelItems(',
+  traits_filter: '"OpenFilterTraits"',
+};
+
+const failures: string[] = [];
+
+// The classes every control of the panel is, or is built from.
+const BASES: Record<string, Kind> = {
+  InfopanelButton: 'strip',
+  InfopanelSection: 'section',
+  InfopanelActiveSection: 'section',
+};
+
+const kindOf = (name: string) =>
+  Object.entries(BASES).find(([base]) => isKind(name, base))?.[1];
+
+/** The controls a class's Init creates, in turn. */
+function created(name: string, outer: string[] = [], custom?: string): Control[] {
+  const path = xdefs.get(name);
+
+  if (!path || outer.includes(name)) {
+    return [];
+  }
+
+  const classes = [...outer, name];
+  const init = body(path, `${name}:Init`);
+
+  // Every building's own class goes where sectionCustom creates it, by the building's name.
+  if (name === 'sectionCustom') {
+    if (!init.includes('XDefs["custom" .. context.class]')) {
+      failures.push(
+        "sectionCustom no longer creates the class named after the building (XDefs['custom' .. " +
+          'its class]): check how checks/order.ts finds the custom classes',
+      );
+    }
+
+    return [...xdefs.keys()]
+      .filter(own => own.startsWith('custom'))
+      .sort()
+      .flatMap(own => ownControls(own, classes, own));
+  }
+
+  return [...init.matchAll(/^(\t*)[^\n]*?\b(\w+):new\(/gm)].flatMap(match => {
+    const [, indent, child] = match;
+    const kind = BASES[child!];
+
+    if (!kind) {
+      return ownControls(child!, classes, custom);
+    }
+
+    const rest = init.slice(match.index);
+    const end = rest.indexOf(`\n${indent}}, `);
+    const text = end < 0 ? rest : rest.slice(0, end);
+
+    return [{ kind, classes, text, custom }];
+  });
+}
+
+/** A class's controls: itself, where it is one, then those its Init creates. */
+function ownControls(name: string, outer: string[], custom?: string): Control[] {
+  const kind = xdefs.has(name) ? kindOf(name) : undefined;
+  const self: Control[] = kind
+    ? [{ kind, classes: [...outer, name], text: file(xdefs.get(name)!), custom }]
+    : [];
+
+  return [...self, ...created(name, outer, custom)];
+}
+
+const controls = created('ipBuilding');
+
+// A panel class or a list of them.
+const names = (value: string | undefined) =>
+  [...(value ?? '').matchAll(/"(\w+)"/g)].map(match => match[1]!);
+
+const settings: Setting[] = entries.map(({ key, toggle, text }) => ({
+  key,
+  toggle,
+  strip: names(text.match(/\bstrip = ("\w+"|\{[^}]*\})/)?.[1]),
+  section: names(text.match(/\bsection = ("\w+"|\{[^}]*\})/)?.[1]),
+  drawn: /\brow = /.test(text),
+  own: /\bstrip = true\b/.test(text),
+}));
+
+/** Where the game creates a setting's controls of a kind, as indices in controls. */
+function positions(setting: Setting, kind: Kind): number[] {
+  // A setting the game shows in both places has its toggle on the strip button.
+  const mark =
+    kind === 'section' && setting.strip.length > 0
+      ? undefined
+      : (setting.toggle ?? MARKS[setting.key]);
+
+  return setting[kind].flatMap(name => {
+    const own = controls.flatMap((control, i) =>
+      control.kind === kind &&
+      control.classes.includes(name) &&
+      // A building's own class creating a shared one (customElevator) does so for that building
+      // alone: a setting naming the shared class means the panel's.
+      (!control.custom || control.custom === name)
+        ? [i]
+        : [],
+    );
+
+    // The mark says which of the class's controls is the setting's, or that none is any more.
+    const at = mark ? own.find(i => controls[i]!.text.includes(mark)) : own[0];
+
+    if (at === undefined) {
+      const what = kind === 'strip' ? 'strip button' : 'section';
+      const place = `name the class that creates it in ${kind} of its entry, ${SETTINGS_FILE}`;
+      const call = setting.toggle
+        ? `toggle of its entry, ${SETTINGS_FILE}`
+        : 'its line of MARKS, checks/order.ts';
+
+      failures.push(
+        own.length === 0
+          ? `the game's panel no longer creates the ${what} of ${setting.key} in ${name}: ${place}`
+          : `no ${what} the game's panel creates in ${name} has ${mark} any more, the call of ` +
+              `${setting.key}: if the game renamed the call, change ${call}; if the ${what} ` +
+              `moved, ${place}`,
+      );
+      return [];
+    }
+
+    return [at];
+  });
+}
+
+const first = settings[0];
+
+if (!first?.own || settings.some(setting => setting.own && setting !== first)) {
+  failures.push(
+    `the mod's own strip button (strip = true) is not the first entry of ${SETTINGS_FILE}`,
+  );
+}
+
+for (const setting of settings) {
+  const placed = setting.own || setting.strip.length > 0 || setting.section.length > 0;
+
+  if (placed !== setting.drawn) {
+    failures.push(
+      setting.drawn
+        ? `${setting.key} has a row, but does not say where the game shows it: give it strip or ` +
+            `section, ${SETTINGS_FILE}`
+        : `${setting.key} says where the game shows it, but has no row, ${SETTINGS_FILE}`,
+    );
+  }
+}
+
+const counts: string[] = [];
+
+for (const kind of ['strip', 'section'] as const) {
+  const placed = settings.flatMap(setting =>
+    positions(setting, kind).map(at => ({
+      key: setting.key,
+      at,
+      custom: controls[at]!.custom,
+    })),
+  );
+
+  // The game's order, the table's own among the classes of different buildings, which never meet:
+  // the panel creates them all at one place.
+  const customs = [...new Set(placed.map(({ custom }) => custom))];
+  const sorted = placed.toSorted((a, b) =>
+    a.custom && b.custom && a.custom !== b.custom
+      ? customs.indexOf(a.custom) - customs.indexOf(b.custom)
+      : a.at - b.at,
+  );
+
+  if (sorted.some((control, i) => control !== placed[i])) {
+    const list = (from: typeof placed) => [...new Set(from.map(({ key }) => key))].join(', ');
+    const what = kind === 'strip' ? 'strip buttons' : 'sections';
+
+    failures.push(
+      `the game's panel creates its ${what} in another order than SETTINGS lists them: reorder ` +
+        `the entries of ${SETTINGS_FILE}.\n` +
+        `  the game: ${list(sorted)}\n  SETTINGS: ${list(placed)}`,
+    );
+  }
+
+  counts.push(`${new Set(placed.map(({ key }) => key)).size} ${kind} settings`);
+}
+
+if (failures.length > 0) {
+  console.log(`FAIL order\n${failures.join('\n')}`);
+  process.exitCode = 1;
+} else {
+  console.log(`PASS order: ${counts.join(', ')} in the order of the game's panel`);
+}

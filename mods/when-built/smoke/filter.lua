@@ -71,25 +71,11 @@ end
 
 -- The site's Filter by Traits and Immigration rows, in a section built off screen.
 local function Rows(site)
-  local window, filter, immigration = XWindow:new({}, terminal.desktop), nil, nil
+  local window = WhenBuiltPanel.Open(site)
 
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-  local function walk(win)
-    if IsKindOf(win, "InfopanelActiveSection") then
-      if TGetID(win:GetTitle()) == 362 then
-        filter = win
-      elseif TGetID(win:GetRolloverTitle()) == 364 then
-        immigration = win
-      end
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
-  end
-  walk(window)
-
-  return window, filter, immigration
+  return window,
+    WhenBuiltPanel.Control(window, "traits_filter"),
+    WhenBuiltPanel.Control(window, "accept_colonists")
 end
 
 -- The dialog's filter rows: the categories, or a category page's traits.

@@ -5,7 +5,25 @@ local M = WhenBuilt
 local Matches, View, Params, Get, JoinsBuilt = M.Matches, M.View, M.Params, M.Get, M.JoinsBuilt
 local ApplyExtras, GatherSettings = M.ApplyExtras, M.GatherSettings
 
--- Each setting's rows are built on their own: one failing leaves the others.
+-- Adds the setting's rows to window where the site's building has it, on their own: one setting
+-- failing leaves the others. Each window it adds holds the setting's key, by which
+-- smoke/controls.lua finds it.
+local function AddRows(window, site, view, class, setting)
+  local first = #window + 1
+
+  M.control_context = setting.key .. " (" .. class.class .. ")"
+  M.Guard("build " .. M.control_context, function()
+    if Matches(setting, view, class) then
+      setting.row(window, site, view, class, setting)
+    end
+  end)
+  M.control_context = nil
+
+  for i = first, #window do
+    window[i].WhenBuiltSetting = setting.key
+  end
+end
+
 local function AddSections(window, site)
   local view, class = View(site)
   if not view then
@@ -34,16 +52,18 @@ local function AddSections(window, site)
   end
 
   local joins = JoinsBuilt(site)
-  for _, setting in ipairs(M.SETTINGS) do
-    M.row_context = setting.key .. " (" .. class.class .. ")"
-    M.Guard("build " .. M.row_context, function()
-      if setting.row and (not joins or setting.whole) and Matches(setting, view, class) then
-        setting.row(window, site, view, class, setting)
-      end
-    end)
-  end
 
-  M.row_context = nil
+  -- As the finished building's panel shows them: the buttons of its strip, then the sections under
+  -- it. A setting in both has its one row among the first.
+  for _, in_strip in ipairs { true, false } do
+    for _, setting in ipairs(M.SETTINGS) do
+      local here = in_strip == (setting.strip ~= nil)
+
+      if here and setting.row and (not joins or setting.whole) then
+        AddRows(window, site, view, class, setting)
+      end
+    end
+  end
 end
 
 -- The items dialog (OpenInfopanelItems) lists dataset.object:GetInfopanelSelectorItems and its
@@ -68,7 +88,7 @@ local function Extender(site)
   return setting and view and Matches(setting, view, class) and class or nil
 end
 
--- The game's link mode, run on an extender's site by its Uplink row (UplinkRow, Rows.lua), makes
+-- The game's link mode, run on an extender's site by its control (LinkControl, Controls.lua), makes
 -- the site its controlled unit (UnitDirectionModeDialog), which it asks what it asks of a built
 -- extender: the extender class's own answer, run on the site.
 local function LinkMethod(name)
@@ -178,9 +198,9 @@ local SITE_METHODS = {
     return 0
   end,
   -- The traits filter dialog's APPLY (TraitsObject:ApplyDomeFilter) calls this once it has written
-  -- the site's traits_filter field (TraitsFilterRow, Rows.lua): the whole filter on the main page,
-  -- that category's traits on a category page. A dialog opened to set for all sets it on every
-  -- Dome site.
+  -- the site's traits_filter field (OpenTraitsFilter, TraitsFilter.lua): the whole filter on the
+  -- main page, that category's traits on a category page. A dialog opened to set for all sets it on
+  -- every Dome site.
   ApplyTraitsFilter = function(site)
     local setting, dlg = M.SETTINGS_BY_KEY.traits_filter, GetDialog("DomeTraits")
     local filter = site.traits_filter
@@ -355,11 +375,11 @@ M.Hook(
   M.After
 )
 
--- On a site's traits filter dialog (TraitsFilterRow, Rows.lua), double-clicking a trait or pressing
--- the gamepad's X on it would close the dialog and open the Command Center on the site, which
--- leaves the game with no interface: it does nothing. Unlike the mod's other hooks it fails closed,
--- as the game's own result is that broken state: a failing check does nothing too, and the
--- traits_filter setting is disabled without this hook (its check).
+-- On a site's traits filter dialog (TraitsFilter.lua), double-clicking a trait or pressing the
+-- gamepad's X on it would close the dialog and open the Command Center on the site, which leaves
+-- the game with no interface: it does nothing. Unlike the mod's other hooks it fails closed, as the
+-- game's own result is that broken state: a failing check does nothing too, and the traits_filter
+-- setting is disabled without this hook (its check).
 M.TRAITS_GUARD = M.Hook(
   "PropDomeFilter",
   "OnMouseButtonDoubleClick",

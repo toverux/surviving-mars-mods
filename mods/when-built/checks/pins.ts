@@ -4,29 +4,19 @@
 // Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { body, file, files, params } from '../../../tools/game-source.ts';
-
-// The mod's folder, which the paths below start from.
-const mod = join(import.meta.dir, '..');
+import { entries } from './lib/settings.ts';
 
 const failures: string[] = [];
 
 // A toggle broadcasts in the game when one of its definitions takes a broadcast parameter. A
 // SETTINGS entry with broadcast = false has a row that does not.
-const settings = readFileSync(join(mod, 'mod/Code/Settings.lua'), 'utf8');
-
-for (const entry of settings.split(/\bkey = "/).slice(1)) {
-  const key = entry.match(/^(\w+)"/)![1]!;
-  const toggle = entry.match(/\btoggle = "(\w+)"/)?.[1];
-
+for (const { key, toggle, text } of entries) {
   if (!toggle) {
     continue;
   }
 
-  const single = /\bbroadcast = false\b/.test(entry);
+  const single = /\bbroadcast = false\b/.test(text);
   const definitions = params(toggle);
 
   if (!definitions) {
@@ -70,17 +60,18 @@ for (const path of [
       if (!read) {
         failures.push(
           `the traits filter dialog now uses its dome in ${path}: ${line.trim()}: check that a ` +
-            'site answers it while the dialog is open (OpenTraitsFilter, mod/Code/Rows.lua)',
+            'site answers it while the dialog is open (OpenTraitsFilter, ' +
+            'mod/Code/TraitsFilter.lua)',
         );
       }
     }
   }
 }
 
-// The game's link mode on an extender's site (UplinkRow, mod/Code/Rows.lua): the site stands in for
-// the mode dialog's controlled unit, so every member the unit-control code reads from its unit (or
-// its target, also named obj there), and the extender methods the site runs as its own (its
-// CanBeControlled, the Link button's toggle and update, and InteractionController's) read from
+// The game's link mode on an extender's site (LinkControl, mod/Code/Controls.lua): the site stands
+// in for the mode dialog's controlled unit, so every member the unit-control code reads from its
+// unit (or its target, also named obj there), and the extender methods the site runs as its own
+// (its CanBeControlled, the Link button's toggle and update, and InteractionController's) read from
 // self, is one the site answers (SITE_METHODS, mod/Code/Hooks.lua), one the game guards with
 // HasMember, or one of a mode a site never enters (a move, a route, a multi-selection).
 const UNIT_MEMBERS = new Set([
@@ -133,7 +124,7 @@ for (const where of SITE_RUNS) {
     if (!['interaction_mode', 'SetInteractionState'].includes(match[1]!)) {
       failures.push(
         `${where} now uses self.${match[1]}: check that an extender's site answers it ` +
-          '(UplinkRow, mod/Code/Rows.lua, and SITE_METHODS, mod/Code/Hooks.lua)',
+          '(LinkControl, mod/Code/Controls.lua, and SITE_METHODS, mod/Code/Hooks.lua)',
       );
     }
   }
@@ -213,13 +204,10 @@ const copyParams = [...files].flatMap(([path, text]) =>
   ),
 );
 
-// Some of the game's files end their lines in CRLF.
-const lf = (text: string) => text.replaceAll('\r', '');
-
-const traits = lf(file('Lua/Traits.lua'));
-const domeTraits = lf(file('Lua/XDef/DomeTraits.generated.lua'));
-const propDomeFilter = lf(file('Lua/XDef/PropDomeFilter.generated.lua'));
-const sectionDome = lf(file('Lua/XDef/sectionDome.generated.lua'));
+const traits = file('Lua/Traits.lua');
+const domeTraits = file('Lua/XDef/DomeTraits.generated.lua');
+const propDomeFilter = file('Lua/XDef/PropDomeFilter.generated.lua');
+const sectionDome = file('Lua/XDef/sectionDome.generated.lua');
 // Where TraitsObject:ApplyDomeFilter writes the dome's whole filter, then one category's, then
 // calls its ApplyTraitsFilter, in that order.
 const applySteps = [
@@ -299,7 +287,7 @@ const pins: [boolean, string][] = [
         file('Lua/XDef/sectionUplink.generated.lua').includes(text),
       ),
     "the extender's Link button or Uplink section changed its texts or action: check UplinkRow, " +
-      'mod/Code/Rows.lua',
+      'mod/Code/Rows.lua, and LinkControl, mod/Code/Controls.lua',
   ],
   [
     body('Lua/Buildings/Community.lua', 'Community:SetPolicyState').includes(
@@ -323,7 +311,7 @@ const pins: [boolean, string][] = [
         'context:CanBuildOnlyOnce()',
       ),
     'the priority button no longer drops its broadcast on a building built only once: check ' +
-      'BuiltOnlyOnce in AddRow, mod/Code/Rows.lua',
+      'BuiltOnlyOnce, mod/Code/Controls.lua',
   ],
   [
     serviceHintBlanked.test(file('Lua/XDef/sectionDome.generated.lua')),
@@ -558,12 +546,13 @@ const pins: [boolean, string][] = [
       'first: check ResourceGroupTitle and ResourceRows, mod/Code/Rows.lua',
   ],
   [
-    lf(body('Lua/Buildings/Community.lua', 'Community:OpenFilterTraits')) === openFilterTraits &&
+    body('Lua/Buildings/Community.lua', 'Community:OpenFilterTraits') === openFilterTraits &&
       body('Lua/XDef/DomeTraits.generated.lua', 'DomeTraits:Close').includes(
         'SetCamera(table.unpack(DomeTraitsCameraParams))',
       ),
     "the dome's Filter by Traits button opens the dialog with other steps " +
-      '(Community:OpenFilterTraits, DomeTraits:Close): check OpenTraitsFilter, mod/Code/Rows.lua',
+      '(Community:OpenFilterTraits, DomeTraits:Close): check OpenTraitsFilter, ' +
+      'mod/Code/TraitsFilter.lua',
   ],
   [
     applySteps.every((at, i) => at > (applySteps[i - 1] ?? -1)),
@@ -575,7 +564,7 @@ const pins: [boolean, string][] = [
     body('Lua/Traits.lua', 'CycleFilterTraits').includes('UICity.labels.Community') &&
       ['ActionId = "prev"', 'ActionId = "next"'].every(id => domeTraits.includes(id)),
     "the traits filter dialog's PREVIOUS/NEXT DOME no longer cycle the built domes, or changed " +
-      'their action ids: check OpenTraitsFilter, mod/Code/Rows.lua',
+      'their action ids: check OpenTraitsFilter, mod/Code/TraitsFilter.lua',
   ],
   [
     /ActionId = "apply",[^]*?if not host\.context:CanApplyFilter\(category\) then\s*return "disabled"/.test(
@@ -585,14 +574,14 @@ const pins: [boolean, string][] = [
         'if self:CanApplyFilter() then',
       ),
     "the traits filter dialog's APPLY changed its action id, or it or CLOSE's question no longer " +
-      'follows CanApplyFilter: check SetForAll, mod/Code/Rows.lua',
+      'follows CanApplyFilter: check SetForAll, mod/Code/TraitsFilter.lua',
   ],
   [
-    lf(body('Lua/Traits.lua', 'TraitsObject:GetDomeName')).includes(
+    body('Lua/Traits.lua', 'TraitsObject:GetDomeName').includes(
       'local name = self.dome:GetDisplayName()\n\treturn GetCargoSumTitle(name)',
     ) && domeTraits.includes('"<DomeName>"'),
     "the traits filter dialog's header no longer shows its dome's display name through " +
-      'TraitsObject:GetDomeName: check SetForAll, mod/Code/Rows.lua',
+      'TraitsObject:GetDomeName: check SetForAll, mod/Code/TraitsFilter.lua',
   ],
   [
     body('Lua/XDef/PropDomeFilter.generated.lua', 'PropDomeFilter:OnMouseButtonDoubleClick')
@@ -617,11 +606,12 @@ const pins: [boolean, string][] = [
         body('CommonLua/X/XDef.lua', 'XContentList:Measure').includes(text),
       ),
     "a trait's select colonists line, or how or when the dialog lists categories and traits, " +
-      'changed: check DropSelectHints, mod/Code/Rows.lua',
+      'changed: check DropSelectHints, mod/Code/TraitsFilter.lua',
   ],
   [
     body('CommonLua/X/XDialog.lua', 'XDialog:Done').includes('Msg("DialogClose", self, result)'),
-    'a dialog closing no longer sends DialogClose: check OnMsg.DialogClose, mod/Code/Rows.lua',
+    'a dialog closing no longer sends DialogClose: check OnMsg.DialogClose, ' +
+      'mod/Code/TraitsFilter.lua',
   ],
   [
     ['Layer = "XHideInGameInterfaceLayer"', 'Layer = "XPauseLayer"'].every(text =>
@@ -629,7 +619,7 @@ const pins: [boolean, string][] = [
     ),
     'the traits filter dialog no longer pauses the game or hides its interface, so a save can ' +
       "happen while it is open: strip a site's traits_filter and labels on load " +
-      '(OpenTraitsFilter, mod/Code/Rows.lua)',
+      '(OpenTraitsFilter, mod/Code/TraitsFilter.lua)',
   ],
   [
     [
@@ -639,12 +629,12 @@ const pins: [boolean, string][] = [
       'OnPressParam = "OpenFilterTraits",\n\t\t\t' +
         'Icon = "UI/IconsRemaster/IPButtons/colonists_accept.png"',
     ].every(text => sectionDome.includes(text)) &&
-      lf(file('Lua/XDef/ipBuilding.generated.lua')).includes(
+      file('Lua/XDef/ipBuilding.generated.lua').includes(
         'local cond = context.life_support\n\t\t\tif cond then\n\t\t\t\tsectionDome:new',
       ),
     "the dome's Filter by Traits button changed its texts, icon or condition (sectionDome, " +
-      'ipBuilding): check TraitsFilterRow, mod/Code/Rows.lua, and when on traits_filter, ' +
-      'mod/Code/Settings.lua',
+      'ipBuilding): check TraitsFilterRow, mod/Code/Rows.lua, TraitsFilterControl, ' +
+      'mod/Code/TraitsFilter.lua, and when on traits_filter, mod/Code/Settings.lua',
   ],
   [
     copyParams.length > 0 && !copyParams.some(text => text.includes('traits_filter')),
@@ -680,8 +670,8 @@ const pins: [boolean, string][] = [
   ],
   [
     !sectionStorageRow.includes('OnAltActivate'),
-    "the depot's resource row now takes a right click: check the own_hints right click in " +
-      'AddRow, mod/Code/Rows.lua',
+    "the depot's resource row now takes a right click: give ResourceRow's control alt, " +
+      'mod/Code/Rows.lua',
   ],
 ];
 

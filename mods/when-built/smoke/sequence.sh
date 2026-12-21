@@ -2,6 +2,7 @@
 # When Built's smoke sequence, sourced by tools/game.sh smoke: each step is smoke/<step>.lua, and a
 # sleep lets game time run what a step started (a site completing, a copy placed) before the next
 # reads it. SM_TIMEOUT_MS raises the bridge's reply timeout for a step that takes long.
+step controls
 step place
 sleep 2
 step check

@@ -1,8 +1,8 @@
 // The game's Lua source as the installed game ships it (<game>/ModTools/Src), read once on import:
 // what a mod's checks/ pin a game rule against. A path is relative to that folder, as in
-// 'Lua/Buildings/Station.lua'.
+// 'Lua/Buildings/Station.lua'. Every text comes with LF line endings, where the game mixes in CRLF.
 //
-//   import { body, file, params } from '../../../tools/game-source.ts';
+//   import { body, file, isKind, params } from '../../../tools/game-source.ts';
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,13 +12,15 @@ export const SOURCE = join(
   '.local/share/Steam/steamapps/common/Project Spark/ModTools/Src',
 );
 
+const read = (path: string) => readFileSync(join(SOURCE, path), 'utf8').replaceAll('\r', '');
+
 /** Every Lua file of the game's code folders, by path. */
 export const files = new Map<string, string>();
 
 for (const dir of ['Lua', 'DLC', 'CommonLua']) {
   for (const name of readdirSync(join(SOURCE, dir), { recursive: true, encoding: 'utf8' })) {
     if (name.endsWith('.lua')) {
-      files.set(join(dir, name), readFileSync(join(SOURCE, dir, name), 'utf8'));
+      files.set(join(dir, name), read(join(dir, name)));
     }
   }
 }
@@ -34,7 +36,7 @@ export function file(path: string): string {
   }
 
   try {
-    return readFileSync(join(SOURCE, path), 'utf8');
+    return read(path);
   } catch {
     return '';
   }
@@ -46,6 +48,41 @@ export function body(path: string, name: string): string {
   const start = text.indexOf(`function ${name}(`);
 
   return start < 0 ? '' : text.slice(start, text.indexOf('\nend', start));
+}
+
+/** The game's panel classes (XDefs), each a generated file of its own: its path, by class. */
+export const xdefs = new Map<string, string>();
+
+for (const path of files.keys()) {
+  const name = path.match(/^(?:Lua|DLC\/[^/]+\/Code)\/XDef\/(\w+)\.generated\.lua$/)?.[1];
+
+  if (!name) {
+    continue;
+  }
+
+  // A second file would hide the first from every check.
+  if (xdefs.has(name)) {
+    throw new Error(
+      `two files define the panel class ${name}, ${xdefs.get(name)} and ${path}: xdefs ` +
+        '(tools/game-source.ts) keeps one file per class, so give it both',
+    );
+  }
+
+  xdefs.set(name, path);
+}
+
+// Each class's parents, from every `DefineClass.name = { __parents = { ... } }` of the game.
+const parents = new Map<string, string[]>();
+
+for (const text of files.values()) {
+  for (const match of text.matchAll(/DefineClass\.(\w+)\s*=\s*\{\s*__parents\s*=\s*\{([^}]*)\}/g)) {
+    parents.set(match[1]!, [...match[2]!.matchAll(/"(\w+)"/g)].map(m => m[1]!));
+  }
+}
+
+/** Whether the game's class name is base or built from it. */
+export function isKind(name: string, base: string): boolean {
+  return name === base || (parents.get(name) ?? []).some(parent => isKind(parent, base));
 }
 
 const definitions = new Map<string, string[][]>();

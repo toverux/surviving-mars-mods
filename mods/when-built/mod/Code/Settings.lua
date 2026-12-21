@@ -1,7 +1,15 @@
--- When Built: the settings, one entry per copy_params key, in panel order:
+-- When Built: the settings, one entry per copy_params key, in the order the game's building panel
+-- (ipBuilding) creates their controls, which orders its strip's buttons and its sections alike.
+-- checks/order.ts pins it. A site's panel shows the settings with a strip button first, then the
+-- others, each group in this order; the building takes them all in this order.
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
 --   class     the buildings that have it; except, the classes among them that do not; when(view,
 --             class) narrows it.
+--   strip     where the game shows it as a button of its panel's top strip: the panel class
+--             (Lua/XDef) creating that button, or several, each for its buildings; true for the
+--             mod's own button, which comes first.
+--   section   the same for a section or row under the strip. A setting the game shows in both
+--             places names both; a key another row edits, neither.
 --   row       the row builder, or none for a key another row edits.
 --   values    the cycle of values a click steps through (default: booleans).
 --   valid     valid(value): whether a stored value is one it takes, when values does not say.
@@ -187,6 +195,7 @@ local function Settings()
     {
       key = "notify",
       class = "Building",
+      strip = true,
       row = M.NotifyRow,
       gather = false,
       whole = true,
@@ -199,579 +208,12 @@ local function Settings()
         return not NotificationPresets[M.NOTIFICATION] and "no notification preset"
       end,
     },
-    {
-      key = "priority",
-      class = "Building",
-      apply = false,
-      row = M.PriorityRow,
-      needs = { "GetUIPriority" },
-      when = function(view)
-        return view.prio_button
-      end,
-      values = PRIORITIES,
-    },
-    {
-      key = "ui_working",
-      class = "Building",
-      apply = false,
-      row = M.ButtonRow,
-      when = function(view)
-        return view.on_off_button
-      end,
-      toggle = "ToggleWorking",
-      needs = { "ToggleWorking_Update" },
-      button = {
-        title = T(627191661712), -- Turn On/Off
-        status = "UIWorkingStatus",
-        text = T(382329017655), -- Turn On/Off rollover, with its status
-      },
-    },
-    {
-      key = "working",
-      class = "Building",
-      apply = false, -- What working-dependent getters read.
-      initial = function(view)
-        return view.ui_working
-      end,
-    },
-    {
-      key = "specialist_enforce_mode",
-      class = "Workplace",
-      row = M.ButtonRow,
-      when = function(view)
-        return view.max_workers > 0
-      end,
-      toggle = "ToggleSpecialistEnforce",
-      needs = { "ToggleSpecialistEnforce_Update" },
-      button = { class = "sectionWorkplace" },
-    },
-    {
-      key = "filter_residents",
-      class = "HotelBase",
-      row = M.ButtonRow,
-      values = { "Everyone", "Tourists" },
-      toggle = "ToggleTouristOnly",
-      needs = { "ToggleTouristOnly_Update" },
-      button = {
-        title = T(129927784288), -- Tourist Restrictions On/Off
-        status = "UITouristOnlyStatus",
-        text = T(178777171911), -- Tourist Restrictions rollover, with its status
-      },
-    },
-    {
-      key = "transport_mode",
-      class = "ShuttleHubBase",
-      apply = false,
-      row = M.ButtonRow,
-      broadcast = false,
-      values = { "all", "cargo", "people" },
-      toggle = "ToggleTransportMode",
-      needs = { "ToggleTransportMode_Update" },
-      button = {
-        title = T(11423), -- Toggle Transport Mode
-        status = "UITransportModeCurrentStatus",
-        text = T(11499), -- Transport Mode rollover, with its status
-      },
-    },
-    {
-      key = "opened",
-      class = "StirlingGeneratorBase",
-      row = M.ButtonRow,
-      toggle = "ToggleOpenedState",
-      button = { class = "customStirlingGenerator", status = "UIOpenStatus" },
-    },
-    -- MechanizedDepot keeps this on a stockpile it creates in Init, out of a View's reach.
-    {
-      key = "user_include_in_lrt",
-      class = { "StorageDepot", "Elevator" },
-      row = M.ButtonRow,
-      set = "SetLRTService",
-      toggle = "ToggleLRTService",
-      needs = { "ToggleLRTService_Update" },
-      button = {
-        title = T(11254), -- Shuttle Access
-        text = T(11233), -- Shuttle Access rollover, with its status
-      },
-    },
-    {
-      key = "storage_mode",
-      class = "MechanizedDepot",
-      row = M.StorageModeRow,
-      values = { "store", "stockpile", "remove" },
-      get = "GetStorageMode",
-      set = "SetStorageMode",
-      needs = { "GetResAcceptIcon", "ResourceRolloverText" },
-      initial = function(view, class)
-        return class.GetStorageMode(view)
-      end,
-    },
-    -- The dome's Filter by Traits: the game's sparse map { trait_id = state }, a state among
-    -- TraitFilterState's but Neutral, which the game never stores. The dialog is the game's, with
-    -- the site as its dome (TraitsFilterRow).
-    -- The game has no Ctrl+click on its filter: the broadcast is the user's decision, setting a
-    -- filter on every Dome site at once. Keep it.
-    {
-      key = "traits_filter",
-      class = "Dome",
-      row = M.TraitsFilterRow,
-      when = LifeSupport,
-      broadcast = "DomeBuildings",
-      needs = { "ApplyTraitsFilter" },
-      -- No site's dialog opens without the guard keeping it from the Command Center (Hooks.lua).
-      check = function()
-        if not M.TRAITS_GUARD then
-          return "no guard on a trait's double-click"
-        end
-
-        return MissingGlobal {
-          "TraitFilterState",
-          "TraitPresets",
-          "DomeTraitsCameraParams",
-          "HintTrigger",
-          "GetCargoSumTitle",
-          "TraitsObject",
-        } or not g_Classes.DomeTraits and "no DomeTraits"
-      end,
-      -- Shape only: one stale trait id must not void the whole filter.
-      valid = function(value)
-        if type(value) ~= "table" then
-          return false
-        end
-
-        local states = {}
-        for name, state in pairs(TraitFilterState) do
-          states[state] = name ~= "Neutral"
-        end
-
-        for id, state in pairs(value) do
-          if type(id) ~= "string" or not states[state] then
-            return false
-          end
-        end
-
-        return true
-      end,
-      initial = function() -- Community:Init.
-        return {}
-      end,
-      -- A copy, as the game edits a dome's table in place on a category's APPLY. Then the game's
-      -- step after every write (TraitsObject:ApplyDomeFilter): residents the filter scores 0 or
-      -- below choose a dome again.
-      apply = function(bld, value)
-        local filter, dropped = {}, {}
-        for id, state in sorted_pairs(value) do
-          if TraitPresets[id] then
-            filter[id] = state
-          else
-            dropped[#dropped + 1] = id
-          end
-        end
-
-        bld.traits_filter = filter
-        bld:ApplyTraitsFilter()
-
-        if #dropped > 0 then
-          return "dropped " .. table.concat(dropped, " ")
-        end
-      end,
-    },
-    {
-      key = "birth_policy",
-      class = "Dome",
-      row = M.PolicyRow,
-      when = LifeSupport,
-      broadcast = "DomeBuildings",
-      values = BIRTH_POLICIES,
-      toggle = "CycleBirthPolicy",
-      title = T(8728), -- Birth Control Policy
-      looks = {
-        [BirthPolicy.Enabled] = {
-          "birth_on.png",
-          "ip_sections_on.png",
-          T(8726), -- Births are allowed
-          "green",
-          T(8729), -- Birth Control Policy rollover, births allowed
-        },
-        [BirthPolicy.Limited] = {
-          "birth_limit.png",
-          "ip_sections_limit.png",
-          T(13754), -- Births are forbidden when full
-          "yellow",
-          T {
-            13763, -- Birth Control Policy rollover, with its status
-            -- What GetBirthDomeStatusText says of a Dome with free living space, as a new one has.
-            BirthDomeStatusText = T(13740), -- Status: births allowed, free living space
-          },
-        },
-        [BirthPolicy.Forbidden] = {
-          "birth_off.png",
-          "ip_sections_off.png",
-          T(8727), -- Births are forbidden
-          "red",
-          T(8732), -- Birth Control Policy rollover, births forbidden
-        },
-      },
-    },
-    {
-      key = "accept_colonists",
-      class = "Dome",
-      row = M.PolicyRow,
-      when = LifeSupport,
-      broadcast = "DomeBuildings",
-      toggle = "ToggleAcceptColonists",
-      title = T(364), -- Immigration Policy
-      looks = {
-        [true] = {
-          "accept_colonists_on.png",
-          "ip_sections_on.png",
-          T(8735), -- Accepts Colonists
-          "green",
-          T(7660), -- Immigration Policy rollover, accepting Colonists
-        },
-        [false] = {
-          "accept_colonists_off.png",
-          "ip_sections_off.png",
-          T(8736), -- Quarantined
-          "red",
-          T(365), -- Immigration Policy rollover, quarantined
-        },
-      },
-    },
-    {
-      key = "allow_work_in_connected",
-      class = "Dome",
-      row = M.PolicyRow,
-      when = LifeSupport,
-      broadcast = "DomeBuildings",
-      toggle = "ToggleWorkInConnected",
-      needs = { "GetUIWorkInConnectedText", "GetUIWorkInConnected" },
-      title = WorkInConnected,
-      looks = {
-        [true] = {
-          "work_in_connected_domes_on.png",
-          "ip_sections_on.png",
-          WorkInConnected,
-          "green",
-          WorkInConnectedRollover,
-        },
-        [false] = {
-          "work_in_connected_domes_off.png",
-          "ip_sections_off.png",
-          WorkInConnected,
-          "red",
-          WorkInConnectedRollover,
-        },
-      },
-    },
-    {
-      key = "allow_service_in_connected",
-      class = "Dome",
-      row = M.PolicyRow,
-      when = LifeSupport,
-      broadcast = "DomeBuildings",
-      toggle = "ToggleServiceInConnected",
-      shows = "AllowsServiceFromConnected",
-      -- sectionDome's hint, blank under the law that forbids services in connected Domes.
-      overridden = function()
-        return ActiveLaws.Policy_Services_DomeFocused
-      end,
-      needs = { "GetUIServiceInConnectedText", "GetUIServiceInConnected" },
-      title = ServiceInConnected,
-      looks = {
-        [true] = {
-          "service_in_connected_domes_on.png",
-          "ip_sections_on.png",
-          ServiceInConnected,
-          "green",
-          ServiceInConnectedRollover,
-        },
-        [false] = {
-          "service_in_connected_domes_off.png",
-          "ip_sections_off.png",
-          ServiceInConnected,
-          "red",
-          ServiceInConnectedRollover,
-        },
-      },
-    },
-    {
-      key = "trait1",
-      class = SCHOOLS,
-      row = M.TraitRows,
-      needs = { "GetInfopanelSelectorItems", "SetTrait" },
-    },
-    { key = "trait2", class = SCHOOLS },
-    { key = "trait3", class = SCHOOLS },
-    {
-      key = "selected_crop",
-      class = "FarmBase",
-      row = M.CropRows,
-      when = function(view)
-        return view:ShowCropSelector()
-      end,
-      needs = {
-        "ShowCropSelector",
-        "GetCropsAvailable",
-        "GetInfopanelSelectorItems",
-        "GetCrop",
-        "GetTextSelectNewCrop",
-        "GetTextSelectNewCropRolloverHint",
-        "GetTextSelectNewCropRolloverHintGamepad",
-        "GetTextNoCropRollover",
-        "SetCrop",
-      },
-      initial = function(view) -- FarmBase:GameInit plants the first available crop.
-        for _, crop_id in ipairs(view:GetCropsAvailable()) do
-          if IsCropAvailable(crop_id) then
-            return { crop_id }
-          end
-        end
-        return {}
-      end,
-      apply = function(bld, value)
-        for slot = 1, M.CROP_SLOTS do
-          bld:SetCrop(slot, value[slot] or false)
-        end
-      end,
-    },
-    {
-      key = "selected_recipes",
-      class = "RecipeProductionBuilding",
-      row = M.RecipeRows,
-      needs = {
-        "GetRecipes",
-        "GetInfopanelSelectorItems",
-        "SetRecipeAtSlot",
-        "GetRecipeOutputAmount",
-        "GetStoredResourceAmount",
-      },
-      initial = function(view) -- RecipeProductionBuilding:GameInit.
-        for slot, slot_def in ipairs(view.RecipeSlots) do
-          local recipes = view:GetRecipes(slot_def.id)
-          if recipes and next(recipes) then
-            return { [slot] = recipes[1].id }
-          end
-        end
-        return {}
-      end,
-      apply = function(bld, value)
-        for slot = 1, #bld.RecipeSlots do
-          bld:SetRecipeAtSlot(slot, value[slot] or false)
-        end
-      end,
-    },
-    {
-      key = "training_policy",
-      class = "MartianUniversityBase",
-      row = M.PolicyRow,
-      values = { "auto train", "train as needed" },
-      toggle = "CycleTrainPolicy",
-      title = T(277137283475), -- Training Mode
-      looks = {
-        ["auto train"] = {
-          "train.png",
-          "ip_sections_on.png",
-          T(897843150643), -- Train specialists continuously
-          "green",
-          TrainingRollover(T(188710739870)), -- Train specialists continuously
-        },
-        ["train as needed"] = {
-          "train_as_needed.png",
-          "ip_sections_limit.png",
-          T(657118553938), -- Train specialists when needed
-          "yellow",
-          TrainingRollover(T(957753052402)), -- Train specialists when needed
-        },
-      },
-    },
-    {
-      key = "specialization",
-      class = "MartianUniversityBase",
-      row = M.SpecializationRow,
-      set = "SetTrainedSpecialization",
-      needs = { "GetInfopanelSelectorItems", "GetSpecialization" },
-    },
-    {
-      key = "closed_residence_slots",
-      class = "Residence",
-      apply = false,
-      row = M.ResidenceSection,
-      when = function(view)
-        return view.capacity > 0
-      end,
-    },
-    {
-      key = "overtime",
-      class = "Workplace",
-      row = M.OvertimeRow,
-      when = function(view)
-        return view.max_workers > 0
-      end,
-      toggle = "ToggleOvertime",
-      needs = { "GetUIOvertimeText", "GetUIOvertimeForbiddenText" },
-    },
-    {
-      key = "closed_shifts",
-      class = "ShiftsBuilding",
-      apply = false,
-      row = M.ShiftRows,
-      needs = { "IsShiftEnabledByDefault", "GetUIWorkshiftsRollover" },
-      initial = function(view) -- ShiftsBuilding:GameInit.
-        local closed = {}
-        for shift = 1, view.max_shifts do
-          closed[shift] = not view:IsShiftEnabledByDefault(shift)
-            or view.active_shift > 0 and view.active_shift ~= shift
-        end
-        return closed
-      end,
-    },
-    -- Robots shifts (DLC alan); ShiftRows draws them. Without a Robotics Hub in range or the Full
-    -- Automation law, the game adjusts them on completion, as it does for a vanilla copy.
-    {
-      key = "robot_shifts",
-      class = "Workplace",
-      dlc = "alan",
-      apply = false,
-      needs = {
-        "CanUseRobots",
-        "GetWorkshiftState",
-        "HasAnyRobotShift",
-        "HasShiftInState",
-        "IsRobotsOnly",
-        "GetEmptyRobotSlotProps",
-        "GetWorkshiftUIRow",
-      },
-      initial = function(view)
-        return {}
-      end,
-    },
-    {
-      key = "closed_robot_slots",
-      class = "Workplace",
-      dlc = "alan",
-      apply = false,
-      initial = function(view)
-        return {}
-      end,
-    },
-    {
-      key = "closed_visitor_slots",
-      class = "TrainingBuilding",
-      needs = { "IsClosedShift", "ClosePositions" },
-      -- TrainingBuilding:CloseShift closes all of a closed shift's slots.
-      initial = function(view)
-        local closed = {}
-        for shift = 1, view.max_shifts do
-          if view.closed_shifts[shift] then
-            closed[shift] = view.max_visitors
-          end
-        end
-        return closed
-      end,
-      apply = function(bld, value)
-        for shift, closed in pairs(value) do
-          if closed > 0 and not bld:IsClosedShift(shift) then
-            bld:ClosePositions(shift, bld.max_visitors - closed + 1)
-          end
-        end
-      end,
-    },
-    {
-      key = "UIRange",
-      class = "UIRangeBuilding",
-      row = M.RangeSection,
-      needs = { "OnPreChangeRange", "OnPostChangeRange" },
-      range = function(view, class)
-        local meta = class:GetPropertyMetadata("UIRange")
-        return meta.min, meta.max
-      end,
-      -- A range outside the bounds has no slider (Core Heat Convector).
-      when = function(view, class)
-        local meta = class:GetPropertyMetadata("UIRange")
-        return meta
-          and meta.min < meta.max
-          and view.UIRange >= meta.min
-          and view.UIRange <= meta.max
-      end,
-      apply = function(bld, value) -- SetUIRange only acts on the selected building.
-        if value == bld.UIRange then
-          return
-        end
-        bld:OnPreChangeRange(value)
-        bld.UIRange = value
-        bld:OnPostChangeRange()
-      end,
-    },
-    {
-      key = "UIWorkRadius",
-      class = "DroneControl",
-      row = M.RangeSection,
-      when = function(view)
-        return view.show_service_area
-      end,
-      range = function(view)
-        return view.service_area_min, view.service_area_max
-      end,
-      initial = function(view, class) -- DroneHubBase:GameInit opens hubs at their maximum.
-        if IsKindOf(class, "DroneHubBase") then
-          return view.service_area_max
-        end
-      end,
-      set = "SetUIWorkRadius",
-      gather = function(bld)
-        return bld.work_radius
-      end,
-    }, -- UIWorkRadius is not saved.
-    -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
-    -- copy. Linked once built through the game's SetUplink, as the player's click would, with no
-    -- range check: the game keeps a link out of range and warns. A target gone, or a link that
-    -- would loop, leaves it unlinked. A target still a site is waited on: its handle goes to the
-    -- built extender's field of the same name, and it links when the target completes unless the
-    -- player linked it meanwhile; a target site completing first hands its new handle to the sites
-    -- waiting on it (Hooks.lua). A rebuild keeps it, and a waiting extender's rebuild still waits;
-    -- a Copy drops it at placement (Hooks.lua).
-    {
-      key = "uplink_handle",
-      class = "DroneHubExtenderBase",
-      row = M.UplinkRow,
-      broadcast = false,
-      toggle = "ToggleLinkInteractionMode",
-      -- What the game's link mode asks of its controlled unit, which the site answers with
-      -- (SITE_METHODS, Hooks.lua).
-      needs = {
-        "ToggleLinkInteractionMode_Update",
-        "SetUplink",
-        "CanBeControlled",
-        "SetInteractionState",
-        "OnInteractionModeChanged",
-        "GetCursor",
-        "ResolveObjAt",
-        "CanInteractWithObject",
-        "InteractWithObject",
-      },
-      check = function()
-        return MissingGlobal { "GetUnitControlDlg", "SelectionArrowAdd", "HandleToObject" }
-          or not g_Classes.sectionUplink and "no sectionUplink"
-          or g_Classes.DroneHubExtenderBase.uplink_handle ~= nil
-            and "DroneHubExtenderBase:uplink_handle is taken"
-      end,
-      valid = function(value)
-        return type(value) == "number"
-      end,
-      apply = function(bld, value)
-        return M.LinkUplink(bld, M.UplinkTarget(value))
-      end,
-      gather = function(bld)
-        return IsValid(bld.uplink) and bld.uplink.handle
-          or not bld.uplink and bld.uplink_handle
-          or nil
-      end,
-    },
     -- Upgrades to start once built, { [upgrade_id] = true }: a key of the mod's own, as upgrades
     -- would shadow the template's list on the View, and an intent no building field holds.
     {
       key = "queued_upgrades",
       class = "Building",
+      section = "sectionUpgrades",
       row = M.UpgradeRows,
       needs = {
         "ConstructUpgrade",
@@ -839,12 +281,408 @@ local function Settings()
         return next(queued) and queued or nil
       end,
     },
-    -- Last, as the game's storage section follows its upgrades. The game applies both keys and
-    -- copies them; the mechanized depots keep their storage_mode setting, the stations theirs.
+    {
+      key = "UIWorkRadius",
+      class = "DroneControl",
+      section = "sectionServiceArea",
+      row = M.RangeSection,
+      when = function(view)
+        return view.show_service_area
+      end,
+      range = function(view)
+        return view.service_area_min, view.service_area_max
+      end,
+      initial = function(view, class) -- DroneHubBase:GameInit opens hubs at their maximum.
+        if IsKindOf(class, "DroneHubBase") then
+          return view.service_area_max
+        end
+      end,
+      set = "SetUIWorkRadius",
+      gather = function(bld)
+        return bld.work_radius
+      end,
+    }, -- UIWorkRadius is not saved.
+    -- The dome's Filter by Traits: the game's sparse map { trait_id = state }, a state among
+    -- TraitFilterState's but Neutral, which the game never stores. The dialog is the game's, with
+    -- the site as its dome (TraitsFilter.lua).
+    -- The game has no Ctrl+click on its filter: the broadcast is the user's decision, setting a
+    -- filter on every Dome site at once. Keep it.
+    {
+      key = "traits_filter",
+      class = "Dome",
+      strip = "sectionDome",
+      row = M.TraitsFilterRow,
+      when = LifeSupport,
+      broadcast = "DomeBuildings",
+      needs = { "ApplyTraitsFilter" },
+      -- No site's dialog opens without the guard keeping it from the Command Center (Hooks.lua).
+      check = function()
+        if not M.TRAITS_GUARD then
+          return "no guard on a trait's double-click"
+        end
+
+        return MissingGlobal {
+          "TraitFilterState",
+          "TraitPresets",
+          "DomeTraitsCameraParams",
+          "HintTrigger",
+          "GetCargoSumTitle",
+          "TraitsObject",
+        } or not g_Classes.DomeTraits and "no DomeTraits"
+      end,
+      -- Shape only: one stale trait id must not void the whole filter.
+      valid = function(value)
+        if type(value) ~= "table" then
+          return false
+        end
+
+        local states = {}
+        for name, state in pairs(TraitFilterState) do
+          states[state] = name ~= "Neutral"
+        end
+
+        for id, state in pairs(value) do
+          if type(id) ~= "string" or not states[state] then
+            return false
+          end
+        end
+
+        return true
+      end,
+      initial = function() -- Community:Init.
+        return {}
+      end,
+      -- A copy, as the game edits a dome's table in place on a category's APPLY. Then the game's
+      -- step after every write (TraitsObject:ApplyDomeFilter): residents the filter scores 0 or
+      -- below choose a dome again.
+      apply = function(bld, value)
+        local filter, dropped = {}, {}
+        for id, state in sorted_pairs(value) do
+          if TraitPresets[id] then
+            filter[id] = state
+          else
+            dropped[#dropped + 1] = id
+          end
+        end
+
+        bld.traits_filter = filter
+        bld:ApplyTraitsFilter()
+
+        if #dropped > 0 then
+          return "dropped " .. table.concat(dropped, " ")
+        end
+      end,
+    },
+    {
+      key = "birth_policy",
+      class = "Dome",
+      section = "sectionDome",
+      row = M.PolicyRow,
+      when = LifeSupport,
+      broadcast = "DomeBuildings",
+      values = BIRTH_POLICIES,
+      toggle = "CycleBirthPolicy",
+      title = T(8728), -- Birth Control Policy
+      looks = {
+        [BirthPolicy.Enabled] = {
+          "birth_on.png",
+          "ip_sections_on.png",
+          T(8726), -- Births are allowed
+          "green",
+          T(8729), -- Birth Control Policy rollover, births allowed
+        },
+        [BirthPolicy.Limited] = {
+          "birth_limit.png",
+          "ip_sections_limit.png",
+          T(13754), -- Births are forbidden when full
+          "yellow",
+          T {
+            13763, -- Birth Control Policy rollover, with its status
+            -- What GetBirthDomeStatusText says of a Dome with free living space, as a new one has.
+            BirthDomeStatusText = T(13740), -- Status: births allowed, free living space
+          },
+        },
+        [BirthPolicy.Forbidden] = {
+          "birth_off.png",
+          "ip_sections_off.png",
+          T(8727), -- Births are forbidden
+          "red",
+          T(8732), -- Birth Control Policy rollover, births forbidden
+        },
+      },
+    },
+    {
+      key = "allow_work_in_connected",
+      class = "Dome",
+      section = "sectionDome",
+      row = M.PolicyRow,
+      when = LifeSupport,
+      broadcast = "DomeBuildings",
+      toggle = "ToggleWorkInConnected",
+      needs = { "GetUIWorkInConnectedText", "GetUIWorkInConnected" },
+      title = WorkInConnected,
+      looks = {
+        [true] = {
+          "work_in_connected_domes_on.png",
+          "ip_sections_on.png",
+          WorkInConnected,
+          "green",
+          WorkInConnectedRollover,
+        },
+        [false] = {
+          "work_in_connected_domes_off.png",
+          "ip_sections_off.png",
+          WorkInConnected,
+          "red",
+          WorkInConnectedRollover,
+        },
+      },
+    },
+    {
+      key = "allow_service_in_connected",
+      class = "Dome",
+      section = "sectionDome",
+      row = M.PolicyRow,
+      when = LifeSupport,
+      broadcast = "DomeBuildings",
+      toggle = "ToggleServiceInConnected",
+      shows = "AllowsServiceFromConnected",
+      -- sectionDome's hint, blank under the law that forbids services in connected Domes.
+      overridden = function()
+        return ActiveLaws.Policy_Services_DomeFocused
+      end,
+      needs = { "GetUIServiceInConnectedText", "GetUIServiceInConnected" },
+      title = ServiceInConnected,
+      looks = {
+        [true] = {
+          "service_in_connected_domes_on.png",
+          "ip_sections_on.png",
+          ServiceInConnected,
+          "green",
+          ServiceInConnectedRollover,
+        },
+        [false] = {
+          "service_in_connected_domes_off.png",
+          "ip_sections_off.png",
+          ServiceInConnected,
+          "red",
+          ServiceInConnectedRollover,
+        },
+      },
+    },
+    {
+      key = "accept_colonists",
+      class = "Dome",
+      section = "sectionDome",
+      row = M.PolicyRow,
+      when = LifeSupport,
+      broadcast = "DomeBuildings",
+      toggle = "ToggleAcceptColonists",
+      title = T(364), -- Immigration Policy
+      looks = {
+        [true] = {
+          "accept_colonists_on.png",
+          "ip_sections_on.png",
+          T(8735), -- Accepts Colonists
+          "green",
+          T(7660), -- Immigration Policy rollover, accepting Colonists
+        },
+        [false] = {
+          "accept_colonists_off.png",
+          "ip_sections_off.png",
+          T(8736), -- Quarantined
+          "red",
+          T(365), -- Immigration Policy rollover, quarantined
+        },
+      },
+    },
+    {
+      key = "selected_crop",
+      class = "FarmBase",
+      section = "sectionCrop",
+      row = M.CropRows,
+      when = function(view)
+        return view:ShowCropSelector()
+      end,
+      needs = {
+        "ShowCropSelector",
+        "GetCropsAvailable",
+        "GetInfopanelSelectorItems",
+        "GetCrop",
+        "GetTextSelectNewCrop",
+        "GetTextSelectNewCropRolloverHint",
+        "GetTextSelectNewCropRolloverHintGamepad",
+        "GetTextNoCropRollover",
+        "SetCrop",
+      },
+      initial = function(view) -- FarmBase:GameInit plants the first available crop.
+        for _, crop_id in ipairs(view:GetCropsAvailable()) do
+          if IsCropAvailable(crop_id) then
+            return { crop_id }
+          end
+        end
+        return {}
+      end,
+      apply = function(bld, value)
+        for slot = 1, M.CROP_SLOTS do
+          bld:SetCrop(slot, value[slot] or false)
+        end
+      end,
+    },
+    {
+      key = "selected_recipes",
+      class = "RecipeProductionBuilding",
+      section = "sectionRecipeProductionBuilding",
+      row = M.RecipeRows,
+      needs = {
+        "GetRecipes",
+        "GetInfopanelSelectorItems",
+        "SetRecipeAtSlot",
+        "GetRecipeOutputAmount",
+        "GetStoredResourceAmount",
+      },
+      initial = function(view) -- RecipeProductionBuilding:GameInit.
+        for slot, slot_def in ipairs(view.RecipeSlots) do
+          local recipes = view:GetRecipes(slot_def.id)
+          if recipes and next(recipes) then
+            return { [slot] = recipes[1].id }
+          end
+        end
+        return {}
+      end,
+      apply = function(bld, value)
+        for slot = 1, #bld.RecipeSlots do
+          bld:SetRecipeAtSlot(slot, value[slot] or false)
+        end
+      end,
+    },
+    {
+      key = "UIRange",
+      class = "UIRangeBuilding",
+      section = {
+        "sectionVegetationPlant",
+        "customTriboelectricScrubber",
+        "customSubsurfaceHeater",
+      },
+      row = M.RangeSection,
+      needs = { "OnPreChangeRange", "OnPostChangeRange" },
+      range = function(view, class)
+        local meta = class:GetPropertyMetadata("UIRange")
+        return meta.min, meta.max
+      end,
+      -- A range outside the bounds has no slider (Core Heat Convector).
+      when = function(view, class)
+        local meta = class:GetPropertyMetadata("UIRange")
+        return meta
+          and meta.min < meta.max
+          and view.UIRange >= meta.min
+          and view.UIRange <= meta.max
+      end,
+      apply = function(bld, value) -- SetUIRange only acts on the selected building.
+        if value == bld.UIRange then
+          return
+        end
+        bld:OnPreChangeRange(value)
+        bld.UIRange = value
+        bld:OnPostChangeRange()
+      end,
+    },
+    {
+      key = "opened",
+      class = "StirlingGeneratorBase",
+      strip = "customStirlingGenerator",
+      row = M.ButtonRow,
+      toggle = "ToggleOpenedState",
+      button = { class = "customStirlingGenerator", status = "UIOpenStatus" },
+    },
+    {
+      key = "transport_mode",
+      class = "ShuttleHubBase",
+      strip = { "customShuttleHub", "customJumperShuttleHub" },
+      apply = false,
+      row = M.ButtonRow,
+      broadcast = false,
+      values = { "all", "cargo", "people" },
+      toggle = "ToggleTransportMode",
+      needs = { "ToggleTransportMode_Update" },
+      button = {
+        title = T(11423), -- Toggle Transport Mode
+        status = "UITransportModeCurrentStatus",
+        text = T(11499), -- Transport Mode rollover, with its status
+      },
+    },
+    {
+      key = "training_policy",
+      class = "MartianUniversityBase",
+      section = "customMartianUniversity",
+      row = M.PolicyRow,
+      values = { "auto train", "train as needed" },
+      toggle = "CycleTrainPolicy",
+      title = T(277137283475), -- Training Mode
+      looks = {
+        ["auto train"] = {
+          "train.png",
+          "ip_sections_on.png",
+          T(897843150643), -- Train specialists continuously
+          "green",
+          TrainingRollover(T(188710739870)), -- Train specialists continuously
+        },
+        ["train as needed"] = {
+          "train_as_needed.png",
+          "ip_sections_limit.png",
+          T(657118553938), -- Train specialists when needed
+          "yellow",
+          TrainingRollover(T(957753052402)), -- Train specialists when needed
+        },
+      },
+    },
+    {
+      key = "specialization",
+      class = "MartianUniversityBase",
+      section = "customMartianUniversity",
+      row = M.SpecializationRow,
+      set = "SetTrainedSpecialization",
+      needs = { "GetInfopanelSelectorItems", "GetSpecialization" },
+    },
+    {
+      key = "trait1",
+      class = SCHOOLS,
+      section = "sectionTraits",
+      row = M.TraitRows,
+      needs = { "GetInfopanelSelectorItems", "SetTrait" },
+    },
+    { key = "trait2", class = SCHOOLS },
+    { key = "trait3", class = SCHOOLS },
+    {
+      key = "closed_residence_slots",
+      class = "Residence",
+      section = "sectionResidence",
+      apply = false,
+      row = M.ResidenceSection,
+      when = function(view)
+        return view.capacity > 0
+      end,
+    },
+    {
+      key = "storage_mode",
+      class = "MechanizedDepot",
+      section = "sectionMultiResourceStorage",
+      row = M.StorageModeRow,
+      values = { "store", "stockpile", "remove" },
+      get = "GetStorageMode",
+      set = "SetStorageMode",
+      needs = { "GetResAcceptIcon", "ResourceRolloverText" },
+      initial = function(view, class)
+        return class.GetStorageMode(view)
+      end,
+    },
+    -- The game applies both keys and copies them; the mechanized depots keep their storage_mode
+    -- setting, the stations theirs.
     {
       key = "storage_modes",
       class = { "UniversalStorageDepotBase", "MultiResourceDepotBase", "WasteRockDumpSite" },
       except = "Station",
+      section = "sectionMultiResourceStorage",
       row = M.ResourceRows,
       -- ipWasteRockSite draws the dump's rows with no condition.
       when = function(view, class)
@@ -920,6 +758,7 @@ local function Settings()
     {
       key = "transport_states",
       class = "Station",
+      section = "sectionMultiResourceStorage",
       row = M.ResourceRows,
       broadcast = { class = "Station" },
       when = function(view)
@@ -1008,6 +847,208 @@ local function Settings()
 
         return next(states) and states or nil
       end,
+    },
+    {
+      key = "overtime",
+      class = "Workplace",
+      section = "sectionWorkshifts",
+      row = M.OvertimeRow,
+      when = function(view)
+        return view.max_workers > 0
+      end,
+      toggle = "ToggleOvertime",
+      needs = { "GetUIOvertimeText", "GetUIOvertimeForbiddenText" },
+    },
+    {
+      key = "closed_shifts",
+      class = "ShiftsBuilding",
+      section = "sectionWorkshiftsRow",
+      apply = false,
+      row = M.ShiftRows,
+      needs = { "IsShiftEnabledByDefault", "GetUIWorkshiftsRollover" },
+      initial = function(view) -- ShiftsBuilding:GameInit.
+        local closed = {}
+        for shift = 1, view.max_shifts do
+          closed[shift] = not view:IsShiftEnabledByDefault(shift)
+            or view.active_shift > 0 and view.active_shift ~= shift
+        end
+        return closed
+      end,
+    },
+    -- Robots shifts (DLC alan); ShiftRows draws them. Without a Robotics Hub in range or the Full
+    -- Automation law, the game adjusts them on completion, as it does for a vanilla copy.
+    {
+      key = "robot_shifts",
+      class = "Workplace",
+      dlc = "alan",
+      apply = false,
+      needs = {
+        "CanUseRobots",
+        "GetWorkshiftState",
+        "HasAnyRobotShift",
+        "HasShiftInState",
+        "IsRobotsOnly",
+        "GetEmptyRobotSlotProps",
+        "GetWorkshiftUIRow",
+      },
+      initial = function(view)
+        return {}
+      end,
+    },
+    {
+      key = "closed_robot_slots",
+      class = "Workplace",
+      dlc = "alan",
+      apply = false,
+      initial = function(view)
+        return {}
+      end,
+    },
+    {
+      key = "closed_visitor_slots",
+      class = "TrainingBuilding",
+      needs = { "IsClosedShift", "ClosePositions" },
+      -- TrainingBuilding:CloseShift closes all of a closed shift's slots.
+      initial = function(view)
+        local closed = {}
+        for shift = 1, view.max_shifts do
+          if view.closed_shifts[shift] then
+            closed[shift] = view.max_visitors
+          end
+        end
+        return closed
+      end,
+      apply = function(bld, value)
+        for shift, closed in pairs(value) do
+          if closed > 0 and not bld:IsClosedShift(shift) then
+            bld:ClosePositions(shift, bld.max_visitors - closed + 1)
+          end
+        end
+      end,
+    },
+    -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
+    -- copy. Linked once built through the game's SetUplink, as the player's click would, with no
+    -- range check: the game keeps a link out of range and warns. A target gone, or a link that
+    -- would loop, leaves it unlinked. A target still a site is waited on: its handle goes to the
+    -- built extender's field of the same name, and it links when the target completes unless the
+    -- player linked it meanwhile; a target site completing first hands its new handle to the sites
+    -- waiting on it (Hooks.lua). A rebuild keeps it, and a waiting extender's rebuild still waits;
+    -- a Copy drops it at placement (Hooks.lua).
+    {
+      key = "uplink_handle",
+      class = "DroneHubExtenderBase",
+      strip = "customDroneHubExtender",
+      section = "sectionUplink",
+      row = M.UplinkRow,
+      broadcast = false,
+      toggle = "ToggleLinkInteractionMode",
+      -- What the game's link mode asks of its controlled unit, which the site answers with
+      -- (SITE_METHODS, Hooks.lua).
+      needs = {
+        "ToggleLinkInteractionMode_Update",
+        "SetUplink",
+        "CanBeControlled",
+        "SetInteractionState",
+        "OnInteractionModeChanged",
+        "GetCursor",
+        "ResolveObjAt",
+        "CanInteractWithObject",
+        "InteractWithObject",
+      },
+      check = function()
+        return MissingGlobal { "GetUnitControlDlg", "SelectionArrowAdd", "HandleToObject" }
+          or not g_Classes.sectionUplink and "no sectionUplink"
+          or g_Classes.DroneHubExtenderBase.uplink_handle ~= nil
+            and "DroneHubExtenderBase:uplink_handle is taken"
+      end,
+      valid = function(value)
+        return type(value) == "number"
+      end,
+      apply = function(bld, value)
+        return M.LinkUplink(bld, M.UplinkTarget(value))
+      end,
+      gather = function(bld)
+        return IsValid(bld.uplink) and bld.uplink.handle
+          or not bld.uplink and bld.uplink_handle
+          or nil
+      end,
+    },
+    {
+      key = "priority",
+      class = "Building",
+      strip = "ipBuilding",
+      apply = false,
+      row = M.PriorityRow,
+      needs = { "GetUIPriority" },
+      when = function(view)
+        return view.prio_button
+      end,
+      values = PRIORITIES,
+    },
+    {
+      key = "ui_working",
+      class = "Building",
+      strip = "ipBuilding",
+      apply = false,
+      row = M.ButtonRow,
+      when = function(view)
+        return view.on_off_button
+      end,
+      toggle = "ToggleWorking",
+      needs = { "ToggleWorking_Update" },
+      button = {
+        title = T(627191661712), -- Turn On/Off
+        status = "UIWorkingStatus",
+        text = T(382329017655), -- Turn On/Off rollover, with its status
+      },
+    },
+    {
+      key = "working",
+      class = "Building",
+      apply = false, -- What working-dependent getters read.
+      initial = function(view)
+        return view.ui_working
+      end,
+    },
+    {
+      key = "filter_residents",
+      class = "HotelBase",
+      strip = "ipBuilding",
+      row = M.ButtonRow,
+      values = { "Everyone", "Tourists" },
+      toggle = "ToggleTouristOnly",
+      needs = { "ToggleTouristOnly_Update" },
+      button = {
+        title = T(129927784288), -- Tourist Restrictions On/Off
+        status = "UITouristOnlyStatus",
+        text = T(178777171911), -- Tourist Restrictions rollover, with its status
+      },
+    },
+    {
+      key = "specialist_enforce_mode",
+      class = "Workplace",
+      strip = "sectionWorkplace",
+      row = M.ButtonRow,
+      when = function(view)
+        return view.max_workers > 0
+      end,
+      toggle = "ToggleSpecialistEnforce",
+      needs = { "ToggleSpecialistEnforce_Update" },
+      button = { class = "sectionWorkplace" },
+    },
+    -- MechanizedDepot keeps this on a stockpile it creates in Init, out of a View's reach.
+    {
+      key = "user_include_in_lrt",
+      class = { "StorageDepot", "Elevator" },
+      strip = "ipBuilding",
+      row = M.ButtonRow,
+      set = "SetLRTService",
+      toggle = "ToggleLRTService",
+      needs = { "ToggleLRTService_Update" },
+      button = {
+        title = T(11254), -- Shuttle Access
+        text = T(11233), -- Shuttle Access rollover, with its status
+      },
     },
   }
 end

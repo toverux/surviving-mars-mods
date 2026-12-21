@@ -50,6 +50,34 @@ local function UnfilledTags(id, win)
   return found
 end
 
+-- What the finished building's panel shows, read off the game: Notify first, the buttons of its
+-- strip from the left, then the sections under it from the top. checks/order.ts pins the order for
+-- every building.
+local ORDERS = {
+  DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
+    .. "allow_service_in_connected accept_colonists",
+  DroneHubExtender = "notify uplink_handle priority ui_working",
+  Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
+  Hotel = "notify priority ui_working filter_residents closed_residence_slots",
+  MachinePartsFactory = "notify priority ui_working specialist_enforce_mode queued_upgrades "
+    .. "overtime closed_shifts",
+  MartianUniversity = "notify priority ui_working training_policy specialization closed_shifts",
+  ShuttleHub = "notify transport_mode priority ui_working",
+}
+
+-- The settings a When Built section shows, top to bottom, each once.
+local function Order(window)
+  local keys = {}
+
+  for _, control in ipairs(WhenBuiltPanel.Controls(window)) do
+    if control.WhenBuiltSetting ~= keys[#keys] then
+      keys[#keys + 1] = control.WhenBuiltSetting
+    end
+  end
+
+  return table.concat(keys, " ")
+end
+
 for id in sorted_pairs(BuildingTemplates) do
   local ok, site = pcall(PlaceConstructionSite, UICity, id, point(150000, 470000), 0)
   if ok and IsValid(site) then
@@ -57,21 +85,13 @@ for id in sorted_pairs(BuildingTemplates) do
 
     local _, class = WhenBuilt.View(site)
     local before = table.copy(WhenBuilt.failures)
-    local window = XWindow:new({}, terminal.desktop)
-    sectionConstructionSite.WhenBuiltAddSections(window, site)
+    local window = WhenBuiltPanel.Open(site)
 
     -- A range slider sits where its title says (a range outside its bounds gets no slider), and
-    -- every text fills its tags. The traits filter row is on the sites with the dome policy rows,
-    -- above them.
-    local rows, filter_at, immigration_at = 0, nil, nil
+    -- every text fills its tags.
     local function walk(win, section)
       if IsKindOf(win, "InfopanelSection") then
         section = win
-      end
-      if IsKindOf(win, "InfopanelActiveSection") then
-        rows = rows + 1
-        filter_at = TGetID(win:GetTitle()) == 362 and rows or filter_at -- Filter by Traits
-        immigration_at = TGetID(win:GetRolloverTitle()) == 364 and rows or immigration_at
       end
       if win.GetRolloverText then -- Sections, rows, slot icons.
         table.iappend(failures, UnfilledTags(id, win))
@@ -93,18 +113,25 @@ for id in sorted_pairs(BuildingTemplates) do
       end
     end
     walk(window)
+
+    -- A site with the dome's policies has its traits filter, and no other has.
+    local filter = WhenBuiltPanel.Control(window, "traits_filter") ~= nil
+    local immigration = WhenBuiltPanel.Control(window, "accept_colonists") ~= nil
+    local order = Order(window)
+
     window:delete()
     DoneObject(site)
 
-    if
-      (filter_at ~= nil) ~= (immigration_at ~= nil)
-      or filter_at and (filter_at > immigration_at or not IsKindOf(class, "Dome"))
-    then
+    if ORDERS[id] and order ~= ORDERS[id] then
+      failures[#failures + 1] = id .. ": shows " .. order .. ", want " .. ORDERS[id]
+    end
+
+    if filter ~= immigration or filter and not IsKindOf(class, "Dome") then
       failures[#failures + 1] = id
-        .. ": the Filter by Traits row is at "
-        .. tostring(filter_at)
-        .. ", Immigration at "
-        .. tostring(immigration_at)
+        .. ": Filter by Traits is "
+        .. (filter and "shown" or "missing")
+        .. ", Immigration "
+        .. (immigration and "shown" or "missing")
     end
 
     for context, n in pairs(WhenBuilt.failures) do
@@ -118,23 +145,12 @@ end
 -- The range slider: a controller's shoulder buttons step it (the game's own handler needs BindTo),
 -- the site's range preview follows it, and so does its rollover: the range the mod passes wins over
 -- the View's, which a drone hub reads from work_radius, a field the site does not store.
-for _, id in ipairs { "TriboelectricScrubber", "DroneHub" } do
+for id, key in sorted_pairs { TriboelectricScrubber = "UIRange", DroneHub = "UIWorkRadius" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
-  local window, slider, section = XWindow:new({}, terminal.desktop)
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
+  local window = WhenBuiltPanel.Open(site)
+  local section = WhenBuiltPanel.Control(window, key)
+  local slider = section and GetFirstChildOfKind(section.idContent, "InfopanelSlider")
 
-  local function walk(win, parent)
-    if IsKindOf(win, "InfopanelSection") then
-      parent = win
-    end
-    if IsKindOf(win, "InfopanelSlider") then
-      slider, section = win, parent
-    end
-    for _, child in ipairs(win) do
-      walk(child, parent)
-    end
-  end
-  walk(window)
   ShowObjHexRange(site)
 
   local before = slider and slider.Scroll
@@ -248,21 +264,10 @@ for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
   WhenBuilt.Params(site).ui_working = false
 
-  local window, text, gamepad = XWindow:new({}, terminal.desktop)
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-  local function walk(win)
-    if
-      IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle()) == 627191661712
-    then
-      text = TTranslate(win:GetRolloverText(), site)
-      gamepad = TTranslate(win:GetRolloverHintGamepad(), site)
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
-  end
-  walk(window)
+  local window = WhenBuiltPanel.Open(site)
+  local control = WhenBuiltPanel.Control(window, "ui_working")
+  local text = control and TTranslate(control:GetRolloverText(), site)
+  local gamepad = control and TTranslate(control:GetRolloverHintGamepad(), site)
 
   local status = TTranslate(WhenBuilt.View(site):GetUIWorkingStatus(), site)
   if not (text and text:find(status, 1, true)) then
@@ -278,17 +283,14 @@ for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   DoneObject(site)
 end
 
--- The resource rows of a When Built section, by resource.
-local function ResourceRowsOf(window)
+-- The rows of a When Built section for the setting key of a depot or a station, by resource, with
+-- their groups' titles, by group.
+local function ResourceRowsOf(window, key)
   local rows = {}
 
-  for _, win in ipairs(window) do
-    local title = IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetRolloverTitle())
-
-    for res, def in pairs(Resources) do
-      if title and title == TGetID(def.display_name) then
-        rows[res] = win
-      end
+  for _, control in ipairs(WhenBuiltPanel.Controls(window)) do
+    if control.WhenBuiltSetting == key and rawget(control, "WhenBuiltItem") then
+      rows[control.WhenBuiltItem] = control
     end
   end
 
@@ -308,11 +310,8 @@ for _, id in ipairs { "SmrDevDepot", "SmrDevDump", "SmrDevFoodDepot", "SpaceElev
   end -- SmrDevFoodDepot without its DLC.
 
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
-  local window = XWindow:new({}, terminal.desktop)
-
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-  local rows = ResourceRowsOf(window)
+  local window = WhenBuiltPanel.Open(site)
+  local rows = ResourceRowsOf(window, "storage_modes")
 
   if id == "SpaceElevator" and next(rows) then
     failures[#failures + 1] = "SpaceElevator: a site has resource rows"
@@ -339,11 +338,8 @@ do
 
   SetLastExpandedResourceGroup(false) -- The first group opens.
 
-  local window = XWindow:new({}, terminal.desktop)
-
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-  local rows = ResourceRowsOf(window)
+  local window = WhenBuiltPanel.Open(site)
+  local rows = ResourceRowsOf(window, "transport_states")
 
   local ICONS = {
     Metals = "UI/IconsRemaster/Sections/stockpile.png",
@@ -375,16 +371,7 @@ do
     return rows.Metals:GetVisible(), rows.Polymers:GetVisible()
   end
 
-  local header
-
-  for _, win in ipairs(window) do
-    local title = IsKindOf(win, "InfopanelActiveSection") and win:GetTitle()
-
-    if title and TGetID(title) == TGetID(Resources.AdvancedResources.display_name) then
-      header = win
-    end
-  end
-
+  local header = rows.AdvancedResources
   local basic_first, advanced_first = Open()
   local basic_opened, advanced_opened, advanced_closed
 
@@ -429,10 +416,12 @@ do
   local passenger = PlaceConstructionSite(UICity, "PassengerStation", point(150000, 470000), 0)
 
   for name, site in sorted_pairs { ["joining line"] = line, PassengerStation = passenger } do
-    local window = XWindow:new({}, terminal.desktop)
-    sectionConstructionSite.WhenBuiltAddSections(window, site)
+    local window = WhenBuiltPanel.Open(site)
 
-    if next(ResourceRowsOf(window)) then
+    if
+      next(ResourceRowsOf(window, "storage_modes"))
+      or next(ResourceRowsOf(window, "transport_states"))
+    then
       failures[#failures + 1] = name .. ": a site has resource rows"
     end
     if name == "joining line" and not WhenBuilt.JoinsBuilt(line) then
@@ -474,22 +463,6 @@ for _, case in ipairs(RADIUS_CASES) do
   end
 end
 
--- The row of site's When Built section whose title has id.
-local function FindRow(window, id)
-  local found
-  local function walk(win)
-    local text = IsKindOf(win, "InfopanelActiveSection") and win:GetTitle()
-    if text and text ~= "" and TGetID(text) == id then
-      found = found or win
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
-  end
-  walk(window)
-  return found
-end
-
 -- Heavy Workload is disabled while every shift is a Robots one, as the game's row is.
 if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
   for _, robots in ipairs { { true, true, true }, { true, false, false } } do
@@ -497,10 +470,8 @@ if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
     local params = WhenBuilt.Params(site)
     params.robot_shifts, params.closed_shifts = robots, { false, false, false }
 
-    local window = XWindow:new({}, terminal.desktop)
-    sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-    local row = FindRow(window, 701688904107) -- Heavy Workload
+    local window = WhenBuiltPanel.Open(site)
+    local row = WhenBuiltPanel.Control(window, "overtime")
     local all = robots[2]
 
     if not row or row:GetEnabled() == all then
@@ -525,11 +496,11 @@ if workload then
     WhenBuilt.Params(site).overtime = carried
 
     ActiveLaws.Policy_HeavyWorkload_Protection = workload
-    local window = XWindow:new({}, terminal.desktop)
+    local window
     local ok, row, drawn = pcall(function()
-      sectionConstructionSite.WhenBuiltAddSections(window, site)
+      window = WhenBuiltPanel.Open(site)
 
-      local row = FindRow(window, 701688904107) -- Heavy Workload
+      local row = WhenBuiltPanel.Control(window, "overtime")
       local drawn = row and row.idIcon:GetRow()
 
       if row then
@@ -552,7 +523,9 @@ if workload then
         .. problem
     end
 
-    window:delete()
+    if window then
+      window:delete()
+    end
     DoneObject(site)
   end
 end
@@ -567,11 +540,10 @@ if law then
     WhenBuilt.Params(site).allow_service_in_connected = allowed
 
     ActiveLaws.Policy_Services_DomeFocused = law
-    local window = XWindow:new({}, terminal.desktop)
-    local ok, err = pcall(sectionConstructionSite.WhenBuiltAddSections, window, site)
+    local ok, window = pcall(WhenBuiltPanel.Open, site)
     ActiveLaws.Policy_Services_DomeFocused = active
 
-    local row = ok and FindRow(window, TGetID(Dome.GetUIServiceInConnectedText()))
+    local row = ok and WhenBuiltPanel.Control(window, "allow_service_in_connected")
 
     if
       not row
@@ -582,10 +554,15 @@ if law then
       failures[#failures + 1] = "DomeMicro: under Policy_Services_DomeFocused, with services "
         .. tostring(allowed)
         .. ", the service row "
-        .. (row and "looks allowed or has hints" or "is missing " .. tostring(err or ""))
+        .. (
+          row and "looks allowed or has hints"
+          or "is missing" .. (ok and "" or ": " .. tostring(window))
+        )
     end
 
-    window:delete()
+    if ok then
+      window:delete()
+    end
     DoneObject(site)
   end
 end

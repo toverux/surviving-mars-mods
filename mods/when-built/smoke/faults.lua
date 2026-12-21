@@ -35,26 +35,22 @@ local function Expect(ok, what)
   end
 end
 
-local function Titles(site)
-  local titles, window = {}, XWindow:new({}, terminal.desktop)
+-- What a site's When Built section shows: true for each setting with a control on it, by key, and
+-- the id of its note, by note.
+local function Shown(site)
+  local window = WhenBuiltPanel.Open(site)
+  local shown = {}
 
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-  local function walk(win)
-    if IsKindOf(win, "InfopanelActiveSection") then
-      titles[_InternalTranslate(win:GetTitle())] = true
-    end
-    if IsKindOf(win, "InfopanelText") then
-      titles.note = TGetID(win:GetText())
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
+  for _, control in ipairs(WhenBuiltPanel.Controls(window)) do
+    shown[control.WhenBuiltSetting] = true
   end
-  walk(window)
+
+  local note = GetFirstChildOfKind(window, "InfopanelText", true)
+
+  shown.note = note and TGetID(note:GetText())
   window:delete()
 
-  return titles
+  return shown
 end
 
 -- The validations below replace what startup's left in M.disabled, which dev/health.lua reads.
@@ -69,7 +65,7 @@ overtime.toggle = "WhenBuiltNoSuchMethod"
 M.Validate()
 
 local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
-local titles = Titles(site)
+local shown = Shown(site)
 DoneObject(site)
 
 overtime.toggle = toggle
@@ -80,13 +76,10 @@ Expect(
   SmrPlay.Logged("disabled setting overtime: no Workplace:WhenBuiltNoSuchMethod") > 0,
   "gone: no log line"
 )
+Expect(not shown.overtime, "gone: its row is still there")
+Expect(shown.priority and shown.closed_shifts, "gone: the other rows are missing")
 Expect(
-  not titles[_InternalTranslate(T(701688904107, "Heavy Workload"))],
-  "gone: its row is still there"
-)
-Expect(titles[_InternalTranslate(T(172, "Priority"))], "gone: the other rows are missing")
-Expect(
-  titles.note == 594802000042, -- <count> features are off
+  shown.note == 594802000042, -- <count> features are off
   "gone: the section does not say features are off"
 )
 Expect(not next(M.failures), "gone: recorded a failure")
@@ -117,22 +110,12 @@ if robots and IsDlcAvailable(robots.dlc) then
   local params = M.Params(site)
   params.robot_shifts, params.closed_shifts = { true, false, false }, { false, false, false }
 
-  local window, shifts = XWindow:new({}, terminal.desktop), {}
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
+  local window = WhenBuiltPanel.Open(site)
+  local shift = WhenBuiltPanel.Control(window, "closed_shifts", 1)
+  local drawn = shift and shift.idIcon:GetImage()
 
-  local function walk(win)
-    if IsKindOf(win, "sectionWorkshiftsRow") then
-      shifts[#shifts + 1] = win
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
-  end
-  walk(window)
-
-  local drawn = shifts[1] and shifts[1].idIcon:GetImage()
-  if shifts[1] then
-    shifts[1]:OnActivate(site, false)
+  if shift then
+    shift:OnActivate(site, false)
   end
   local closed = M.View(site).closed_shifts[1]
 
@@ -205,24 +188,9 @@ DoneObject(site)
 
 -- ctrl
 local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
-local window = XWindow:new({}, terminal.desktop)
-sectionConstructionSite.WhenBuiltAddSections(window, site)
+local window = WhenBuiltPanel.Open(site)
+local row = WhenBuiltPanel.Control(window, "priority")
 
-local row
-local function walk(win)
-  if
-    not row
-    and IsKindOf(win, "InfopanelActiveSection")
-    and TGetID(win:GetRolloverTitle()) == 594802000011
-  then
-    row = win
-  end
-
-  for _, child in ipairs(win) do
-    walk(child)
-  end
-end
-walk(window)
 Expect(row, "ctrl: no priority row")
 
 -- The game's Ctrl test is swapped only around a click that cannot raise: every button reads it.
@@ -262,7 +230,7 @@ Expect(
   "bad: the View reads stored garbage"
 )
 
-Titles(dome)
+Shown(dome)
 
 local built = dome:Complete(true)
 Sleep(1000) -- The apply waits for GameInit, in game time.
@@ -349,7 +317,7 @@ M.TRAITS_GUARD = nil
 M.Validate()
 
 local site = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 470000), 0)
-local titles = Titles(site)
+local shown = Shown(site)
 DoneObject(site)
 
 local disabled = table.find_value(M.disabled, "what", "setting traits_filter")
@@ -360,7 +328,7 @@ Expect(
   disabled and disabled.why == "no guard on a trait's double-click",
   "guard: the traits filter is not disabled without its guard"
 )
-Expect(not titles[_InternalTranslate(T(362, "Filter by Traits"))], "guard: its row is still there")
+Expect(not shown.traits_filter, "guard: its row is still there")
 Expect(#M.disabled == 0, "guard: still disabled after restoring")
 
 -- shared

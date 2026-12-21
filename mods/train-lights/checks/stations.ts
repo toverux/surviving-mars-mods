@@ -7,31 +7,17 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { body, file, files } from '../../../tools/game-source.ts';
+import { body, file, files, isKind } from '../../../tools/game-source.ts';
 
 const ENGINE = 'Lua/Trains/TrainEngine.lua';
 const TRAIN = 'Lua/Units/Train.lua';
 const DRIVER = 'mod/Code/Driver.lua';
 
-// Each class's parents, from every `DefineClass.name = { __parents = { ... } }` of the game.
-const parents = new Map<string, string[]>();
-
-for (const text of files.values()) {
-  for (const match of text.matchAll(/DefineClass\.(\w+)\s*=\s*\{\s*__parents\s*=\s*\{([^}]*)\}/g)) {
-    parents.set(match[1]!, [...match[2]!.matchAll(/"(\w+)"/g)].map(m => m[1]!));
-  }
-}
-
-/** Whether class name is base or built from it. */
-function kind(name: string, base: string): boolean {
-  return name === base || (parents.get(name) ?? []).some(parent => kind(parent, base));
-}
-
 // The station and tunnel kinds a player builds: every building template of either.
 const kinds = [...files.keys()]
   .filter(path => path.includes('/BuildingTemplate/') && path.endsWith('.generated.lua'))
   .flatMap(path => [...file(path).matchAll(/^DefineClass\.(\w+) = \{/gm)].map(m => m[1]!))
-  .filter(name => kind(name, 'Station') || kind(name, 'TrackTunnelBase'));
+  .filter(name => isKind(name, 'Station') || isKind(name, 'TrackTunnelBase'));
 
 const decision = readFileSync(join(import.meta.dir, '../mod/Code/Decision.lua'), 'utf8');
 const ruled = new Set(
@@ -107,7 +93,7 @@ const pins: [boolean, string][] = [
       + 'gone one (M.STATIONS, mod/Code/Decision.lua), at an art checkpoint',
   ],
   [
-    !kind('TrackJunction', 'Station') && !kind('TrackJunction', 'TrackTunnelBase'),
+    !isKind('TrackJunction', 'Station') && !isKind('TrackJunction', 'TrackTunnelBase'),
     'a junction is now a station or tunnel class: the hex test must leave it out '
       + `(NodeAt, ${DRIVER})`,
   ],

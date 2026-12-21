@@ -2,10 +2,11 @@
 --
 -- Settings live in site.copy_params, the table the game's Copy button fills and
 -- ConstructionSite:Complete hands to bld:ApplyCopyParams, keyed by the building's own field names.
--- Settings.lua declares each one: which buildings have it, its row (Rows.lua), and how it reaches
--- the building. The panel reads every value through a View of the future building; the mod applies
--- its keys once the building's GameInit is done and gathers them back into GetCopyParams, so copies
--- keep them (Hooks.lua). This file: the model and the apply.
+-- Settings.lua declares each one: which buildings have it, where the game shows it, its row
+-- (Rows.lua, on its control, Controls.lua), and how it reaches the building. The panel reads every
+-- value through a View of the future building; the mod applies its keys once the building's
+-- GameInit is done and gathers them back into GetCopyParams, so copies keep them (Hooks.lua). This
+-- file: the model and the apply.
 -- The files share the WhenBuilt table, which the library (Lib.lua) creates, filled in load order
 -- (metadata.lua).
 
@@ -295,8 +296,7 @@ end
 -- setting's initial), then template, then class, with modifiers on modifiable properties.
 -- The building class's own methods run on it (item lists, button looks, shift defaults); a
 -- setting's getter (setting.get) answers with the setting, and a per-resource getter it answers
--- (setting.answers) with its function. A text bound to it (WithTags, Rows.lua) fills its tags from
--- it.
+-- (setting.answers) with its function. A text bound to it (WithTags) fills its tags from it.
 -- Returns view, class; nil for sites of anything but a building.
 local function View(site)
   local class, template = SiteClass(site)
@@ -358,6 +358,17 @@ local function View(site)
   })
 
   return view, class
+end
+
+-- A text (a T object) with its tags filled as the building's would be: from params, the tags the
+-- mod computes, then from the View, then from the rollover's context, the site. Wrapped by id: the
+-- game fills the tags of a wrapped T object from its own context first, ahead of params.
+local function WithTags(text, view, params)
+  -- A fresh table, so a table passed by mistake (View's class) is never written into.
+  local t = table.copy(params)
+
+  t[1], t[2], t[3] = TGetID(text), TDevModeGetEnglishText(text), view
+  return T(t)
 end
 
 -- What obj is as an extender's uplink, for IsKindOf: a built hub or extender itself (a ruin
@@ -722,8 +733,8 @@ end
 
 M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Validate runs.
 
-M.Has, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
-  Has, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
+M.Has, M.Matches, M.View, M.WithTags, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
+  Has, Matches, View, WithTags, Params, Get, Shared, JoinsBuilt, Broadcast
 M.LabelSites, M.LabelBuilt = LabelSites, LabelBuilt
 M.UplinkClass, M.UplinkTarget, M.UplinkChain, M.UplinkLoops, M.LinkUplink =
   UplinkClass, UplinkTarget, UplinkChain, UplinkLoops, LinkUplink

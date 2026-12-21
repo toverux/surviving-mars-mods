@@ -11,7 +11,7 @@ import { body } from '../../tools/game-source.ts';
 
 const POPUP = 'Lua/UI/PopupNotification.lua';
 const LOAD = 'CommonLua/SavegameMetadata.lua';
-const HASH = '66f32abbf668fb83';
+const HASH = 'bff162cd5a955a52';
 
 const text = [
   ...['ShowPopupNotification', 'WaitPopupNotification', 'SignalPopupResult', 'CreatePopupActions']

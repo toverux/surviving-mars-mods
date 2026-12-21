@@ -49,7 +49,6 @@
 
 local M = WhenBuilt
 
-local UPLINK_TITLE = 932386690225 -- Uplink
 local CONNECT_HUB, CONNECT_EXTENDER, OUT_OF_RANGE = 13055, 13054, 13052
 local CANNOT_SELF, LOOP = 13051, 13053
 local NO_UPLINK = 836581396126
@@ -88,21 +87,9 @@ end
 
 -- The site's Uplink row, in a section built off screen.
 local function Row(site)
-  local window, rows = XWindow:new({}, terminal.desktop), {}
+  local window = WhenBuiltPanel.Open(site)
 
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-
-  local function walk(win)
-    if IsKindOf(win, "InfopanelActiveSection") then
-      rows[TGetID(win:GetTitle())] = win
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
-  end
-  walk(window)
-
-  return window, rows[UPLINK_TITLE]
+  return window, WhenBuiltPanel.Control(window, "uplink_handle")
 end
 
 -- The game's link mode run by the site's Uplink row: each case's target hovered, expected accepted

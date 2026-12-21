@@ -80,45 +80,32 @@ end
 
 local Get, Params = WhenBuilt.Get, WhenBuilt.Params
 
--- Runs a click on the row of site whose rollover title has id title_id, Ctrl held or not, Shift
--- held or not, or the gamepad's button ("Y" or "X").
-local function Click(site, title_id, ctrl, button, shift)
-  local window, row = XWindow:new({}, terminal.desktop)
+-- Runs a click on the site's control for the setting key, and its item where it has several, how
+-- saying what is held or pressed: ctrl, shift, or the gamepad's button ("Y" or "X").
+local function Click(site, key, item, how)
+  how = how or empty_table
 
-  sectionConstructionSite.WhenBuiltAddSections(window, site)
-  local function walk(win)
-    if
-      not row
-      and IsKindOf(win, "InfopanelActiveSection")
-      and TGetID(win:GetRolloverTitle()) == title_id
-    then
-      row = win
-    end
-    for _, child in ipairs(win) do
-      walk(child)
-    end
-  end
-  walk(window)
-
+  local window = WhenBuiltPanel.Open(site)
+  local row = WhenBuiltPanel.Control(window, key, item)
   local hint = row and TTranslate(row:GetRolloverHint(), site)
 
   if row then
     -- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed.
     local pressed = terminal.IsKeyPressed
-    terminal.IsKeyPressed = function(key)
+    terminal.IsKeyPressed = function(vk)
       -- Not the real keys, which a keystroke elsewhere on the machine can hold.
-      if key == const.vkControl then
-        return ctrl
+      if vk == const.vkControl then
+        return how.ctrl
       end
-      if key == const.vkShift then
-        return shift
+      if vk == const.vkShift then
+        return how.shift
       end
 
-      return pressed(key)
+      return pressed(vk)
     end
-    if button == "Y" then
+    if how.button == "Y" then
       row:OnAltActivate(site, true)
-    elseif button == "X" then
+    elseif how.button == "X" then
       row:OnShortcut("ButtonX", "gamepad")
     else
       row:OnActivate(site)
@@ -132,7 +119,7 @@ end
 
 Params(b).forbidden_resources = { "Metals" }
 
-local row, hint = Click(a, 594802000011, true)
+local row, hint = Click(a, "priority", nil, { ctrl = true })
 Expect(row, "no priority row on a Farm site")
 Expect(hint and hint:find("Ctrl", 1, true), "the priority row's hint does not say Ctrl")
 
@@ -149,21 +136,21 @@ Expect(
   "Ctrl+click wiped the other Farm site's own settings"
 )
 
-Click(a, 594802000011, false)
+Click(a, "priority")
 Expect(
   Get(b, "priority") == want and Get(a, "priority") ~= want,
   "a plain click reached the other Farm site"
 )
 
 want = WhenBuilt.NextValue(WhenBuilt.SETTINGS_BY_KEY.priority, Get(a, "priority"), 1)
-Click(a, 594802000011, false, "Y")
+Click(a, "priority", nil, { button = "Y" })
 Expect(
   Get(a, "priority") == want and Get(b, "priority") == want,
   "the gamepad's Y did not step the priority up on both Farm sites"
 )
 
 Expect(station and post, "a SecurityStation or SecurityPostCCP1 site did not place")
-Click(station, 594802000011, true)
+Click(station, "priority", nil, { ctrl = true })
 Expect(
   Get(station, "priority") and Get(post, "priority") == nil,
   "Ctrl+click on a SecurityStation site reached a SecurityPostCCP1 site"
@@ -191,7 +178,7 @@ Expect(Crop(b, 2) == "Wheat", "a crop picked without broadcast reached the other
 
 Params(f2).closed_shifts = { false, false, true }
 Params(f2).closed_workplaces = { 0, 2, 0 }
-Click(f1, TGetID(ShiftNames[1]), true)
+Click(f1, "closed_shifts", 1, { ctrl = true })
 
 local shifts, slots =
   Get(f2, "closed_shifts", empty_table), Get(f2, "closed_workplaces", empty_table)
@@ -224,9 +211,7 @@ local function Queued(site)
   return Get(site, "queued_upgrades", empty_table)[AI]
 end
 
-local ai_title =
-  TGetID(table.find_value(BuildingTemplates.MachinePartsFactory.upgrades, "id", AI).display_name)
-row, hint = Click(f1, ai_title, true)
+row, hint = Click(f1, "queued_upgrades", AI, { ctrl = true })
 Expect(row, "no Factory AI row on a MachinePartsFactory site")
 Expect(
   hint and hint:find("Toggle", 1, true) and hint:find("Ctrl", 1, true),
@@ -239,7 +224,7 @@ Expect(
 Expect(Queued(f1) and Queued(f2), "Ctrl+click did not queue Factory AI on both factory sites")
 Expect(Get(e, "queued_upgrades") == nil, "Ctrl+click on an upgrade reached an ElectronicsFactory")
 
-Click(f1, ai_title, true)
+Click(f1, "queued_upgrades", AI, { ctrl = true })
 Expect(
   Get(f1, "queued_upgrades") == nil and Get(f2, "queued_upgrades") == nil,
   "a second Ctrl+click did not unqueue Factory AI on both factory sites"
@@ -250,9 +235,8 @@ local function Mode(site, res)
   return view:GetResStorageMode(res)
 end
 
-local metals, fuel = TGetID(Resources.Metals.display_name), TGetID(Resources.Fuel.display_name)
 Params(d2).storage_modes = { Concrete = "stockpile" }
-row, hint = Click(d1, metals, true)
+row, hint = Click(d1, "storage_modes", "Metals", { ctrl = true })
 Expect(row, "no Metals row on a dev universal depot site")
 Expect(
   hint and hint:find("Ctrl", 1, true) and hint:find("Shift", 1, true),
@@ -264,7 +248,7 @@ Expect(
 )
 Expect(Mode(d2, "Concrete") == "stockpile", "Ctrl+click on Metals changed the other's Concrete")
 
-Click(d1, fuel, false, nil, true)
+Click(d1, "storage_modes", "Fuel", { shift = true })
 local all = true
 for _, res in ipairs(SmrDevDepot.storable_resources) do
   all = all and Mode(d1, res) == "stockpile"
@@ -272,7 +256,7 @@ end
 Expect(all, "Shift+click on Fuel did not set every resource of the depot site to Stockpile")
 Expect(Mode(d2, "Fuel") == "auto", "Shift+click reached the other depot site")
 
-Click(d1, metals, false, "X")
+Click(d1, "storage_modes", "Metals", { button = "X" })
 all = true
 for _, res in ipairs(SmrDevDepot.storable_resources) do
   all = all and Mode(d1, res) == "remove"
@@ -297,7 +281,7 @@ Expect(
 
 Params(t2).transport_states = { Concrete = "disabled" }
 Params(freight).transport_states = { Polymers = "stockpile" }
-row, hint = Click(t1, metals, true)
+row, hint = Click(t1, "transport_states", "Metals", { ctrl = true })
 Expect(row, "no Metals row on a small train station site")
 Expect(
   hint and hint:find("Ctrl", 1, true) and not hint:find("Shift", 1, true),
@@ -319,7 +303,7 @@ Expect(
   "Ctrl+click on a station site's Metals reached a passenger station site"
 )
 
-Click(t1, metals, false)
+Click(t1, "transport_states", "Metals")
 Expect(
   State(t1, "Metals") == "disabled" and State(t2, "Metals") == "stockpile",
   "a plain click on a station site's Metals reached another station site"
@@ -328,7 +312,7 @@ Expect(
 Params(t1).storage_modes = { Fuel = "remove" }
 Params(t2).storage_modes = { Fuel = "remove", Concrete = "remove" }
 Expect(State(t1, "Fuel") == "disabled", "a station site does not read a copied removal as Remove")
-Click(t1, fuel, true)
+Click(t1, "transport_states", "Fuel", { ctrl = true })
 
 local modes = Get(t2, "storage_modes") or empty_table
 

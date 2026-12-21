@@ -7,30 +7,22 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { files, SOURCE } from '../../../tools/game-source.ts';
-
-// The mod's folder, which the paths below start from.
-const mod = join(import.meta.dir, '..');
+import { file, SOURCE, xdefs } from '../../../tools/game-source.ts';
+import { entries } from './lib/settings.ts';
 
 const actions = new Set<string>();
 
-for (const [path, text] of files) {
-  if (/^(Lua|DLC\/[^/]+\/Code)\/XDef\//.test(path)) {
-    for (const match of text.matchAll(/OnPressParam = "(\w+)"/g)) {
-      actions.add(match[1]!);
-    }
+for (const path of xdefs.values()) {
+  for (const match of file(path).matchAll(/OnPressParam = "(\w+)"/g)) {
+    actions.add(match[1]!);
   }
 }
 
-const toggles = new Set(
-  [
-    ...readFileSync(join(mod, 'mod/Code/Settings.lua'), 'utf8').matchAll(/toggle = "(\w+)"/g),
-  ].map(match => match[1]!),
-);
+const toggles = new Set(entries.map(({ toggle }) => toggle));
 
 const skipped = new Map<string, string>();
 
-for (const line of readFileSync(join(mod, 'checks/buttons.txt'), 'utf8').split('\n')) {
+for (const line of readFileSync(join(import.meta.dir, 'buttons.txt'), 'utf8').split('\n')) {
   const match = line.match(/^(\w+): (.+)$/);
 
   if (match) {

@@ -253,19 +253,10 @@ local cases = {
 
       local bad = {}
       for name, target in sorted_pairs { copy = site, ["copy of the copy"] = again } do
-        local window, right = XWindow:new({}, terminal.desktop), nil
+        local window = WhenBuiltPanel.Open(target)
+        local row = WhenBuiltPanel.Control(window, "traits_filter")
+        local right = row and TTranslate(row:GetTitleRight(), target)
 
-        sectionConstructionSite.WhenBuiltAddSections(window, target)
-
-        local function walk(win)
-          if IsKindOf(win, "InfopanelActiveSection") and TGetID(win:GetTitle()) == 362 then
-            right = TTranslate(win:GetTitleRight(), target)
-          end
-          for _, child in ipairs(win) do
-            walk(child)
-          end
-        end
-        walk(window)
         window:delete()
 
         if right ~= "2 set" then
