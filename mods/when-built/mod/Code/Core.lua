@@ -118,8 +118,21 @@ local function Get(site, key, default)
   return value
 end
 
--- The sites in a label (a SETTINGS broadcast), or of every building of a class ({ class = name }):
--- a site joins its template's label, whatever labels the built class adds.
+-- What a city's labels hold of every building of a class, its sites with the site suffix: a site
+-- joins its template's label, whatever labels the built class adds, and a built building that of
+-- its class, which a template's building is named after.
+local function ClassLabels(city, class, suffix)
+  local objs = {}
+  for id, template in sorted_pairs(BuildingTemplates) do
+    if IsKindOf(BuildingClass(id, template), class) then
+      table.iappend(objs, city.labels[id .. suffix] or empty_table)
+    end
+  end
+
+  return objs
+end
+
+-- The sites in a label (a SETTINGS broadcast), or of every building of a class ({ class = name }).
 local function LabelSites(site, label)
   local suffix = g_ConstructionSiteLabelSuffix
 
@@ -127,14 +140,12 @@ local function LabelSites(site, label)
     return site.city.labels[label .. suffix] or empty_table
   end
 
-  local sites = {}
-  for id, template in sorted_pairs(BuildingTemplates) do
-    if IsKindOf(BuildingClass(id, template), label.class) then
-      table.iappend(sites, site.city.labels[id .. suffix] or empty_table)
-    end
-  end
+  return ClassLabels(site.city, label.class, suffix)
+end
 
-  return sites
+-- The built buildings of a class in a city.
+local function LabelBuilt(city, class)
+  return ClassLabels(city, class, "")
 end
 
 -- Ctrl+click, as on the game's own buttons: edit(site) runs on the clicked site and, under
@@ -361,14 +372,15 @@ local function UplinkClass(obj)
 end
 
 -- The hub or extender, built or a site, that an extender's uplink handle names (the uplink_handle
--- setting), or nil. The handle is resolved on every read, so a target deleted since reads as none.
+-- setting, on a site or a built extender waiting on a site), or nil. The handle is resolved on
+-- every read, so a target deleted since reads as none.
 local function UplinkTarget(handle)
   local target = type(handle) == "number" and HandleToObject[handle]
   return UplinkClass(target) and target
 end
 
--- The uplink chain from target up: each link, a built extender's uplink or a site's target, until a
--- hub, an unlinked extender, or a link already walked.
+-- The uplink chain from target up: each link, a built extender's uplink, the site it waits on while
+-- it has none, or a site's target, until a hub, an unlinked extender, or a link already walked.
 local function UplinkChain(target)
   local chain, walked = {}, {}
 
@@ -377,12 +389,20 @@ local function UplinkChain(target)
 
     if IsKindOf(target, "ConstructionSite") then
       target = UplinkTarget(Get(target, "uplink_handle"))
+    elseif target:HasMember("uplink") then
+      target = target.uplink or UplinkTarget(target.uplink_handle)
     else
-      target = target:HasMember("uplink") and target.uplink
+      target = nil
     end
   end
 
   return chain
+end
+
+-- Whether linking extender, built or a site, to target would close a loop: target's chain up
+-- reaches extender.
+local function UplinkLoops(target, extender)
+  return table.find(UplinkChain(target), extender) ~= nil
 end
 
 -- The value after value in the setting's cycle (setting.values, or booleans), step 1 or -1.
@@ -516,9 +536,8 @@ local function Initializing(bld)
   return IsValid(bld) and GameInitThreads[bld]
 end
 
-local function ApplyExtras(bld, params)
-  local context = "apply (" .. bld.class .. ")"
-
+-- Runs fn under Guard once bld's GameInit is done, or bld is gone.
+local function AfterGameInit(bld, context, fn)
   CreateGameTimeThread(function()
     -- The wait itself sleeps, which Guard's procall forbids: only its test is guarded.
     repeat
@@ -528,18 +547,55 @@ local function ApplyExtras(bld, params)
       end
     until not (ok and initializing)
 
-    CreateGameTimeThread(M.Guarded(context, function()
-      if not IsValid(bld) then
-        return
-      end
+    CreateGameTimeThread(M.Guarded(context, fn))
+  end)
+end
 
-      local whole = SelectionPropagate(bld)
-      if whole == bld then
-        ApplySettings(bld, params)
-      elseif IsKindOf(whole, "Building") then
-        ApplySettings(whole, params, true)
-      end
-    end))
+-- Links a built extender to target, a hub or extender built or a site, through the game's SetUplink
+-- as the player's click would, unless the player linked it already (pausing on the completion tick,
+-- or while it waited), target is gone, or the link would loop. A site target is waited on, its
+-- handle in the extender's uplink_handle field until it completes (FollowUplink, Hooks.lua).
+-- Returns why it did not link, or nil once linked.
+local function LinkUplink(extender, target)
+  if extender.uplink then
+    return "kept the link set by hand"
+  end
+
+  if not IsValid(target) then
+    return "target gone, left unlinked"
+  end
+
+  if UplinkLoops(target, extender) then
+    return "link would loop, left unlinked"
+  end
+
+  if IsKindOf(target, "ConstructionSite") then
+    extender.uplink_handle = target.handle
+    return "target still a site, waiting"
+  end
+
+  extender:SetUplink(target)
+end
+
+-- The copy params of each building completed whose settings are still to apply, by building: an
+-- uplink target completing meanwhile hands them its new handle (FollowUplink, Hooks.lua).
+local applying = setmetatable({}, { __mode = "k" })
+
+local function ApplyExtras(bld, params)
+  applying[bld] = params
+
+  AfterGameInit(bld, "apply (" .. bld.class .. ")", function()
+    applying[bld] = nil
+    if not IsValid(bld) then
+      return
+    end
+
+    local whole = SelectionPropagate(bld)
+    if whole == bld then
+      ApplySettings(bld, params)
+    elseif IsKindOf(whole, "Building") then
+      ApplySettings(whole, params, true)
+    end
   end)
 end
 
@@ -668,8 +724,10 @@ M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Valida
 
 M.Has, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
   Has, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
-M.LabelSites, M.UplinkClass, M.UplinkTarget, M.UplinkChain =
-  LabelSites, UplinkClass, UplinkTarget, UplinkChain
+M.LabelSites, M.LabelBuilt = LabelSites, LabelBuilt
+M.UplinkClass, M.UplinkTarget, M.UplinkChain, M.UplinkLoops, M.LinkUplink =
+  UplinkClass, UplinkTarget, UplinkChain, UplinkLoops, LinkUplink
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
-M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
+M.ApplyExtras, M.GatherSettings, M.AfterGameInit, M.applying =
+  ApplyExtras, GatherSettings, AfterGameInit, applying
 M.Observed = Observed -- For smoke/.

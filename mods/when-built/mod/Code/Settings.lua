@@ -724,9 +724,12 @@ local function Settings()
     }, -- UIWorkRadius is not saved.
     -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
     -- copy. Linked once built through the game's SetUplink, as the player's click would, with no
-    -- range check: the game keeps a link out of range and warns. A target gone, or still a site,
-    -- leaves it unlinked; a target site completing first hands its new handle to the sites waiting
-    -- on it. A rebuild keeps it; a Copy drops it at placement (Hooks.lua).
+    -- range check: the game keeps a link out of range and warns. A target gone, or a link that
+    -- would loop, leaves it unlinked. A target still a site is waited on: its handle goes to the
+    -- built extender's field of the same name, and it links when the target completes unless the
+    -- player linked it meanwhile; a target site completing first hands its new handle to the sites
+    -- waiting on it (Hooks.lua). A rebuild keeps it, and a waiting extender's rebuild still waits;
+    -- a Copy drops it at placement (Hooks.lua).
     {
       key = "uplink_handle",
       class = "DroneHubExtenderBase",
@@ -749,24 +752,19 @@ local function Settings()
       check = function()
         return MissingGlobal { "GetUnitControlDlg", "SelectionArrowAdd", "HandleToObject" }
           or not g_Classes.sectionUplink and "no sectionUplink"
+          or g_Classes.DroneHubExtenderBase.uplink_handle ~= nil
+            and "DroneHubExtenderBase:uplink_handle is taken"
       end,
       valid = function(value)
         return type(value) == "number"
       end,
       apply = function(bld, value)
-        local target = M.UplinkTarget(value)
-        if not target then
-          return "target gone, left unlinked"
-        end
-
-        if IsKindOf(target, "ConstructionSite") then
-          return "target still a site, left unlinked"
-        end
-
-        bld:SetUplink(target)
+        return M.LinkUplink(bld, M.UplinkTarget(value))
       end,
       gather = function(bld)
-        return IsValid(bld.uplink) and bld.uplink.handle or nil
+        return IsValid(bld.uplink) and bld.uplink.handle
+          or not bld.uplink and bld.uplink_handle
+          or nil
       end,
     },
     -- Upgrades to start once built, { [upgrade_id] = true }: a key of the mod's own, as upgrades

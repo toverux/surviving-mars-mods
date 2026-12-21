@@ -122,7 +122,7 @@ local SITE_METHODS = {
       return false, T(13052) -- <red>Extender is out of Uplink range</red>
     end
 
-    if table.find(M.UplinkChain(obj), site) then
+    if M.UplinkLoops(obj, site) then
       return false, T(13053) -- <red>Link would cause a loop</red>
     end
 
@@ -222,8 +222,38 @@ M.Hook(
   end
 )
 
--- A hub or extender's site completing hands its sites to a new building with a handle of its own:
--- each extender site whose target it was takes the building's.
+-- The built extenders in city waiting on the site of this handle (their uplink_handle field).
+local function Waiting(city, handle)
+  local waiting = {}
+  for _, extender in ipairs(M.LabelBuilt(city, "DroneHubExtenderBase")) do
+    if extender.uplink_handle == handle then
+      waiting[#waiting + 1] = extender
+    end
+  end
+
+  return waiting
+end
+
+-- A built extender's wait on bld's site ends once bld's GameInit is done: it links to bld
+-- (LinkUplink), unless the player linked it meanwhile, bld is gone, or the link would loop.
+-- One log line.
+-- handle: bld's, which it waits on now.
+local function EndWait(extender, bld, handle)
+  if not IsValid(extender) or extender.uplink_handle ~= handle then
+    return
+  end
+
+  extender.uplink_handle = nil
+
+  local outcome = M.LinkUplink(extender, bld) or "linked"
+
+  M.Log("%s %d waiting on %s %d: %s", extender.class, extender.handle, bld.class, handle, outcome)
+end
+
+-- A hub or extender's site completing hands what waits on it to a new building with a handle of its
+-- own: each extender site whose target it was takes the building's, as does a building completed
+-- whose settings are still to apply, and each built extender waiting on it, which links once the
+-- building's GameInit is done.
 local function FollowUplink(bld, handle)
   if not M.SETTINGS_BY_KEY.uplink_handle or not M.UplinkClass(bld) then
     return
@@ -235,7 +265,41 @@ local function FollowUplink(bld, handle)
       ObjModified(site)
     end
   end
+
+  -- Each building's own table, which no other site shares once it holds a link.
+  for _, params in pairs(M.applying) do
+    if params.uplink_handle == handle then
+      params.uplink_handle = bld.handle
+    end
+  end
+
+  local waiting = Waiting(bld.city, handle)
+  if #waiting == 0 then
+    return
+  end
+
+  for _, extender in ipairs(waiting) do
+    extender.uplink_handle = bld.handle
+
+    -- A ruin's rebuild is placed from the settings gathered as it was destroyed (Building:Destroy).
+    local rebuild = extender.destroyed and extender.orig_state and extender.orig_state[3]
+    if type(rebuild) == "table" and rebuild.uplink_handle == handle then
+      rebuild.uplink_handle = bld.handle
+    end
+  end
+
+  local built_handle = bld.handle -- Read now: a building deleted meanwhile may have lost it.
+
+  M.AfterGameInit(bld, "uplink wait (" .. bld.class .. ")", function()
+    for _, extender in ipairs(waiting) do
+      M.Guard("uplink wait (" .. extender.class .. ")", EndWait, extender, bld, built_handle)
+    end
+  end)
 end
+
+-- The sites completing, whose removal (ConstructionSite:Done, run by Complete) leaves no target
+-- gone.
+local completing = setmetatable({}, { __mode = "k" })
 
 M.Hook("ConstructionSite", "Complete", "ApplyExtras", function(bld, params, handle)
   if params then
@@ -246,7 +310,11 @@ M.Hook("ConstructionSite", "Complete", "ApplyExtras", function(bld, params, hand
 end, function(original, hook)
   return function(site, ...)
     local params, handle = site.copy_params, site.handle
+
+    completing[site] = true
     local results = table.pack(original(site, ...))
+    completing[site] = nil
+
     local bld = results[1]
 
     if IsValid(bld) then
@@ -254,6 +322,18 @@ end, function(original, hook)
     end
 
     return table.unpack(results, 1, results.n)
+  end
+end)
+
+-- A hub or extender's site removed other than by completing (canceled, deleted) ends the wait of
+-- each built extender waiting on it, which stays unlinked.
+OnMsg.ConstructionSiteRemoved = M.Guarded("uplink gone", function(site)
+  if completing[site] or not M.SETTINGS_BY_KEY.uplink_handle or not M.UplinkClass(site) then
+    return
+  end
+
+  for _, extender in ipairs(Waiting(site.city, site.handle)) do
+    extender.uplink_handle = nil
   end
 end)
 
@@ -359,16 +439,21 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
 end)
 
 -- Selecting a built extender draws arrows up its uplink chain (DroneHubExtender.lua's
--- OnMsg.SelectionChange); selecting an extender's site draws them from its target up, by the game's
--- walk through built links and site targets alike (UplinkChain).
+-- OnMsg.SelectionChange), whose walk stops at an extender waiting on a site; selecting an extender
+-- or its site draws them up the chain by the game's walk through built links, waits and site
+-- targets alike (UplinkChain).
 OnMsg.SelectionChange = M.Guarded("uplink arrows", function()
-  local site = SelectedObj
-  if not IsKindOf(site, "ConstructionSite") or not Extender(site) then
+  local obj = SelectedObj
+  local extender = IsKindOf(obj, "ConstructionSite") and Extender(obj)
+    or M.SETTINGS_BY_KEY.uplink_handle and IsKindOf(obj, "DroneHubExtenderBase")
+  if not extender then
     return
   end
 
-  for _, target in ipairs(M.UplinkChain(M.UplinkTarget(Get(site, "uplink_handle")))) do
-    SelectionArrowAdd(target)
+  for i, target in ipairs(M.UplinkChain(obj)) do
+    if i > 1 then
+      SelectionArrowAdd(target)
+    end
   end
 end)
 

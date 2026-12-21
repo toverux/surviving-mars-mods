@@ -262,6 +262,36 @@ const pins: [boolean, string][] = [
       'their walk: check UplinkChain, mod/Code/Core.lua, and the uplink arrows, mod/Code/Hooks.lua',
   ],
   [
+    body('Lua/Buildings/Building.lua', 'Building:AddToCityLabels').includes(
+      'self.city:AddToLabel(self.class, self)',
+    ),
+    'a built building no longer joins the label of its class: check LabelBuilt, ' +
+      'mod/Code/Core.lua, which finds the built extenders waiting on a site (FollowUplink, ' +
+      'mod/Code/Hooks.lua)',
+  ],
+  [
+    body('Lua/Buildings/Building.lua', 'Building:Destroy').includes(
+      'self.orig_state = {pos, angle, copy_params}',
+    ) &&
+      body('Lua/Buildings/Building.lua', 'Building:Rebuild').includes(
+        'pos, angle, copy_params = unpack(self.orig_state)',
+      ),
+    "a ruin no longer keeps its rebuild's settings in orig_state: check the ruins' rebuild in " +
+      'FollowUplink, mod/Code/Hooks.lua',
+  ],
+  [
+    body('Lua/Buildings/ConstructionSite.lua', 'ConstructionSite:Complete').includes(
+      'DoneObject(self)',
+    ) &&
+      body('Lua/Buildings/ConstructionSite.lua', 'ConstructionSite:Done').includes(
+        'Msg("ConstructionSiteRemoved", self)',
+      ),
+    'a completing site is no longer removed during its Complete, or a removed site no longer ' +
+      'sends ConstructionSiteRemoved: check the completing sites and ' +
+      'OnMsg.ConstructionSiteRemoved, mod/Code/Hooks.lua, which end the wait of the built ' +
+      'extenders on a site gone',
+  ],
+  [
     ['RolloverText = T(12867,', 'OnPressParam = "ToggleLinkInteractionMode",'].every(text =>
       file('Lua/XDef/customDroneHubExtender.generated.lua').includes(text),
     ) &&

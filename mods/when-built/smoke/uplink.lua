@@ -1,6 +1,8 @@
--- A Drone Hub Extender's uplink set on its site (run three times by tools/game.sh smoke): phase 1
--- builds the targets, phase 2 links and completes the sites once the targets' GameInit has set
--- their radius, phase 3 checks the extenders once the mod has linked them and deletes everything.
+-- A Drone Hub Extender's uplink set on its site (run four times by tools/game.sh smoke): phase 1
+-- builds the targets and the extenders waiting on a site, phase 2 links and completes the sites
+-- once the targets' GameInit has set their radius and the waiting extenders' link has applied,
+-- phase 3 checks the extenders once the mod has linked them, phase 4 what phase 3 completed, then
+-- deletes everything.
 --   pick     a click on the site's Uplink row runs the game's link mode with the site as the
 --            controlled unit, the row's icon turning from the link to the cancel: a hub, an
 --            extender, and a ruined hub in range take the game's hover texts, one out of range is
@@ -24,7 +26,26 @@
 --   loop     a site linked to the picking site, directly or through another site, is refused.
 --   chain    a hub site and three extender sites linked in a chain, completed from the hub outward,
 --            end fully linked.
---   canceled a target site canceled: the row reads No Uplink and the extender completes unlinked.
+--   canceled a target site canceled: the row reads No Uplink and the extender completes unlinked,
+--            and a built extender waiting on it ends its wait.
+--   waiting  an extender completing while its target is a site waits on it, in its uplink_handle
+--            field, which the gather reads; it links once the target completes, the wait ended.
+--   hand     a waiting extender the player links by hand keeps that link when its target completes.
+--   mixed    a hub site and three extender sites linked in a chain, completed in mixed order (the
+--            second, the third, the first, then the hub in the first's tick), end fully linked.
+--   pending loop  a built extender waiting on the picking site, or a site linked to one, is
+--                 refused.
+--   hand first    an extender the player links by hand before its link applies keeps that link.
+--   apply loop    a built target the player links to the new extender before its link applies: the
+--                 link is refused with one log line.
+--   waiter loop   a completed target the player links to the extender waiting on it before the wait
+--                 ends: the link is refused with one log line.
+--   rebuilt  a waiting extender destroyed: its rebuild site and the rebuilt extender wait on the
+--            same target site, and the rebuilt extender links once the target completes. A waiting
+--            extender destroyed before its target completes: its rebuild site holds the target's
+--            building.
+--   arrows   the chain also runs through a waiting extender, and selecting the waiting extender
+--            draws the arrows up its chain from the site it waits on.
 
 local M = WhenBuilt
 
@@ -41,7 +62,7 @@ local function Expect(ok, text)
 end
 
 local function Done(obj)
-  if IsValid(obj) then
+  if type(obj) == "table" and IsValid(obj) then
     for _, drone in ipairs(table.copy(obj.drones or empty_table)) do
       DoneObject(drone)
     end
@@ -55,6 +76,14 @@ end
 
 local function Built(class, x, y)
   return At(class, x, y):Complete(true)
+end
+
+-- An extender completed from a site linked to target, which waits on it if target is a site.
+local function WaitingOn(target, x, y)
+  local site = At("DroneHubExtender", x, y)
+  M.Params(site).uplink_handle = target.handle
+
+  return site:Complete(true)
 end
 
 -- The site's Uplink row, in a section built off screen.
@@ -148,10 +177,51 @@ if not state then
   for i = 1, 3 do
     state.chain[i + 1] = At("DroneHubExtender", 400000 + 6000 * i, 430000)
   end
+
+  -- The extenders waiting on a site, completed now so their link has applied by the next phase.
+  local pending = {
+    target = At("DroneHub", 200000, 480000),
+    hand_target = At("DroneHub", 250000, 480000),
+    loop_site = At("DroneHubExtender", 300000, 480000),
+    loop_through = At("DroneHubExtender", 294000, 480000),
+    waiter_loop_site = At("DroneHubExtender", 400000, 480000),
+    rebuilt_target = At("DroneHub", 450000, 480000),
+    ruin_target = At("DroneHub", 450000, 520000),
+    canceled_target = At("DroneHub", 500000, 480000),
+    arrows_target = At("DroneHubExtender", 550000, 480000),
+    apply_target = Built("DroneHubExtender", 350000, 520000),
+    apply_site = At("DroneHubExtender", 356000, 520000),
+    hand_first = At("DroneHubExtender", 362000, 520000),
+  }
+  pending.waiter = WaitingOn(pending.target, 206000, 480000)
+  pending.hand = WaitingOn(pending.hand_target, 256000, 480000)
+  pending.loop_waiter = WaitingOn(pending.loop_site, 306000, 480000)
+  pending.waiter_loop = WaitingOn(pending.waiter_loop_site, 406000, 480000)
+  pending.rebuilt_waiter = WaitingOn(pending.rebuilt_target, 456000, 480000)
+  pending.ruin_waiter = WaitingOn(pending.ruin_target, 456000, 520000)
+  pending.canceled_waiter = WaitingOn(pending.canceled_target, 506000, 480000)
+  pending.arrows_waiter = WaitingOn(pending.arrows_target, 556000, 480000)
+  M.Params(pending.loop_through).uplink_handle = pending.loop_waiter.handle
+  M.Params(pending.apply_site).uplink_handle = pending.apply_target.handle
+  M.Params(pending.hand_first).uplink_handle = state.hub.handle
+  M.Params(pending.arrows_target).uplink_handle = state.near.handle
+  state.pending = pending
+
+  -- The second extender completes now, so the third, placed after, links to its building.
+  local mixed = { At("DroneHub", 600000, 520000) }
+  for i = 1, 3 do
+    mixed[i + 1] = At("DroneHubExtender", 600000 + 6000 * i, 520000)
+    M.Params(mixed[i + 1]).uplink_handle = mixed[i].handle
+    mixed[i + 1] = i == 2 and mixed[i + 1]:Complete(true) or mixed[i + 1]
+  end
+  state.mixed = mixed
+
   rawset(_G, "WhenBuiltUplink", state)
 
   return "uplink: built"
 end
+
+local pending = state.pending
 
 if not state.acted then
   state.acted = true
@@ -388,10 +458,75 @@ if not state.acted then
     window:delete()
   end
 
+  -- waiting
+  local waiter = pending.waiter
+  Expect(
+    waiter.uplink_handle == pending.target.handle and not waiter.uplink,
+    "waiting: the extender holds uplink_handle " .. tostring(waiter.uplink_handle)
+  )
+  Expect(
+    M.Observed(waiter, M.SETTINGS_BY_KEY.uplink_handle) == pending.target.handle,
+    "waiting: the gather does not read the target's site"
+  )
+  state.waited = pending.target:Complete(true)
+
+  -- hand
+  pending.hand:SetUplink(state.hub)
+  pending.hand_target:Complete(true)
+
+  -- pending loop
+  LinkMode("pending loop", pending.loop_site, {
+    { pending.loop_waiter, false, LOOP, "a built extender waiting on it" },
+    { pending.loop_through, false, LOOP, "a site linked to a built extender waiting on it" },
+  })
+
+  -- hand first, apply loop, then waiter loop: the player's link made before the mod's.
+  state.logged = #ModMessageLog
+  state.hand_first = pending.hand_first:Complete(true)
+  state.hand_first:SetUplink(state.near)
+
+  state.apply_loop = pending.apply_site:Complete(true)
+  pending.apply_target:SetUplink(state.apply_loop)
+
+  state.waiter_loop = pending.waiter_loop_site:Complete(true)
+  state.waiter_loop:SetUplink(pending.waiter_loop)
+
+  -- rebuilt
+  pending.rebuilt_waiter:Destroy()
+  local rebuild = pending.rebuilt_waiter:Rebuild()
+  Expect(
+    M.Get(rebuild, "uplink_handle") == pending.rebuilt_target.handle,
+    "rebuilt: the rebuild site holds " .. tostring(M.Get(rebuild, "uplink_handle"))
+  )
+  state.rebuilt_waiter = rebuild:Complete(true)
+
+  pending.ruin_waiter:Destroy()
+  state.ruin_target = pending.ruin_target:Complete(true)
+  rebuild = pending.ruin_waiter:Rebuild()
+  Expect(
+    M.Get(rebuild, "uplink_handle") == state.ruin_target.handle,
+    "rebuilt: the rebuild site of a ruin whose target completed holds "
+      .. tostring(M.Get(rebuild, "uplink_handle"))
+  )
+  Done(rebuild)
+
+  -- canceled
+  pending.canceled_target:Cancel()
+  Expect(
+    not pending.canceled_waiter.uplink_handle,
+    "canceled: the built extender still waits on the canceled site"
+  )
+
+  -- mixed
+  local mixed = state.mixed
+  for _, i in ipairs { 4, 2, 1 } do
+    mixed[i] = mixed[i]:Complete(true)
+  end
+
   -- arrows, read once the selection's change is announced, on the next tick.
   state.near:SetUplink(state.hub)
   state.arrows_mid = Site(245000)
-  M.Params(state.arrows_mid).uplink_handle = state.near.handle
+  M.Params(state.arrows_mid).uplink_handle = pending.arrows_waiter.handle
   state.arrows = Site(230000)
   M.Params(state.arrows).uplink_handle = state.arrows_mid.handle
   SelectObj(state.arrows)
@@ -399,45 +534,136 @@ if not state.acted then
   return #failures == 0 and "uplink: acted" or "FAIL uplink\n" .. table.concat(failures, "\n")
 end
 
+-- Each object of the chain from the selected arrows' owner, reading its arrow.
+local function Arrowed(objs)
+  for _, obj in ipairs(objs) do
+    if not SelectionArrowsOwners[obj] then
+      return false
+    end
+  end
+
+  return true
+end
+
+if not state.checked then
+  state.checked = true
+
+  Expect(
+    Arrowed {
+      state.arrows_mid,
+      pending.arrows_waiter,
+      pending.arrows_target,
+      state.near,
+      state.hub,
+    },
+    "arrows: selecting the site did not draw arrows up its chain"
+  )
+  SelectObj()
+
+  Expect(state.pick.uplink == state.hub, "pick: the extender is not linked to the picked hub")
+  Expect(not state.deleted.uplink, "deleted: the extender is linked")
+  Expect(state.ruin.uplink == state.ruin_hub, "ruin: the extender is not linked to the ruin")
+  Expect(state.shrunk.uplink == state.shrunk_hub, "shrunk: the extender is not linked")
+  Expect(state.copied.uplink == state.hub, "copy: the picked copied site's extender is not linked")
+  Expect(not state.copied_other.uplink, "copy: the other copied site's extender is linked")
+  Expect(state.rebuilt.uplink == state.hub, "rebuild: the rebuilt extender is not linked")
+  Expect(state.to_hub.uplink == state.site_hub, "sites: the extender is not linked to the hub")
+  Expect(
+    state.waiter.uplink == state.site_hub,
+    "sites: the other extender is not linked to the hub"
+  )
+  Expect(state.to_ext.uplink == state.site_ext, "sites: the extender is not linked to the extender")
+  for i = 2, 4 do
+    Expect(
+      state.chain[i].uplink == state.chain[i - 1],
+      string.format("chain: extender %d is not linked to the one before it", i - 1)
+    )
+  end
+  Expect(not state.canceled.uplink, "canceled: the extender is linked")
+  Expect(
+    select(2, state.shrunk:GetUIWarning()) == "UplinkOutOfRange",
+    "shrunk: the extender does not show the out-of-range warning"
+  )
+
+  Expect(
+    pending.waiter.uplink == state.waited and not pending.waiter.uplink_handle,
+    "waiting: the extender is not linked to its completed target, or still waits"
+  )
+  Expect(
+    pending.hand.uplink == state.hub and not pending.hand.uplink_handle,
+    "hand: the extender lost the link set by hand, or still waits"
+  )
+  Expect(
+    state.hand_first.uplink == state.near,
+    "hand first: the link applied over the one the player made before it"
+  )
+  Expect(
+    not state.apply_loop.uplink and pending.apply_target.uplink == state.apply_loop,
+    "apply loop: the extender linked to its target, which the player linked to it"
+  )
+  Expect(
+    SmrPlay.Logged(
+      string.format(
+        "%d built: uplink_handle=%d applied, link would loop",
+        state.apply_loop.handle,
+        pending.apply_target.handle
+      ),
+      state.logged
+    ) == 1,
+    "apply loop: no log line for the refused link"
+  )
+  Expect(
+    not pending.waiter_loop.uplink
+      and not pending.waiter_loop.uplink_handle
+      and state.waiter_loop.uplink == pending.waiter_loop,
+    "waiter loop: the waiting extender linked to its target, which the player linked to it"
+  )
+  Expect(
+    SmrPlay.Logged(
+      string.format(
+        "%d waiting on %s %d: link would loop",
+        pending.waiter_loop.handle,
+        state.waiter_loop.class,
+        state.waiter_loop.handle
+      ),
+      state.logged
+    ) == 1,
+    "waiter loop: no log line for the refused link"
+  )
+  for i = 2, 4 do
+    Expect(
+      state.mixed[i].uplink == state.mixed[i - 1],
+      string.format("mixed: extender %d is not linked to the one before it", i - 1)
+    )
+  end
+  Expect(
+    state.rebuilt_waiter.uplink_handle == pending.rebuilt_target.handle
+      and not state.rebuilt_waiter.uplink,
+    "rebuilt: the rebuilt extender does not wait on its target's site"
+  )
+
+  state.rebuilt_target = pending.rebuilt_target:Complete(true)
+  SelectObj(pending.arrows_waiter)
+
+  return #failures == 0 and "uplink: checked" or "FAIL uplink\n" .. table.concat(failures, "\n")
+end
+
 rawset(_G, "WhenBuiltUplink", nil)
 
 Expect(
-  SelectionArrowsOwners[state.arrows_mid]
-    and SelectionArrowsOwners[state.near]
-    and SelectionArrowsOwners[state.hub],
-  "arrows: selecting the site did not draw arrows up its chain"
+  Arrowed { pending.arrows_target, state.near, state.hub },
+  "arrows: selecting the waiting extender did not draw arrows up its chain"
 )
 SelectObj()
-
-Expect(state.pick.uplink == state.hub, "pick: the extender is not linked to the picked hub")
-Expect(not state.deleted.uplink, "deleted: the extender is linked")
-Expect(state.ruin.uplink == state.ruin_hub, "ruin: the extender is not linked to the ruin")
-Expect(state.shrunk.uplink == state.shrunk_hub, "shrunk: the extender is not linked")
-Expect(state.copied.uplink == state.hub, "copy: the picked copied site's extender is not linked")
-Expect(not state.copied_other.uplink, "copy: the other copied site's extender is linked")
-Expect(state.rebuilt.uplink == state.hub, "rebuild: the rebuilt extender is not linked")
-Expect(state.to_hub.uplink == state.site_hub, "sites: the extender is not linked to the hub")
-Expect(state.waiter.uplink == state.site_hub, "sites: the other extender is not linked to the hub")
-Expect(state.to_ext.uplink == state.site_ext, "sites: the extender is not linked to the extender")
-for i = 2, 4 do
-  Expect(
-    state.chain[i].uplink == state.chain[i - 1],
-    string.format("chain: extender %d is not linked to the one before it", i - 1)
-  )
-end
-Expect(not state.canceled.uplink, "canceled: the extender is linked")
 Expect(
-  select(2, state.shrunk:GetUIWarning()) == "UplinkOutOfRange",
-  "shrunk: the extender does not show the out-of-range warning"
+  state.rebuilt_waiter.uplink == state.rebuilt_target,
+  "rebuilt: the rebuilt extender is not linked to its completed target"
 )
 
-for _, obj in pairs(state) do
-  if type(obj) == "table" then
+for _, objs in ipairs { state, pending, state.mixed, state.chain } do
+  for _, obj in pairs(objs) do
     Done(obj)
   end
-end
-for _, obj in ipairs(state.chain) do
-  Done(obj)
 end
 
 return #failures == 0 and "PASS uplink" or "FAIL uplink\n" .. table.concat(failures, "\n")
