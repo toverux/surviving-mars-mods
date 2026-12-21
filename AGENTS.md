@@ -66,7 +66,7 @@ A release (upload to the stores): `/smr-release <mod>`, which only the user can 
 
 What a mod writes into a save stays harmless without the mod and readable by every later release.
 
-- Without the mod, a save loads after the game's missing-mod warning, and the game drops the mod's keys.
+- Without the mod, a save loads after the game's missing-mod warning.
 - A key a mod writes keeps its name and value shape across releases; a release reads every shape an earlier one wrote.
 - A change to what a mod writes is done when the game has shown a save written with the mod loading without it, and one from the previous release loading in the new code: `/smr-save-safety <mod>`, with the stage and check its `AGENTS.md` gives in its Save safety section.
 
