@@ -1,6 +1,12 @@
 -- Smoke test: the error paths, by breaking settings at run time and restoring them.
 --   gone     validation disables a setting whose game method is gone: its row is absent, the other
---            rows build, one log line, no failure, and the section says features are off.
+--            rows build, one log line, no failure, and the section says features are off, above
+--            the strip.
+--   button   a strip button whose builder or whose first draw raises an error is left out alone,
+--            with one failure and one log line; one whose game class is gone is disabled.
+--   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
+--            place, with one failure and one log line.
+--   empty    with every strip setting disabled, the section has no strip.
 --   refused  validation disables a setting whose site method the mod could not add (another mod's
 --            stands there): the uplink, one log line.
 --   carried  with robot_shifts disabled, a site placed by Copy still carries its key: its Robots
@@ -9,7 +15,7 @@
 --            comes back whole (GetCopyParams).
 --   tag      a View getter raising an error in a text's tag leaves that tag empty, not the site's
 --            value, and the rest of the text whole, with one failure and one log line.
---   ctrl     the game's Ctrl test failing: a row's click still sets the clicked site, with one
+--   ctrl     the game's Ctrl test failing: a button's click still sets the clicked site, with one
 --            failure and one log line.
 --   bad      a stored value the setting does not take reads as unset and is not applied: a dome's
 --            policies, a traits filter of another shape.
@@ -39,7 +45,8 @@ end
 -- the id of its note, by note.
 local function Shown(site)
   local window = WhenBuiltPanel.Open(site)
-  local shown = {}
+  local section = window[1]
+  local shown = { strip = section.idStrip ~= nil }
 
   for _, control in ipairs(WhenBuiltPanel.Controls(window)) do
     shown[control.WhenBuiltSetting] = true
@@ -48,6 +55,9 @@ local function Shown(site)
   local note = GetFirstChildOfKind(window, "InfopanelText", true)
 
   shown.note = note and TGetID(note:GetText())
+  shown.note_first = note
+    and shown.strip
+    and table.find(note.parent, note) < table.find(note.parent, section.idStrip)
   window:delete()
 
   return shown
@@ -82,7 +92,119 @@ Expect(
   shown.note == 594802000042, -- <count> features are off
   "gone: the section does not say features are off"
 )
+Expect(shown.note_first, "gone: the note is not between the title and the strip")
 Expect(not next(M.failures), "gone: recorded a failure")
+
+-- button
+local reporting = config.DisableErrorReporting
+
+local function ShownOnFactory()
+  local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+
+  config.DisableErrorReporting = true
+  local shown = Shown(site)
+  config.DisableErrorReporting = reporting
+  DoneObject(site)
+
+  return shown
+end
+
+local working = M.SETTINGS_BY_KEY.ui_working
+local builder = working.button
+working.button = function()
+  error("injected")
+end
+local broken = { build = ShownOnFactory() }
+working.button = builder
+
+local factory = g_Classes.MachinePartsFactory
+local update = rawget(factory, "ToggleWorking_Update")
+factory.ToggleWorking_Update = function()
+  error("injected")
+end
+broken.draw = ShownOnFactory()
+factory.ToggleWorking_Update = update
+
+for phase, shown in sorted_pairs(broken) do
+  local context = phase .. " ui_working (MachinePartsFactory)"
+
+  Expect(not shown.ui_working, "button: a button failing to " .. phase .. " is still there")
+  Expect(
+    shown.notify and shown.priority and shown.specialist_enforce_mode and shown.closed_shifts,
+    "button: a button failing to " .. phase .. " took others with it"
+  )
+  Expect(M.failures[context] == 1, "button: " .. context .. " not recorded once")
+  Expect(SmrPlay.Logged(context .. " failed") == 1, "button: not one log line for " .. context)
+  M.failures[context] = nil
+end
+
+local specialists = table.find_value(M.ALL, "key", "specialist_enforce_mode")
+local class = specialists.game_button.class
+specialists.game_button.class = "WhenBuiltNoSuchClass"
+M.Validate()
+local shown = ShownOnFactory()
+specialists.game_button.class = class
+M.Validate()
+
+Expect(not shown.specialist_enforce_mode, "button: one whose class is gone is still there")
+Expect(shown.priority and shown.ui_working, "button: a class gone took others with it")
+Expect(
+  SmrPlay.Logged("disabled setting specialist_enforce_mode: ") == 1,
+  "button: not one log line for a class gone"
+)
+
+-- bar
+local class = InfopanelTitle
+local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+
+InfopanelTitle = setmetatable({}, {
+  __index = function()
+    error("injected")
+  end,
+})
+config.DisableErrorReporting = true
+local opened, window = pcall(WhenBuiltPanel.Open, site)
+InfopanelTitle = class
+config.DisableErrorReporting = reporting
+
+Expect(opened, "bar: the section did not build")
+if opened then
+  local section = window[1]
+
+  Expect(
+    section.idSectionTitle.parent == section.idSectionTitleRight.parent,
+    "bar: a broken bar took the title off the section's own line"
+  )
+  Expect(WhenBuiltPanel.Control(window, "priority"), "bar: a broken bar took the buttons with it")
+  window:delete()
+end
+DoneObject(site)
+
+Expect(M.failures["header bar"] == 1, "bar: not recorded once")
+Expect(SmrPlay.Logged("header bar failed") == 1, "bar: not one log line")
+M.failures["header bar"] = nil
+
+-- empty
+local checks = {}
+for _, setting in ipairs(M.ALL) do
+  if setting.button then
+    checks[setting] = setting.check or false
+    setting.check = function()
+      return "injected"
+    end
+  end
+end
+M.Validate()
+local shown = ShownOnFactory()
+for setting, check in pairs(checks) do
+  setting.check = check or nil
+end
+M.Validate()
+
+Expect(not shown.strip, "empty: the strip is still there")
+Expect(shown.note and shown.closed_shifts, "empty: the note or the rows are missing")
+Expect(#M.disabled == 0, "empty: still disabled after restoring")
+Expect(not next(M.failures), "empty: recorded a failure")
 
 -- refused
 local refused = M.site_refused
@@ -133,7 +255,6 @@ if robots and IsDlcAvailable(robots.dlc) then
 end
 
 -- failing
-local reporting = config.DisableErrorReporting
 config.DisableErrorReporting = true
 
 local range = table.find_value(M.ALL, "key", "UIRange")
@@ -160,7 +281,6 @@ Expect(SmrPlay.Logged(context .. " failed") > 0, "failing: no log line")
 M.failures[context] = nil
 
 -- tag
-local factory = g_Classes.MachinePartsFactory
 local priority = rawget(factory, "GetUIPriority")
 
 factory.GetUIPriority = function()
@@ -189,18 +309,18 @@ DoneObject(site)
 -- ctrl
 local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
 local window = WhenBuiltPanel.Open(site)
-local row = WhenBuiltPanel.Control(window, "priority")
+local button = WhenBuiltPanel.Control(window, "priority")
 
-Expect(row, "ctrl: no priority row")
+Expect(button, "ctrl: no priority button")
 
 -- The game's Ctrl test is swapped only around a click that cannot raise: every button reads it.
-if row then
+if button then
   local held = IsMassUIModifierPressed
   IsMassUIModifierPressed = function()
     error("injected")
   end
   config.DisableErrorReporting = true
-  pcall(row.OnActivate, row, site)
+  pcall(WhenBuiltPanel.Click, button)
   IsMassUIModifierPressed = held
   config.DisableErrorReporting = reporting
 

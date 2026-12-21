@@ -5,41 +5,34 @@ local M = WhenBuilt
 local Matches, View, Params, Get, JoinsBuilt = M.Matches, M.View, M.Params, M.Get, M.JoinsBuilt
 local ApplyExtras, GatherSettings = M.ApplyExtras, M.GatherSettings
 
--- Adds the setting's rows to window where the site's building has it, on their own: one setting
--- failing leaves the others. Each window it adds holds the setting's key, by which
--- smoke/controls.lua finds it.
-local function AddRows(window, site, view, class, setting)
-  local first = #window + 1
-
-  M.control_context = setting.key .. " (" .. class.class .. ")"
-  M.Guard("build " .. M.control_context, function()
-    if Matches(setting, view, class) then
-      setting.row(window, site, view, class, setting)
-    end
-  end)
-  M.control_context = nil
-
-  for i = first, #window do
-    window[i].WhenBuiltSetting = setting.key
-  end
-end
-
+-- As the finished building's panel shows them: the buttons of its strip, then the sections under
+-- it.
 local function AddSections(window, site)
   local view, class = View(site)
   if not view then
     return
   end
 
-  local section = InfopanelSection:new({
-    Title = T(594802000003, "When Built"),
-    Icon = M.IMAGES .. "when_built.png",
-    ShowRightTitle = false,
-    RolloverTitle = T(594802000004, "When Built"),
-    RolloverText = T(
-      594802000005,
-      "Settings the building gets when construction completes. The site's own priority and on/off buttons affect construction only."
-    ),
-  }, window, site)
+  -- Adds the setting's controls to parent by build, its button or row builder, where the site's
+  -- building has it, on their own: one setting failing leaves the others. Each window it adds holds
+  -- the setting's key, by which smoke/controls.lua finds it.
+  local function AddControls(parent, setting, build)
+    local first = #parent + 1
+
+    M.control_context = setting.key .. " (" .. class.class .. ")"
+    M.Guard("build " .. M.control_context, function()
+      if Matches(setting, view, class) then
+        build(parent, site, view, class, setting)
+      end
+    end)
+    M.control_context = nil
+
+    for i = first, #parent do
+      parent[i].WhenBuiltSetting = setting.key
+    end
+  end
+
+  local section = M.AddHeader(window, site)
 
   if #M.disabled > 0 then
     InfopanelText:new({
@@ -51,18 +44,18 @@ local function AddSections(window, site)
     }, InfopanelSection.__content(section, site), site)
   end
 
-  local joins = JoinsBuilt(site)
+  local strip, joins = M.AddStrip(section, site), JoinsBuilt(site)
 
-  -- As the finished building's panel shows them: the buttons of its strip, then the sections under
-  -- it. A setting in both has its one row among the first.
-  for _, in_strip in ipairs { true, false } do
+  for _, form in ipairs { "button", "row" } do
     for _, setting in ipairs(M.SETTINGS) do
-      local here = in_strip == (setting.strip ~= nil)
-
-      if here and setting.row and (not joins or setting.whole) then
-        AddRows(window, site, view, class, setting)
+      if setting[form] and (not joins or setting.whole) then
+        AddControls(form == "button" and strip or window, setting, setting[form])
       end
     end
+  end
+
+  if #strip == 0 then
+    strip:delete()
   end
 end
 

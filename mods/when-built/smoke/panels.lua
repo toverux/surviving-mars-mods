@@ -1,6 +1,6 @@
--- Builds the When Built rows for a site of every building template, off screen, and lists the
--- templates whose rows recorded a failure (tools/game.sh smoke runs it after check.lua). It also
--- fails on a construction site class with a Complete of its own that is not classified: in
+-- Builds the When Built section for a site of every building template, off screen, and lists the
+-- templates whose controls recorded a failure (tools/game.sh smoke runs it after check.lua). It
+-- also fails on a construction site class with a Complete of its own that is not classified: in
 -- CALLS_THROUGH below if it runs ConstructionSite.Complete, else in WhenBuilt.OWN_COMPLETE, whose
 -- sites get no When Built section. Group leaders complete their member sites.
 
@@ -51,12 +51,12 @@ local function UnfilledTags(id, win)
 end
 
 -- What the finished building's panel shows, read off the game: Notify first, the buttons of its
--- strip from the left, then the sections under it from the top. checks/order.ts pins the order for
--- every building.
+-- strip from the left, those the mod shows as rows, then the sections under it from the top.
+-- checks/order.ts pins the order for every building.
 local ORDERS = {
-  DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
+  DomeBasic = "notify priority ui_working traits_filter birth_policy allow_work_in_connected "
     .. "allow_service_in_connected accept_colonists",
-  DroneHubExtender = "notify uplink_handle priority ui_working",
+  DroneHubExtender = "notify priority ui_working uplink_handle",
   Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
   Hotel = "notify priority ui_working filter_residents closed_residence_slots",
   MachinePartsFactory = "notify priority ui_working specialist_enforce_mode queued_upgrades "

@@ -21,6 +21,7 @@ step uplink
 sleep 2
 step uplink
 SM_TIMEOUT_MS=30000 step panels
+SM_TIMEOUT_MS=30000 step gamepad
 step broadcast
 sleep 2
 step broadcast

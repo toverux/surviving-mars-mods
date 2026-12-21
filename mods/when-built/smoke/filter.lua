@@ -166,19 +166,6 @@ local function Same(a, b)
   return table.is_subset(a, b) and table.is_subset(b, a)
 end
 
--- Ctrl as the step holds it: not the real key, which a keystroke elsewhere on the machine can hold.
-local ctrl = false
-
--- Runs fn with Ctrl held.
-local function WithCtrl(fn, ...)
-  ctrl = true
-  local ok, err = pcall(fn, ...)
-  ctrl = false
-  if not ok then
-    error(err)
-  end
-end
-
 -- The header as the dialog draws it.
 local function Header(dlg)
   local text = ""
@@ -219,11 +206,12 @@ end
 local dome = PlaceConstructionSite(UICity, "DomeBasic", point(500000, 760000), 0):Complete(true)
 Sleep(1000) -- Game time: the built Dome joins Community in its GameInit.
 
--- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed.
+-- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed: a keystroke elsewhere on the
+-- machine can hold the real one.
 local pressed = terminal.IsKeyPressed
 terminal.IsKeyPressed = function(key)
   if key == const.vkControl then
-    return ctrl
+    return false
   end
   return pressed(key)
 end
@@ -435,7 +423,7 @@ local ok, err = pcall(function()
 
   -- A Ctrl+right click, then the gamepad's X.
   M.Params(other).traits_filter = { Coward = Negative }
-  WithCtrl(row.OnAltActivate, row, other, false)
+  WhenBuiltPanel.Click(row, { ctrl = true, right = true })
   Expect(
     next(Stored(other)) == nil and Same(Stored(third), { Coward = Negative }),
     "clear: a Ctrl+right click cleared more than the clicked site's filter"
@@ -450,7 +438,7 @@ local ok, err = pcall(function()
   M.Params(other).traits_filter = { Enthusiast = Positive }
   M.Params(third).traits_filter = { Enthusiast = Positive }
   before = Fields(other)
-  WithCtrl(row.OnActivate, row, other, false)
+  WhenBuiltPanel.Click(row, { ctrl = true })
   dlg = Dialog()
   Expect(dlg and dlg.context.dome == other, "all: Ctrl+click did not open the dialog on the site")
 

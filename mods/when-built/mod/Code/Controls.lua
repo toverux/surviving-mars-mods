@@ -1,7 +1,7 @@
 -- When Built: a setting's control on a site, whatever window shows it: what its clicks change, how
--- far its Set for all reaches, and its hints. A window (a row, Rows.lua) hands its gestures and its
--- updates to its control. Everything runs under Guard, named after M.control_context, the setting
--- AddSections is building (Hooks.lua).
+-- far its Set for all reaches, and its hints. A window (a strip button, Header.lua, or a row,
+-- Rows.lua) hands its gestures and its updates to its control. Everything runs under Guard, named
+-- after M.control_context, the setting AddSections is building (Hooks.lua).
 
 local M = WhenBuilt
 local Matches, View, Params, NextValue = M.Matches, M.View, M.Params, M.NextValue
@@ -10,9 +10,9 @@ local function GuardContext(phase)
   return phase .. " " .. (M.control_context or "control")
 end
 
-local function Text(text, view)
+local function Text(text, ...)
   if type(text) == "function" then
-    return text(view)
+    return text(...)
   end
   return text
 end
@@ -51,7 +51,8 @@ Control.__index = Control
 --   alt_alone       a right click edits the clicked site alone, Ctrl held or not.
 --   alt_x           the gamepad's X makes the right click.
 --   hint            its hint for the mouse without the Set for all line, which follows it, a text
---                   or a function of the View. Blank, the control shows no hint at all.
+--                   or a function of the View and of the window drawn, whose hints the update may
+--                   have written. Blank, the control shows no hint at all.
 --   hint_gamepad    the same for the gamepad (default: Change).
 --   own_hints       its hints are the game's own, Set for all lines included.
 --   before_draw     runs on the site ahead of each draw.
@@ -127,8 +128,8 @@ local function Draw(self, win, update)
 
   update(win, view)
 
-  -- After update, as a toggle's game update writes hints of its own, for built buildings.
-  local hint, hint_gamepad = Text(self.hint, view), Text(self.hint_gamepad, view)
+  -- After update, which can draw a toggle by the game's own code, hints included.
+  local hint, hint_gamepad = Text(self.hint, view, win), Text(self.hint_gamepad, view, win)
 
   if hint == "" then
     hint_gamepad = ""
@@ -156,9 +157,10 @@ local function Draw(self, win, update)
 end
 
 -- Draws win, a window with rollover hints, by update(win, view), view a fresh View, then sets its
--- hints: update sets none.
+-- hints. Returns whether it drew.
 function Control:Draw(win, update)
-  M.Guard(self.draw_context, Draw, self, win, update)
+  local ok = M.Guard(self.draw_context, Draw, self, win, update)
+  return ok
 end
 
 -- A control stepping its setting through its values, back on a right click. A Ctrl+click sets the

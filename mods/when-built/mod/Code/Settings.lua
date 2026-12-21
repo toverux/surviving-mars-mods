@@ -1,7 +1,7 @@
 -- When Built: the settings, one entry per copy_params key, in the order the game's building panel
 -- (ipBuilding) creates their controls, which orders its strip's buttons and its sections alike.
--- checks/order.ts pins it. A site's panel shows the settings with a strip button first, then the
--- others, each group in this order; the building takes them all in this order.
+-- checks/order.ts pins it. A site's panel shows the strip buttons first, then the rows, both in
+-- this order; the building takes the settings in this order.
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
 --   class     the buildings that have it; except, the classes among them that do not; when(view,
 --             class) narrows it.
@@ -10,7 +10,11 @@
 --             mod's own button, which comes first.
 --   section   the same for a section or row under the strip. A setting the game shows in both
 --             places names both; a key another row edits, neither.
---   row       the row builder, or none for a key another row edits.
+--   button    the builder of its strip button (Header.lua): ToggleButton, or one of its own.
+--   game_button what ToggleButton reads of the game's button: { class = name }, the button's own
+--             panel class, or the title, text, hint and hint_gamepad the game gives it inline,
+--             the title a function of the View and the class where buildings differ.
+--   row       the row builder (Rows.lua). A key another row edits has neither a button nor a row.
 --   values    the cycle of values a click steps through (default: booleans).
 --   valid     valid(value): whether a stored value is one it takes, when values does not say.
 --   get, set  the building's own getter and setter method names, when the value is not a field.
@@ -196,7 +200,7 @@ local function Settings()
       key = "notify",
       class = "Building",
       strip = true,
-      row = M.NotifyRow,
+      button = M.NotifyButton,
       gather = false,
       whole = true,
       apply = function(bld, value)
@@ -591,24 +595,29 @@ local function Settings()
       key = "opened",
       class = "StirlingGeneratorBase",
       strip = "customStirlingGenerator",
-      row = M.ButtonRow,
+      button = M.ToggleButton,
       toggle = "ToggleOpenedState",
-      button = { class = "customStirlingGenerator", status = "UIOpenStatus" },
+      needs = { "GetUIOpenStatus" },
+      game_button = { class = "customStirlingGenerator" },
     },
     {
       key = "transport_mode",
       class = "ShuttleHubBase",
       strip = { "customShuttleHub", "customJumperShuttleHub" },
       apply = false,
-      row = M.ButtonRow,
+      button = M.ToggleButton,
       broadcast = false,
       values = { "all", "cargo", "people" },
       toggle = "ToggleTransportMode",
-      needs = { "ToggleTransportMode_Update" },
-      button = {
-        title = T(11423), -- Toggle Transport Mode
-        status = "UITransportModeCurrentStatus",
+      needs = { "ToggleTransportMode_Update", "GetUITransportModeCurrentStatus" },
+      game_button = {
+        title = function(view, class)
+          return IsKindOf(class, "JumperShuttleHubBase") and T(11500) -- Transport Mode
+            or T(11423) -- Toggle Transport Mode
+        end,
         text = T(11499), -- Transport Mode rollover, with its status
+        hint = T(11501), -- <left_click> Toggle Transport Mode
+        hint_gamepad = T(11502), -- <ButtonA> Toggle Transport Mode
       },
     },
     {
@@ -978,7 +987,7 @@ local function Settings()
       class = "Building",
       strip = "ipBuilding",
       apply = false,
-      row = M.PriorityRow,
+      button = M.PriorityButton,
       needs = { "GetUIPriority" },
       when = function(view)
         return view.prio_button
@@ -990,15 +999,14 @@ local function Settings()
       class = "Building",
       strip = "ipBuilding",
       apply = false,
-      row = M.ButtonRow,
+      button = M.ToggleButton,
       when = function(view)
         return view.on_off_button
       end,
       toggle = "ToggleWorking",
-      needs = { "ToggleWorking_Update" },
-      button = {
+      needs = { "ToggleWorking_Update", "GetUIWorkingStatus" },
+      game_button = {
         title = T(627191661712), -- Turn On/Off
-        status = "UIWorkingStatus",
         text = T(382329017655), -- Turn On/Off rollover, with its status
       },
     },
@@ -1014,40 +1022,43 @@ local function Settings()
       key = "filter_residents",
       class = "HotelBase",
       strip = "ipBuilding",
-      row = M.ButtonRow,
+      button = M.ToggleButton,
       values = { "Everyone", "Tourists" },
       toggle = "ToggleTouristOnly",
-      needs = { "ToggleTouristOnly_Update" },
-      button = {
+      needs = { "ToggleTouristOnly_Update", "GetUITouristOnlyStatus" },
+      game_button = {
         title = T(129927784288), -- Tourist Restrictions On/Off
-        status = "UITouristOnlyStatus",
         text = T(178777171911), -- Tourist Restrictions rollover, with its status
+        hint = T(238148642034), -- <left_click> Activate, Ctrl+click Activate for all
+        hint_gamepad = T(919224409562), -- <ButtonA> Activate, <ButtonY> Activate for all
       },
     },
     {
       key = "specialist_enforce_mode",
       class = "Workplace",
       strip = "sectionWorkplace",
-      row = M.ButtonRow,
+      button = M.ToggleButton,
       when = function(view)
         return view.max_workers > 0
       end,
       toggle = "ToggleSpecialistEnforce",
       needs = { "ToggleSpecialistEnforce_Update" },
-      button = { class = "sectionWorkplace" },
+      game_button = { class = "sectionWorkplace" },
     },
     -- MechanizedDepot keeps this on a stockpile it creates in Init, out of a View's reach.
     {
       key = "user_include_in_lrt",
       class = { "StorageDepot", "Elevator" },
       strip = "ipBuilding",
-      row = M.ButtonRow,
+      button = M.ToggleButton,
       set = "SetLRTService",
       toggle = "ToggleLRTService",
       needs = { "ToggleLRTService_Update" },
-      button = {
+      game_button = {
         title = T(11254), -- Shuttle Access
         text = T(11233), -- Shuttle Access rollover, with its status
+        hint = T(11255), -- <left_click> Toggle, Ctrl+click Toggle for all
+        hint_gamepad = T(454042608125), -- <ButtonA> Toggle, <ButtonY> Toggle for all
       },
     },
   }

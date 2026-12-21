@@ -57,25 +57,7 @@ local CLOSED_HOME = {
 -- unlike a row's icon. Images/Buttons holds the glyph of each, cut out of its sprite, to draw on
 -- the section hex named here, the one of its sprite's colour.
 local BUTTON_BACKS = {
-  normal_priority = "base",
-  high_priority = "base",
-  urgent_priority = "base",
-  turn_off = "on",
-  turn_on = "off",
-  turn_warning = "limit",
-  specialization_all = "base",
-  specialization_off = "base",
-  specialization_on = "base",
-  colonists_all = "base",
   colonists_accept = "base",
-  tourist = "base",
-  shuttle_allowed = "on",
-  shuttle_forbidden = "off",
-  shuttle_transport_all = "base",
-  shuttle_transport_cargo = "base",
-  shuttle_transport_people = "base",
-  open = "base",
-  close = "base",
   link_drone_hub_extender = "base",
   cancel = "on",
 }
@@ -100,10 +82,6 @@ end
 
 local function YesNo(value)
   return value and T(1138) or T(1139) -- Yes, No
-end
-
-local function OnOff(value)
-  return value and T(471481748053) or T(561095844673) -- On, Off
 end
 
 local function Guarded(phase, fn)
@@ -136,87 +114,6 @@ local function AddRow(parent, control, look)
 
   row:OnContextUpdate(control.site)
   return row
-end
-
-local function NotifyRow(window, site, view, class, setting)
-  -- <left_click> Toggle
-  AddRow(window, CycleControl(site, setting, { hint = T(981073571813) }), {
-    title_align = "left",
-    update = function(self, view)
-      self:SetIcon(M.IMAGES .. (view.notify and "notify_on.png" or "notify.png"))
-      self:SetIconBack(SECTIONS .. (view.notify and "ip_sections_on.png" or "ip_sections_base.png"))
-      self:SetTitle(T(594802000007, "Notify When Built"))
-      self:SetTitleRight(YesNo(view.notify))
-      self:SetRolloverTitle(T(594802000008, "Notify When Built"))
-      self:SetRolloverText(
-        T(
-          594802000009,
-          "Show a notification when construction completes. Click it to view the building."
-        )
-      )
-    end,
-  })
-end
-
--- As the building's priority button (ipBuilding).
-local function PriorityRow(window, site, view, class, setting)
-  -- <left_click> Increase priority <right_click> Decrease priority<binding>, with no shortcut line:
-  -- the priority shortcut, pressed on a site, sets the site's construction priority.
-  local hint = T { 567899375279, binding = "" }
-
-  AddRow(window, CycleControl(site, setting, { hint = hint }), {
-    title_align = "left",
-    update = function(self, view)
-      SetButtonIcon(
-        self,
-        IPBUTTONS
-          .. (
-            ({ "normal_priority.png", "high_priority.png" })[view.priority]
-            or "urgent_priority.png"
-          )
-      )
-      self:SetTitle(T(172)) -- Priority
-      self:SetTitleRight(view:GetUIPriority())
-      self:SetRolloverTitle(T(594802000011, "Priority When Built"))
-      self:SetRolloverText(WithTags(T(370449987367), view)) -- Priority rollover
-    end,
-  })
-end
-
--- A building's top-bar toggle button (InfopanelButton) as a row: the button's own class gives its
--- static look (setting.button.class), its OnContextUpdate and the building's <toggle>_Update its
--- state. setting.button.status names the status getter (Get<status>) shown on the right, else
--- On/Off. The rollover is bound to the View (WithTags) last, as <toggle>_Update may replace it.
-local function ButtonRow(window, site, view, class, setting)
-  local button = setting.button
-  local vanilla = button.class and g_Classes[button.class]
-
-  -- <left_click> Toggle
-  AddRow(window, CycleControl(site, setting, { hint = T(981073571813) }), {
-    title_align = "left",
-    update = function(self, view)
-      local value = view[setting.key]
-      local status = button.status and view["Get" .. button.status](view) or OnOff(value)
-
-      self:SetIcon(vanilla and vanilla.Icon or "")
-      self:SetRolloverTitle(button.title or vanilla.RolloverTitle)
-      self:SetRolloverText(button.text or vanilla.RolloverText)
-
-      if vanilla and vanilla.OnContextUpdate ~= InfopanelButton.OnContextUpdate then
-        vanilla.OnContextUpdate(self, view)
-      end
-
-      local update = view[setting.toggle .. "_Update"]
-      if update then
-        update(view, self)
-      end
-
-      self:SetRolloverText(WithTags(self:GetRolloverText(), view))
-      SetButtonIcon(self, self.idIcon:GetImage()) -- The row keeps its icon on idIcon.
-      self:SetTitle(self:GetRolloverTitle())
-      self:SetTitleRight(status)
-    end,
-  })
 end
 
 -- A row drawn like the dome's own policy rows (sectionDome): setting.looks[value] = { icon, back,
@@ -1111,9 +1008,6 @@ local function UpgradeRows(window, site, view, class, setting)
 end
 
 M.CROP_SLOTS = CROP_SLOTS
-M.NotifyRow = NotifyRow
-M.PriorityRow = PriorityRow
-M.ButtonRow = ButtonRow
 M.PolicyRow = PolicyRow
 M.StorageModeRow = StorageModeRow
 M.ResourceRows = ResourceRows

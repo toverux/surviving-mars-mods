@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// Tripwire for game updates: the game rules the mod's rows, Ctrl+click, and copies mirror, read in
-// the game's source (ModTools/Src).
+// Tripwire for game updates: the game rules the mod's header, buttons, rows, Ctrl+click, and copies
+// mirror, read in the game's source (ModTools/Src).
 // Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
@@ -10,7 +10,7 @@ import { entries } from './lib/settings.ts';
 const failures: string[] = [];
 
 // A toggle broadcasts in the game when one of its definitions takes a broadcast parameter. A
-// SETTINGS entry with broadcast = false has a row that does not.
+// SETTINGS entry with broadcast = false has a control that does not.
 for (const { key, toggle, text } of entries) {
   if (!toggle) {
     continue;
@@ -174,6 +174,42 @@ const interact = flat(`function DroneHubExtenderBase:InteractWithObject(obj, mod
 	self:SetUplink(obj)
 	self:SetInteractionState(false)
 	return true`);
+// The title bar of the panel's main header, which DrawBar (mod/Code/Header.lua) builds again: its
+// left part up to the title, then its right one, with the line under it.
+const titleLeft = flat(`XFrame:new({
+	Margins = box(0, 0, -8, 0),
+	Dock = "box",
+	Transparency = 128,
+	Image = "UI/CommonRemaster/rollover_title_left.png",
+	FrameBox = box(10, 0, 20, 20),
+},`);
+const titleText = flat(`Margins = box(80, 0, 10, 0),
+	Padding = box(2, 8, 2, 8),
+	HAlign = "left",`);
+const titleRight = [
+  `Margins = box(8, 0, -8, 0),
+	Clip = "self",`,
+  `XImage:new({
+	Margins = box(0, -13, 0, 10),
+	MaxHeight = 26,
+	Background = 16777215,
+	Transparency = 128,
+	Image = "UI/CommonRemaster/rollover_title_right.png",
+	ImageFit = "stretch",
+},`,
+  `XWindow:new({
+	Margins = box(0, 0, 0, 13),
+	VAlign = "bottom",
+	MinHeight = 1,
+	MaxHeight = 1,
+	Background = 4294966511,
+	Transparency = 220,
+},`,
+].map(flat);
+const headerFrame = flat(`Image = "UI/CommonRemaster/rollover_background_2.png",
+	FrameBox = box(35, 45, 35, 35),`);
+const infopanel = flat(file('Lua/XDef/Infopanel.generated.lua'));
+
 const arrows = flat(`local current = SelectedObj.uplink
 	while current do
 		SelectionArrowAdd(current)
@@ -302,6 +338,35 @@ const pins: [boolean, string][] = [
     ),
     "the game's shift broadcast no longer keeps to shifts in the clicked one's state: check " +
       'ShiftRows in mod/Code/Rows.lua',
+  ],
+  [
+    [titleLeft, titleText, ...titleRight, headerFrame].every(text => infopanel.includes(text)),
+    "the main header's title bar (Infopanel) changed: compare the When Built bar with a " +
+      "building's header, and fix DrawBar, mod/Code/Header.lua",
+  ],
+  [
+    flat(body('Lua/XDef/InfopanelButton.generated.lua', 'InfopanelButton:new')).endsWith(
+      'parent = GetActionsHost(parent).idMainButtons local cond = parent ' +
+        'if not cond then return end return XTextButton.new(self, args, parent, context)',
+    ),
+    "the strip button's class (InfopanelButton:new) no longer only moves the button to the " +
+      'main strip, or no longer does: check AddButton, mod/Code/Header.lua, which goes around it ' +
+      'by XTextButton.new',
+  ],
+  [
+    flat(body('Lua/XDef/InfopanelButton.generated.lua', 'InfopanelButton:Open')).includes(
+      'self:SetRolloverImageColor(self.button_color or "blue")',
+    ),
+    'a strip button no longer opens on its button_color (InfopanelButton:Open): check that the ' +
+      "Notify button's halo is green as the panel opens, NotifyButton, mod/Code/Header.lua",
+  ],
+  [
+    ['normal_priority', 'high_priority', 'urgent_priority'].every(icon =>
+      file('Lua/XDef/ipBuilding.generated.lua').includes(
+        `self:SetIcon("UI/IconsRemaster/IPButtons/${icon}.png")`,
+      ),
+    ),
+    "the priority button's icons changed: check PRIORITY_ICONS, mod/Code/Header.lua",
   ],
   [
     body('Lua/Buildings/Building.lua', 'Building:TogglePriority').includes(

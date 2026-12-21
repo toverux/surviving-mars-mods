@@ -1,8 +1,13 @@
 -- Ctrl+click (run twice by tools/game.sh smoke: sites join their building's label in GameInit)
 -- works as the game's own broadcast does: it edits each site of the building, without copying.
 -- Two Farm sites, a SecurityStation and a SecurityPostCCP1 site, two MachinePartsFactory sites, an
--- ElectronicsFactory site, two School sites:
---   a row      a Ctrl+click on a Farm's priority sets it on the other Farm, whose own settings
+-- ElectronicsFactory site, two School sites, two sites of each building whose strip has a button
+-- the Farm's has not, and a MoholeMine and a MinistryEconomy site:
+--   the strip  each button's click, right click, Ctrl+click, and the gamepad's A and Y step its
+--              setting on the clicked site, and on the other one too with Ctrl or Y held; its hints
+--              are the building's own and the mod's Set for all line, none on the two
+--              last buildings, built only once.
+--   a button   a Ctrl+click on a Farm's priority sets it on the other Farm, whose own settings
 --              stay; a plain click on the clicked Farm only; the gamepad's Y as Ctrl+click, one
 --              step up; a Ctrl+click on the station's priority skips the post, another building in
 --              the same label.
@@ -62,6 +67,14 @@ if not state then
     t2 = Place("StationBig", 250000, 620000),
     p = Place("PassengerStation", 350000, 620000),
     freight = FreightLines(450000, 570000),
+    g1 = Place("StirlingGenerator", 150000, 670000),
+    g2 = Place("StirlingGenerator", 180000, 670000),
+    h1 = Place("ShuttleHub", 220000, 670000),
+    h2 = Place("ShuttleHub", 260000, 670000),
+    r1 = Place("Hotel", 300000, 670000),
+    r2 = Place("Hotel", 330000, 670000),
+    MoholeMine = Place("MoholeMine", 380000, 720000),
+    MinistryEconomy = Place("MinistryEconomy", 300000, 720000),
   })
   return "broadcast: placed"
 end
@@ -80,48 +93,128 @@ end
 
 local Get, Params = WhenBuilt.Get, WhenBuilt.Params
 
--- Runs a click on the site's control for the setting key, and its item where it has several, how
--- saying what is held or pressed: ctrl, shift, or the gamepad's button ("Y" or "X").
+-- Clicks the site's control for the setting key, and its item where it has several, how as
+-- WhenBuiltPanel.Click takes it. Returns the control and its hint.
 local function Click(site, key, item, how)
-  how = how or empty_table
-
   local window = WhenBuiltPanel.Open(site)
-  local row = WhenBuiltPanel.Control(window, key, item)
-  local hint = row and TTranslate(row:GetRolloverHint(), site)
+  local control = WhenBuiltPanel.Control(window, key, item)
+  local hint = control and TTranslate(control:GetRolloverHint(), site)
 
-  if row then
-    -- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed.
-    local pressed = terminal.IsKeyPressed
-    terminal.IsKeyPressed = function(vk)
-      -- Not the real keys, which a keystroke elsewhere on the machine can hold.
-      if vk == const.vkControl then
-        return how.ctrl
-      end
-      if vk == const.vkShift then
-        return how.shift
-      end
-
-      return pressed(vk)
-    end
-    if how.button == "Y" then
-      row:OnAltActivate(site, true)
-    elseif how.button == "X" then
-      row:OnShortcut("ButtonX", "gamepad")
-    else
-      row:OnActivate(site)
-    end
-    terminal.IsKeyPressed = pressed
+  if control then
+    WhenBuiltPanel.Click(control, how)
   end
 
   window:delete()
-  return row, hint
+  return control, hint
+end
+
+-- The strip: every button on a pair of sites.
+for _, case in ipairs {
+  { "Farm", a, b, { "notify", "priority", "ui_working", "specialist_enforce_mode" } },
+  { "StirlingGenerator", state.g1, state.g2, { "opened" } },
+  { "ShuttleHub", state.h1, state.h2, { "transport_mode" } },
+  { "Hotel", state.r1, state.r2, { "filter_residents" } },
+  { "SmrDevDepot", d1, d2, { "user_include_in_lrt" } },
+} do
+  local id, site, other, keys = table.unpack(case)
+
+  for _, key in ipairs(keys) do
+    local setting = WhenBuilt.SETTINGS_BY_KEY[key]
+    local name = id .. ": the " .. key .. " button"
+
+    local function Value(of)
+      return WhenBuilt.View(of)[key]
+    end
+
+    local function Press(what, how, step, reaches)
+      local before = Value(site)
+      local want = WhenBuilt.NextValue(setting, before, step)
+      local other_want = Value(other)
+
+      if reaches then
+        other_want = want
+      end
+
+      Click(site, key, nil, how)
+      Expect(
+        Value(site) == want,
+        name .. ": " .. what .. " set " .. tostring(Value(site)) .. ", want " .. tostring(want)
+      )
+      Expect(
+        Value(other) == other_want,
+        name .. ": " .. what .. " left the other site at " .. tostring(Value(other))
+      )
+      Expect(Value(site) ~= before, name .. ": " .. what .. " left " .. tostring(before))
+    end
+
+    local all = setting.broadcast ~= false
+
+    Press("a click", nil, 1)
+    local undone = Value(site)
+    Press("the gamepad's A", { button = "A" }, 1)
+    Press("a right click", { right = true }, -1)
+    Expect(Value(site) == undone, name .. ": a right click did not undo the step before it")
+    Press("a Ctrl+click", { ctrl = true }, 1, all)
+    if all then
+      Press("the gamepad's Y", { button = "Y" }, 1, true)
+      Press("a Ctrl+right click", { ctrl = true, right = true }, -1, true)
+    end
+
+    -- One line for the building, then the mod's own for its sites: none of the game's, which reach
+    -- every building.
+    local window = WhenBuiltPanel.Open(site)
+    local button = WhenBuiltPanel.Control(window, key)
+
+    Expect(IsKindOf(button, "InfopanelButton"), name .. " is not the game's strip button")
+    Expect(button and button:GetText() == "", name .. " shows a text")
+    for _, getter in ipairs { "GetRolloverHint", "GetRolloverHintGamepad" } do
+      local hint = button and TTranslate(button[getter](button), site) or ""
+      local own, rest = hint:match("^(.-)<newline>(.*)$")
+
+      Expect((own or hint) ~= "", name .. " has no hint of its own")
+      if all then
+        Expect(
+          rest and rest:find("Set for all .+ sites$") and not rest:find("<newline>", 1, true),
+          name .. ": its hint is " .. hint
+        )
+      else
+        Expect(not own, name .. ": its hint is " .. hint)
+      end
+    end
+    window:delete()
+  end
+
+  Params(site).notify, Params(other).notify = nil, nil
+end
+
+-- A building built only once has no other site to set.
+for id, keys in sorted_pairs {
+  MoholeMine = { "notify", "priority", "ui_working" },
+  MinistryEconomy = { "notify", "priority", "ui_working", "specialist_enforce_mode" },
+} do
+  local once = state[id]
+  local window = WhenBuiltPanel.Open(once)
+
+  for _, key in ipairs(keys) do
+    local button = WhenBuiltPanel.Control(window, key)
+
+    for _, getter in ipairs { "GetRolloverHint", "GetRolloverHintGamepad" } do
+      local hint = button and TTranslate(button[getter](button), once)
+
+      Expect(
+        hint and hint ~= "" and not hint:find("<newline>", 1, true),
+        id .. ": the " .. key .. " button's hint is " .. tostring(hint)
+      )
+    end
+  end
+  window:delete()
 end
 
 Params(b).forbidden_resources = { "Metals" }
 
 local row, hint = Click(a, "priority", nil, { ctrl = true })
-Expect(row, "no priority row on a Farm site")
-Expect(hint and hint:find("Ctrl", 1, true), "the priority row's hint does not say Ctrl")
+Expect(row, "no priority button on a Farm site")
+Expect(hint and hint:find("Ctrl", 1, true), "the priority button's hint does not say Ctrl")
 
 local want = Get(a, "priority")
 Expect(
@@ -345,4 +438,7 @@ DoneObject(s2)
 DoneObject(e)
 DoneObject(d1)
 DoneObject(d2)
+for _, key in ipairs { "g1", "g2", "h1", "h2", "r1", "r2", "MoholeMine", "MinistryEconomy" } do
+  DoneObject(state[key])
+end
 return (#failures == 0 and "PASS broadcast" or "FAIL broadcast\n" .. table.concat(failures, "\n"))

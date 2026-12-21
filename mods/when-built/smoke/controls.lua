@@ -41,6 +41,50 @@ function Panel.Control(window, key, item)
   end
 end
 
+-- Clicks win, a setting's control, as a player clicks its window: a strip button's press, or a
+-- row's activation. how says what is held or pressed: ctrl, shift, right (the right button), or the
+-- gamepad's button ("A", "X" or "Y").
+function Panel.Click(win, how)
+  how = how or empty_table
+
+  local gamepad = how.button ~= nil
+
+  -- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed.
+  local pressed = terminal.IsKeyPressed
+  terminal.IsKeyPressed = function(vk)
+    -- Not the real keys, which a keystroke elsewhere on the machine can hold.
+    if vk == const.vkControl then
+      return how.ctrl
+    end
+    if vk == const.vkShift then
+      return how.shift
+    end
+
+    return pressed(vk)
+  end
+
+  local ok, err = pcall(function()
+    if how.button == "X" then
+      win:OnShortcut("ButtonX", "gamepad")
+    elseif IsKindOf(win, "XButton") then
+      if how.button == "Y" then
+        win:OnShortcut("ButtonY", "gamepad")
+      else
+        win:Press(how.right, false, gamepad)
+      end
+    elseif how.right or how.button == "Y" then
+      win:OnAltActivate(win.context, gamepad)
+    else
+      win:OnActivate(win.context, gamepad)
+    end
+  end)
+
+  terminal.IsKeyPressed = pressed
+  if not ok then
+    error(err, 0)
+  end
+end
+
 rawset(_G, "WhenBuiltPanel", Panel)
 
 return "controls: ready"

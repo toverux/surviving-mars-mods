@@ -28,10 +28,14 @@ return PlaceObj('ModDef', {
 		"Code/Core.lua",
 		"Code/Controls.lua",
 		"Code/TraitsFilter.lua",
+		"Code/Header.lua",
 		"Code/Rows.lua",
 		"Code/Settings.lua",
 		"Code/Hooks.lua",
 	},
+	'steam_id', "3856617054",
+	'pdx_id', 172286,
+	'pdx_version', "7",
 	'loctables', {
 		{ filename = "Mod/WhenBuilt/Localization/Brazilian.csv", language = "Brazilian" },
 		{ filename = "Mod/WhenBuilt/Localization/French.csv", language = "French" },
@@ -42,7 +46,4 @@ return PlaceObj('ModDef', {
 		{ filename = "Mod/WhenBuilt/Localization/Spanish.csv", language = "Spanish" },
 		{ filename = "Mod/WhenBuilt/Localization/Turkish.csv", language = "Turkish" },
 	},
-	'steam_id', "3856617054",
-	'pdx_id', 172286,
-	'pdx_version', "7",
 })

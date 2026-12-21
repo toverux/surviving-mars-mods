@@ -1,0 +1,237 @@
+-- When Built: the header of a site's When Built section: its title on a bar as the panel's main
+-- header has, over a strip of the game's own buttons. Button builders take (strip, site, view,
+-- class, setting), as row builders do (Rows.lua), and draw their setting's control (Controls.lua)
+-- as the building's own button, named beside each.
+
+local M = WhenBuilt
+local Text, WithTags, CycleControl = M.Text, M.WithTags, M.CycleControl
+
+local COMMON = "UI/CommonRemaster/"
+local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
+
+---- The bar --------------------------------------------------------------------
+
+-- Turns the section's title line into a lookalike of the main header's title bar (Infopanel), with
+-- that header's images. The bar runs from the section background's left edge, behind the icon, to
+-- the panel's right one.
+local function DrawBar(section)
+  local title = section.idSectionTitle
+  local top = section.idContent.Padding:miny()
+
+  -- The game's parts come first: one that is gone raises before anything has moved.
+  local style = InfopanelTitle.TextStyle
+  local icon = section.idIcon.parent
+  local back = section.idBackground
+
+  -- The main header's frame carries its shading, a shadow under the bar and along the bottom edge.
+  -- It is mirrored: its cut corner goes past the screen's edge, and the left corners are square.
+  back:SetImage(COMMON .. "rollover_background_2.png")
+  back:SetFrameBox(box(35, 45, 35, 35))
+  back:SetFlipX(true)
+  back:SetMargins(box(-8, -8, -40, -10))
+
+  -- It starts at the section's top edge, where the content's own padding would show the lighter
+  -- background above it.
+  local pads = XWindow:new({ Margins = box(-32, -top, -29, 0) }, title.parent)
+  local left = XWindow:new({ Dock = "left" }, pads)
+
+  XFrame:new({
+    Margins = box(0, 0, -8, 0),
+    Dock = "box",
+    Transparency = 128,
+    Image = COMMON .. "rollover_title_left.png",
+    FrameBox = box(10, 0, 20, 20),
+  }, left)
+
+  title:SetParent(left)
+  title:SetTextStyle(style)
+  title:SetMargins(box(32, 0, 10, 0))
+  title:SetPadding(box(2, 8, 2, 8))
+  title:SetMaxHeight(XText.MaxHeight)
+
+  local right = XWindow:new({ Margins = box(8, 0, -8, 0), Clip = "self" }, pads)
+
+  XImage:new({
+    Margins = box(0, -13, 0, 10),
+    MaxHeight = 26,
+    Background = 16777215,
+    Transparency = 128,
+    Image = COMMON .. "rollover_title_right.png",
+    ImageFit = "stretch",
+  }, right)
+  XWindow:new({
+    Margins = box(0, 0, 0, 13),
+    VAlign = "bottom",
+    MinHeight = 1,
+    MaxHeight = 1,
+    Background = 4294966511,
+    Transparency = 220,
+  }, right)
+
+  -- As high as a strip button, centred on the bar, and grown from its right edge, which keeps the
+  -- title in the text column of the rows under it. Its image has the same scale (art/icons.py).
+  icon:SetMaxWidth(68)
+  icon:SetMaxHeight(58)
+  icon:SetMargins(box(-42, -4, 0, 0))
+end
+
+-- Adds the When Built section to window, its title on the bar, or on the section's own line where
+-- a game update breaks the bar.
+local function AddHeader(window, site)
+  local section = InfopanelSection:new({
+    Title = T(594802000003, "When Built"),
+    Icon = M.IMAGES .. "when_built.png",
+    ShowRightTitle = false,
+    RolloverTitle = T(594802000004, "When Built"),
+    RolloverText = T(
+      594802000005,
+      "Settings the building gets when construction completes. The site's own priority and on/off buttons affect construction only."
+    ),
+  }, window, site)
+
+  M.Guard("header bar", DrawBar, section)
+  return section
+end
+
+-- Adds the strip to the section, spaced as the main header's is from its bar and its bottom edge.
+local function AddStrip(section, site)
+  return XWindow:new({
+    Id = "idStrip",
+    Margins = box(2, 13, 0, 10),
+    HAlign = "left",
+    LayoutMethod = "HList",
+    LayoutHSpacing = 2,
+  }, InfopanelSection.__content(section, site))
+end
+
+---- The strip's buttons --------------------------------------------------------
+
+-- Adds the game's strip button to strip, showing control. update(self, view) draws all but the
+-- hints from the View. A button whose first draw fails is left out.
+local function AddButton(strip, control, update)
+  -- The class's own new would send the button to the panel's main strip.
+  local button = XTextButton.new(InfopanelButton, {
+    WhenBuiltItem = control.item,
+    FoldWhenHidden = true,
+    AltPress = control.alt or control.broadcast ~= false,
+    OnContextUpdate = function(self)
+      control:Draw(self, update)
+    end,
+    OnPress = function(self, gamepad)
+      control:Press(gamepad, self)
+    end,
+    OnAltPress = function(self, gamepad)
+      control:AltPress(gamepad, self)
+    end,
+    OnShortcut = function(self, shortcut, source, ...)
+      if shortcut == "ButtonY" and source == "gamepad" then
+        -- XButton would press it without the gamepad flag, as a right click.
+        self:Press(true, false, true)
+        return "break"
+      end
+
+      return self.enabled and control:Shortcut(shortcut, self)
+        or InfopanelButton.OnShortcut(self, shortcut, source, ...)
+    end,
+  }, strip, control.site)
+
+  if not control:Draw(button, update) then
+    button:delete()
+  end
+end
+
+-- The mod's own button, as the game's toggles: the bell on their green hex when on.
+local function NotifyButton(strip, site, view, class, setting)
+  local control = CycleControl(site, setting, {
+    hint = T(981073571813), -- <left_click> Toggle
+    hint_gamepad = T(557369093639), -- <ButtonA> Toggle
+  })
+
+  AddButton(strip, control, function(self, view)
+    local on = view.notify
+
+    self:SetIcon(M.IMAGES .. (on and "notify_on.png" or "notify.png"))
+    -- Kept as the button's own colour: InfopanelButton:Open, after the open-time update, sets the
+    -- halo back to that one, or to blue.
+    self:Setbutton_color(on and "green" or "blue")
+    self:SetRolloverTitle(T(594802000008, "Notify When Built"))
+    self:SetRolloverText(table.concat({
+      T(
+        594802000009,
+        "Show a notification when construction completes. Click it to view the building."
+      ),
+      T { 214232600393, spec = on and T(6772) or T(6771) }, -- Current status:<spec>, ON or OFF
+    }, "<newline><newline>"))
+  end)
+end
+
+local PRIORITY_ICONS = { "normal_priority.png", "high_priority.png" }
+
+-- As the building's priority button (ipBuilding).
+local function PriorityButton(strip, site, view, class, setting)
+  local control = CycleControl(site, setting, {
+    -- <left_click> Increase priority <right_click> Decrease priority<binding>, with no shortcut
+    -- line: the priority shortcut, pressed on a site, sets the site's construction priority.
+    hint = T { 567899375279, binding = "" },
+    hint_gamepad = T(663927245094), -- <ButtonA> Change priority
+  })
+
+  AddButton(strip, control, function(self, view)
+    self:SetIcon(IPBUTTONS .. (PRIORITY_ICONS[view.priority] or "urgent_priority.png"))
+    self:SetRolloverTitle(T(594802000011, "Priority When Built"))
+    self:SetRolloverText(WithTags(T(370449987367), view)) -- Priority rollover
+  end)
+end
+
+-- A game button's hint without its second line, a Ctrl+click or a gamepad's Y reaching every
+-- building, nor its shortcut (<binding>), which acts on the site's own construction.
+local function OwnHint(text, view)
+  if text == "" then
+    return ""
+  end
+
+  local hint = TTranslate(WithTags(text, view, { binding = "" }), view)
+
+  return Untranslated(hint:match("^(.-)%s*<newline>") or hint)
+end
+
+-- A building's toggle button. setting.game_button says what the game makes it of: its class, or the
+-- title, text and hints ipBuilding or a custom section gives it inline. The class's OnContextUpdate
+-- and the building's <toggle>_Update then draw its state, enabled or not included, their hints
+-- replacing the first ones. The rollover is bound to the View (WithTags) last, as <toggle>_Update
+-- may replace it.
+local function ToggleButton(strip, site, view, class, setting)
+  local look = setting.game_button
+  local game = g_Classes[look.class or "InfopanelButton"]
+
+  local def = {
+    hint = function(view, button)
+      return OwnHint(button.RolloverHint, view)
+    end,
+    hint_gamepad = function(view, button)
+      return OwnHint(button.RolloverHintGamepad, view)
+    end,
+  }
+
+  AddButton(strip, CycleControl(site, setting, def), function(self, view)
+    self:SetIcon(game.Icon)
+    self:SetRolloverTitle(Text(look.title, view, class) or game.RolloverTitle)
+    self:SetRolloverText(look.text or game.RolloverText)
+    self:SetRolloverHint(look.hint or game.RolloverHint)
+    self:SetRolloverHintGamepad(look.hint_gamepad or game.RolloverHintGamepad)
+
+    if game.OnContextUpdate ~= InfopanelButton.OnContextUpdate then
+      game.OnContextUpdate(self, view)
+    end
+
+    local update = view[setting.toggle .. "_Update"]
+    if update then
+      update(view, self)
+    end
+
+    self:SetRolloverText(WithTags(self.RolloverText, view))
+  end)
+end
+
+M.AddHeader, M.AddStrip = AddHeader, AddStrip
+M.NotifyButton, M.PriorityButton, M.ToggleButton = NotifyButton, PriorityButton, ToggleButton

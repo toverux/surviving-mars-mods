@@ -1,7 +1,8 @@
 """The mod's own icons, drawn as SVG and rendered through inkscape.
 Usage: python3 mods/when-built/art/icons.py
-Writes mod/Images/{when_built,notify,notify_on,notification}.png and, 8x for the store images,
-work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's)."""
+Writes mod/Images/{when_built,notification}.png and, 8x for the store images,
+work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's).
+strip.py draws the strip's bell from the shapes here."""
 
 import os, subprocess, tempfile
 import numpy as np
@@ -10,8 +11,6 @@ from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMAGES = os.path.join(HERE, '..', 'mod', 'Images')
-
-os.makedirs(f'{HERE}/work/cuts', exist_ok=True)
 
 # A style copies one family of the game's glyphs: canvas, glyph scale and centre, outline colour,
 # width (canvas px) and opacity, gradient stops and vector (glyph units), bevel.
@@ -41,8 +40,6 @@ MOTIFS = {
   'sliders': [dict(prims=[('line', 'M6,10 H42', 6.5), ('line', 'M6,24 H42', 6.5),
               ('line', 'M6,38 H42', 6.5)]),
         dict(prims=[('circle', 16, 10, 7), ('circle', 33, 24, 7), ('circle', 21, 38, 7)])],
-  'bell': [BELL],
-  # The bell of 'bell', unmoved: switching the row on only adds the arcs.
   'bell-ringing': [dict(prims=[('line', 'M5.6,8 Q.4,15.5 2,24.5', 3.6),
                  ('line', 'M42.4,8 Q47.6,15.5 46,24.5', 3.6)]), BELL],
   # A crane reduced to mast, jib, foot and counterweight; the check hangs where the load would.
@@ -62,10 +59,11 @@ MOTIFS = {
               ('path', 'M12,24.5 H36 V30.5 H12 Z'), ('path', 'M5,35.5 H43 L39,44 H9 Z')])],
 }
 
+# The When Built header's icon over a section's: the size mod/Code/Header.lua draws it at.
+HEADER_SCALE = 1.275
+
 OUTPUTS = {  # File: motif, style, scale of the rendering.
-  f'{IMAGES}/when_built.png': ('sliders', 'steel', 1),
-  f'{IMAGES}/notify.png': ('bell', 'cream', 1),
-  f'{IMAGES}/notify_on.png': ('bell-ringing', 'cream', 1),
+  f'{IMAGES}/when_built.png': ('sliders', 'steel', HEADER_SCALE),
   f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
   f'{HERE}/work/cuts/glyph-notify.png': ('bell-ringing', 'cream', 8),
@@ -143,22 +141,29 @@ def chisel(im, out, tones):
   a[..., :3] = a[..., :3] * (1 - cover) + facets * cover
   return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
-with tempfile.TemporaryDirectory() as tmp:
+def render(drawing, width):
+  """An SVG's text as an image, 8x its width."""
+  with tempfile.TemporaryDirectory() as tmp:
+    with open(f'{tmp}/icon.svg', 'w') as f:
+      f.write(drawing)
+    subprocess.run(['inkscape', '--export-type=png', f'--export-width={width * 8}',
+                    f'{tmp}/icon.svg'], check=True, capture_output=True)
+
+    return Image.open(f'{tmp}/icon.png').convert('RGBA')
+
+if __name__ == '__main__':
+  os.makedirs(f'{HERE}/work/cuts', exist_ok=True)
+
   for out, (motif, style, scale) in OUTPUTS.items():
     s = STYLES[style]
-    src = f'{tmp}/icon.svg'
-    open(src, 'w').write(svg(motif, style))
+    im = render(svg(motif, style), s['size'][0])
 
-    subprocess.run(['inkscape', '--export-type=png', f'--export-width={s["size"][0] * 8}', src],
-            check=True, capture_output=True)
-
-    im = Image.open(f'{tmp}/icon.png').convert('RGBA')
     if 'emboss' in s:
       im = emboss(im, **s['emboss'])
     if 'chisel' in s:
       im = chisel(im, s['out'], s['chisel'])
     if scale != 8:
-      im = im.resize((s['size'][0] * scale, s['size'][1] * scale), Image.LANCZOS)
+      im = im.resize([round(side * scale) for side in s['size']], Image.LANCZOS)
 
     im.save(out)
     print(os.path.relpath(out, os.path.join(HERE, '..')))

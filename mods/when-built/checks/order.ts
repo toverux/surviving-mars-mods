@@ -116,7 +116,7 @@ const settings: Setting[] = entries.map(({ key, toggle, text }) => ({
   toggle,
   strip: names(text.match(/\bstrip = ("\w+"|\{[^}]*\})/)?.[1]),
   section: names(text.match(/\bsection = ("\w+"|\{[^}]*\})/)?.[1]),
-  drawn: /\brow = /.test(text),
+  drawn: /\b(?:button|row) = /.test(text),
   own: /\bstrip = true\b/.test(text),
 }));
 
@@ -177,9 +177,10 @@ for (const setting of settings) {
   if (placed !== setting.drawn) {
     failures.push(
       setting.drawn
-        ? `${setting.key} has a row, but does not say where the game shows it: give it strip or ` +
-            `section, ${SETTINGS_FILE}`
-        : `${setting.key} says where the game shows it, but has no row, ${SETTINGS_FILE}`,
+        ? `${setting.key} has a builder (button or row), but does not say where the game shows ` +
+            `it: give it strip or section, ${SETTINGS_FILE}`
+        : `${setting.key} says where the game shows it, but has no builder (button or ` +
+            `row), ${SETTINGS_FILE}`,
     );
   }
 }

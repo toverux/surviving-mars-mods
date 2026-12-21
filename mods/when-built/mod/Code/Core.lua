@@ -2,11 +2,11 @@
 --
 -- Settings live in site.copy_params, the table the game's Copy button fills and
 -- ConstructionSite:Complete hands to bld:ApplyCopyParams, keyed by the building's own field names.
--- Settings.lua declares each one: which buildings have it, where the game shows it, its row
--- (Rows.lua, on its control, Controls.lua), and how it reaches the building. The panel reads every
--- value through a View of the future building; the mod applies its keys once the building's
--- GameInit is done and gathers them back into GetCopyParams, so copies keep them (Hooks.lua). This
--- file: the model and the apply.
+-- Settings.lua declares each one: which buildings have it, where the game shows it, its strip
+-- button (Header.lua) or its row (Rows.lua), each drawing its control (Controls.lua), and how it
+-- reaches the building. The panel reads every value through a View of the future building; the mod
+-- applies its keys once the building's GameInit is done and gathers them back into GetCopyParams,
+-- so copies keep them (Hooks.lua). This file: the model and the apply.
 -- The files share the WhenBuilt table, which the library (Lib.lua) creates, filled in load order
 -- (metadata.lua).
 
@@ -629,8 +629,8 @@ end
 ---- Validation -----------------------------------------------------------------
 
 -- Why the setting cannot work in this game, or nil: a class it names is gone, or a method it calls
--- by name (get, set, toggle, shows, needs, answers), its button class or status getter, a site
--- method it needs that the mod could not add, or what its check() reports. Lookups run on built
+-- by name (get, set, toggle, shows, needs, answers), its button class, a site method it needs
+-- that the mod could not add, or what its check() reports. Lookups run on built
 -- classes, which hold inherited methods.
 local function Broken(setting)
   if setting.dlc and not IsDlcAvailable(setting.dlc) then
@@ -644,11 +644,6 @@ local function Broken(setting)
   end
   for name in pairs(setting.answers or empty_table) do
     methods[#methods + 1] = name
-  end
-
-  local button = setting.button
-  if button and button.status then
-    methods[#methods + 1] = "Get" .. button.status
   end
 
   for _, name in ipairs(classes) do
@@ -670,6 +665,7 @@ local function Broken(setting)
     end
   end
 
+  local button = setting.game_button
   if button and button.class and not g_Classes[button.class] then
     return "no button class " .. button.class
   end
