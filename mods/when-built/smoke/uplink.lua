@@ -1,7 +1,6 @@
 -- A Drone Hub Extender's uplink set on its site (run three times by tools/game.sh smoke): phase 1
 -- builds the targets, phase 2 links and completes the sites once the targets' GameInit has set
 -- their radius, phase 3 checks the extenders once the mod has linked them and deletes everything.
--- Built hubs and extenders are the targets:
 --   pick     a click on the site's Uplink row runs the game's link mode with the site as the
 --            controlled unit, the row's icon turning from the link to the cancel: a hub, an
 --            extender, and a ruined hub in range take the game's hover texts, one out of range is
@@ -12,18 +11,26 @@
 --   ruin     a target destroyed before completion: the extender links to the ruin.
 --   shrunk   a target whose radius shrank after the pick: the extender links and shows the game's
 --            out-of-range warning.
---   arrows   selecting a site linked to an extender linked to a hub draws the game's arrows on
---            both, up the chain.
+--   arrows   selecting a site linked to an extender site linked to a built extender linked to a hub
+--            draws the game's arrows on all three, up the chain.
 --   copy     two sites placed from one Copy of a linked site, as the Copy button places them:
 --            placing the first drops the link from the table both share, the first then takes a
 --            pick through the link mode and links at completion, and the second completes unlinked.
 --   rebuild  a linked extender destroyed: its rebuild site keeps the link and the rebuilt extender
 --            links again.
+--   sites    a hub site and an extender site taken as targets through the link mode, the hub site's
+--            range the radius set on it, the site itself refused: once each target completes first,
+--            every site that waited on it holds the new building's handle, and its extender links.
+--   loop     a site linked to the picking site, directly or through another site, is refused.
+--   chain    a hub site and three extender sites linked in a chain, completed from the hub outward,
+--            end fully linked.
+--   canceled a target site canceled: the row reads No Uplink and the extender completes unlinked.
 
 local M = WhenBuilt
 
 local UPLINK_TITLE = 932386690225 -- Uplink
 local CONNECT_HUB, CONNECT_EXTENDER, OUT_OF_RANGE = 13055, 13054, 13052
+local CANNOT_SELF, LOOP = 13051, 13053
 local NO_UPLINK = 836581396126
 
 local failures = {}
@@ -42,8 +49,12 @@ local function Done(obj)
   end
 end
 
+local function At(class, x, y)
+  return PlaceConstructionSite(UICity, class, point(x, y), 0)
+end
+
 local function Built(class, x, y)
-  return PlaceConstructionSite(UICity, class, point(x, y), 0):Complete(true)
+  return At(class, x, y):Complete(true)
 end
 
 -- The site's Uplink row, in a section built off screen.
@@ -65,22 +76,44 @@ local function Row(site)
   return window, rows[UPLINK_TITLE]
 end
 
--- A pick through the game's link mode, run by the site's Uplink row.
-local function Pick(site, target)
+-- The game's link mode run by the site's Uplink row: each case's target hovered, expected accepted
+-- or refused with the game's hint, then pick picked, if any, or the mode canceled.
+local function LinkMode(name, site, cases, pick)
   SelectObj(site)
 
   local window, row = Row(site)
   local ok, err = pcall(function()
     local dlg = GetInGameInterfaceModeDlg()
     row:OnActivate(site, false)
-    dlg:UpdateInteractionObj(target, target:GetPos())
-    dlg:InteractWithPos(target:GetPos())
+
+    for _, case in ipairs(cases) do
+      local target, accepted, hint, what = table.unpack(case)
+      dlg:UpdateInteractionObj(target, target:GetPos())
+
+      local got = dlg.interaction_hint and TGetID(dlg.interaction_hint)
+      Expect(
+        dlg.interaction_obj == (accepted and target) and got == hint,
+        string.format(
+          "%s: %s reads %s, hint %s",
+          name,
+          what,
+          dlg.interaction_obj and "accepted" or "refused",
+          tostring(got)
+        )
+      )
+    end
+
+    if pick then
+      dlg:UpdateInteractionObj(pick, pick:GetPos())
+      dlg:InteractWithPos(pick:GetPos())
+    else
+      row:OnActivate(site, false)
+    end
   end)
+  Expect(ok, name .. ": error: " .. tostring(err))
 
   window:delete()
   SelectObj()
-
-  return ok, err
 end
 
 local state = rawget(_G, "WhenBuiltUplink")
@@ -98,6 +131,23 @@ if not state then
   } do
     state[name] = Built(table.unpack(at))
   end
+
+  -- The sites a target site's completion finds, placed ahead: a site joins the label it is found in
+  -- once its GameInit has run.
+  state.sites = {
+    hub = At("DroneHub", 250000, 430000),
+    to_hub = At("DroneHubExtender", 256000, 430000),
+    beyond = At("DroneHubExtender", 262000, 430000),
+    waiter = At("DroneHubExtender", 250000, 436000),
+    ext = At("DroneHubExtender", 300000, 430000),
+    to_ext = At("DroneHubExtender", 306000, 430000),
+    canceled = At("DroneHub", 500000, 430000),
+    to_canceled = At("DroneHubExtender", 506000, 430000),
+  }
+  state.chain = { At("DroneHub", 400000, 430000) }
+  for i = 1, 3 do
+    state.chain[i + 1] = At("DroneHubExtender", 400000 + 6000 * i, 430000)
+  end
   rawset(_G, "WhenBuiltUplink", state)
 
   return "uplink: built"
@@ -107,7 +157,7 @@ if not state.acted then
   state.acted = true
 
   local function Site(x)
-    return PlaceConstructionSite(UICity, "DroneHubExtender", point(x, 380000), 0)
+    return At("DroneHubExtender", x, 380000)
   end
 
   -- pick
@@ -200,9 +250,6 @@ if not state.acted then
     row and TGetID(row:GetTitleRight()) == NO_UPLINK,
     "deleted: the Uplink row does not read No Uplink"
   )
-  for _, window in ipairs(windows) do
-    window:delete()
-  end
   state.deleted = site:Complete(true)
 
   -- ruin
@@ -235,8 +282,7 @@ if not state.acted then
   local second = PlaceConstructionSite(UICity, "DroneHubExtender", point(230000, 345000), 0, {
     copy_params = copy,
   })
-  ok, err = Pick(first, hub)
-  Expect(ok, "copy: error: " .. tostring(err))
+  LinkMode("copy", first, {}, hub)
   Expect(
     M.Get(first, "uplink_handle") == hub.handle,
     "copy: the pick on the copied site wrote " .. tostring(M.Get(first, "uplink_handle"))
@@ -258,10 +304,96 @@ if not state.acted then
   )
   state.rebuilt = rebuild:Complete(true)
 
+  -- sites
+  local sites = state.sites
+  local hub_site, to_hub, beyond, waiter, ext_site, to_ext =
+    sites.hub, sites.to_hub, sites.beyond, sites.waiter, sites.ext, sites.to_ext
+  M.Params(hub_site).UIWorkRadius = 8
+
+  LinkMode("sites", to_hub, {
+    { hub_site, true, CONNECT_HUB, "the hub site in the radius set on it" },
+    { to_hub, false, CANNOT_SELF, "the site itself" },
+  }, hub_site)
+  LinkMode("sites", beyond, {
+    { hub_site, false, OUT_OF_RANGE, "the hub site beyond the radius set on it" },
+  })
+  LinkMode("sites", to_ext, { { ext_site, true, CONNECT_EXTENDER, "the extender site" } }, ext_site)
+  M.Params(waiter).uplink_handle = hub_site.handle
+
+  row = Drawn(to_hub)
+  Expect(
+    row and TTranslate(row:GetTitleRight(), to_hub) == TTranslate(hub_site:GetDisplayName()),
+    "sites: the Uplink row does not name the hub site"
+  )
+
+  local site_handles = { hub = hub_site.handle, ext = ext_site.handle }
+  state.site_hub, state.site_ext = hub_site:Complete(true), ext_site:Complete(true)
+
+  for _, case in ipairs {
+    { to_hub, state.site_hub, site_handles.hub, "the site linked to the hub site" },
+    { waiter, state.site_hub, site_handles.hub, "the other site waiting on the hub site" },
+    { to_ext, state.site_ext, site_handles.ext, "the site linked to the extender site" },
+  } do
+    local site, bld, old, what = table.unpack(case)
+    local held = M.Get(site, "uplink_handle")
+    Expect(
+      IsValid(bld) and bld.handle ~= old and held == bld.handle,
+      string.format("sites: %s holds %s once the target completed", what, tostring(held))
+    )
+  end
+
+  Done(beyond)
+  state.to_hub, state.waiter, state.to_ext =
+    to_hub:Complete(true), waiter:Complete(true), to_ext:Complete(true)
+
+  -- loop
+  local l1, l2, l3 =
+    At("DroneHubExtender", 350000, 430000),
+    At("DroneHubExtender", 356000, 430000),
+    At("DroneHubExtender", 362000, 430000)
+  M.Params(l1).uplink_handle = l2.handle
+  M.Params(l3).uplink_handle = l1.handle
+  LinkMode("loop", l2, {
+    { l1, false, LOOP, "a site linked to it" },
+    { l3, false, LOOP, "a site linked to it through another" },
+  })
+  Done(l1)
+  Done(l2)
+  Done(l3)
+
+  -- chain
+  local chain = state.chain
+  for i = 2, #chain do
+    M.Params(chain[i]).uplink_handle = chain[i - 1].handle
+  end
+  for i, site in ipairs(chain) do
+    chain[i] = site:Complete(true)
+  end
+
+  -- canceled
+  local canceled = sites.canceled
+  site = sites.to_canceled
+  M.Params(site).uplink_handle = canceled.handle
+  canceled:Cancel()
+  Expect(not IsValid(canceled), "canceled: the target site is still there")
+
+  row = Drawn(site)
+  Expect(
+    row and TGetID(row:GetTitleRight()) == NO_UPLINK,
+    "canceled: the Uplink row does not read No Uplink"
+  )
+  state.canceled = site:Complete(true)
+
+  for _, window in ipairs(windows) do
+    window:delete()
+  end
+
   -- arrows, read once the selection's change is announced, on the next tick.
   state.near:SetUplink(state.hub)
+  state.arrows_mid = Site(245000)
+  M.Params(state.arrows_mid).uplink_handle = state.near.handle
   state.arrows = Site(230000)
-  M.Params(state.arrows).uplink_handle = state.near.handle
+  M.Params(state.arrows).uplink_handle = state.arrows_mid.handle
   SelectObj(state.arrows)
 
   return #failures == 0 and "uplink: acted" or "FAIL uplink\n" .. table.concat(failures, "\n")
@@ -270,7 +402,9 @@ end
 rawset(_G, "WhenBuiltUplink", nil)
 
 Expect(
-  SelectionArrowsOwners[state.near] and SelectionArrowsOwners[state.hub],
+  SelectionArrowsOwners[state.arrows_mid]
+    and SelectionArrowsOwners[state.near]
+    and SelectionArrowsOwners[state.hub],
   "arrows: selecting the site did not draw arrows up its chain"
 )
 SelectObj()
@@ -282,6 +416,16 @@ Expect(state.shrunk.uplink == state.shrunk_hub, "shrunk: the extender is not lin
 Expect(state.copied.uplink == state.hub, "copy: the picked copied site's extender is not linked")
 Expect(not state.copied_other.uplink, "copy: the other copied site's extender is linked")
 Expect(state.rebuilt.uplink == state.hub, "rebuild: the rebuilt extender is not linked")
+Expect(state.to_hub.uplink == state.site_hub, "sites: the extender is not linked to the hub")
+Expect(state.waiter.uplink == state.site_hub, "sites: the other extender is not linked to the hub")
+Expect(state.to_ext.uplink == state.site_ext, "sites: the extender is not linked to the extender")
+for i = 2, 4 do
+  Expect(
+    state.chain[i].uplink == state.chain[i - 1],
+    string.format("chain: extender %d is not linked to the one before it", i - 1)
+  )
+end
+Expect(not state.canceled.uplink, "canceled: the extender is linked")
 Expect(
   select(2, state.shrunk:GetUIWarning()) == "UplinkOutOfRange",
   "shrunk: the extender does not show the out-of-range warning"
@@ -291,6 +435,9 @@ for _, obj in pairs(state) do
   if type(obj) == "table" then
     Done(obj)
   end
+end
+for _, obj in ipairs(state.chain) do
+  Done(obj)
 end
 
 return #failures == 0 and "PASS uplink" or "FAIL uplink\n" .. table.concat(failures, "\n")

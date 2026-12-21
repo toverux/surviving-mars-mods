@@ -45,6 +45,14 @@ local function BuildingClass(id, template)
   return g_Classes[class]
 end
 
+-- The class and template of the building a site completes into; nil for a site Template leaves out.
+local function SiteClass(site)
+  local template = Template(site)
+  if template then
+    return BuildingClass(site.building_class, template), template
+  end
+end
+
 -- A construction group's sites complete together. Freight station lines merge into one building
 -- (FreightStationConstructionSite:GetCompletedClass): the first line, or the station's own site in
 -- a rebuild, becomes the station and the others parts of it, so the settings live on that line
@@ -280,8 +288,7 @@ end
 -- it.
 -- Returns view, class; nil for sites of anything but a building.
 local function View(site)
-  local template = Template(site)
-  local class = template and BuildingClass(site.building_class, template)
+  local class, template = SiteClass(site)
   if not class then
     return
   end
@@ -342,15 +349,40 @@ local function View(site)
   return view, class
 end
 
--- The hub or extender an extender's uplink handle names (the uplink_handle setting), or nil. The
--- handle is resolved on every read, so a target deleted since reads as none.
+-- What obj is as an extender's uplink, for IsKindOf: a built hub or extender itself (a ruin
+-- included), or the class a hub or extender's site completes into; nil for anything else.
+local function UplinkClass(obj)
+  if not IsValid(obj) then
+    return
+  end
+
+  local class = IsKindOf(obj, "ConstructionSite") and SiteClass(obj) or obj
+  return IsKindOfClasses(class, "DroneHubBase", "DroneHubExtenderBase") and class or nil
+end
+
+-- The hub or extender, built or a site, that an extender's uplink handle names (the uplink_handle
+-- setting), or nil. The handle is resolved on every read, so a target deleted since reads as none.
 local function UplinkTarget(handle)
   local target = type(handle) == "number" and HandleToObject[handle]
+  return UplinkClass(target) and target
+end
 
-  return IsValid(target)
-      and IsKindOfClasses(target, "DroneHubBase", "DroneHubExtenderBase")
-      and target
-    or nil
+-- The uplink chain from target up: each link, a built extender's uplink or a site's target, until a
+-- hub, an unlinked extender, or a link already walked.
+local function UplinkChain(target)
+  local chain, walked = {}, {}
+
+  while target and not walked[target] do
+    chain[#chain + 1], walked[target] = target, true
+
+    if IsKindOf(target, "ConstructionSite") then
+      target = UplinkTarget(Get(target, "uplink_handle"))
+    else
+      target = target:HasMember("uplink") and target.uplink
+    end
+  end
+
+  return chain
 end
 
 -- The value after value in the setting's cycle (setting.values, or booleans), step 1 or -1.
@@ -636,7 +668,8 @@ M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Valida
 
 M.Has, M.Matches, M.View, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
   Has, Matches, View, Params, Get, Shared, JoinsBuilt, Broadcast
-M.LabelSites, M.UplinkTarget = LabelSites, UplinkTarget
+M.LabelSites, M.UplinkClass, M.UplinkTarget, M.UplinkChain =
+  LabelSites, UplinkClass, UplinkTarget, UplinkChain
 M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
 M.ApplyExtras, M.GatherSettings = ApplyExtras, GatherSettings
 M.Observed = Observed -- For smoke/.

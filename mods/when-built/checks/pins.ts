@@ -142,9 +142,10 @@ for (const where of SITE_RUNS) {
 // Whitespace runs as one space, so a pin on a whole body ignores the layout.
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-// The link mode's target rule and pick, which the site copies (CanInteractWithObject and
-// InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua), and the uplink-chain arrows, whose walk
-// it repeats (OnMsg.SelectionChange there).
+// The link mode's target rule, its loop check, and its pick, which the site copies
+// (CanInteractWithObject and InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua, the loop check
+// walking UplinkChain, mod/Code/Core.lua), and the uplink-chain arrows, whose walk UplinkChain
+// repeats.
 const canInteract = flat(`function DroneHubExtenderBase:CanInteractWithObject(obj)
 	if not IsKindOfClasses(obj, "DroneHubExtenderBase", "DroneHubBase") or IsKindOf(obj, "AncientArtifactInterfaceBase") then
 		return false
@@ -166,6 +167,16 @@ const canInteract = flat(`function DroneHubExtenderBase:CanInteractWithObject(ob
 		end
 	end
 	return false`);
+const validUplink = flat(`function DroneHubExtenderBase:IsValidUplink(uplink)
+	if uplink == self then
+		return false
+	end
+	for _,extender in ipairs(self.linked_extenders) do
+		if not extender:IsValidUplink(uplink) then
+			return false
+		end
+	end
+	return true`);
 const interact = flat(`function DroneHubExtenderBase:InteractWithObject(obj, mode, point)
 	assert(mode == "set_uplink")
 	assert(IsKindOfClasses(obj, "DroneHubBase", "DroneHubExtenderBase"))
@@ -235,6 +246,12 @@ const pins: [boolean, string][] = [
       'check CanInteractWithObject in SITE_METHODS, mod/Code/Hooks.lua',
   ],
   [
+    flat(body(extender, 'DroneHubExtenderBase:IsValidUplink')) === validUplink,
+    "the extender's link loop check (DroneHubExtenderBase:IsValidUplink) changed: check the loop " +
+      'check of CanInteractWithObject in SITE_METHODS, mod/Code/Hooks.lua, and UplinkChain, ' +
+      'mod/Code/Core.lua',
+  ],
+  [
     flat(body(extender, 'DroneHubExtenderBase:InteractWithObject')) === interact,
     "the extender's link pick (DroneHubExtenderBase:InteractWithObject) changed: check " +
       'InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua',
@@ -242,7 +259,7 @@ const pins: [boolean, string][] = [
   [
     flat(body(extender, 'OnMsg.SelectionChange')).includes(arrows),
     "the extender's uplink-chain arrows (OnMsg.SelectionChange, DroneHubExtender.lua) changed " +
-      'their walk: check the uplink arrows, mod/Code/Hooks.lua',
+      'their walk: check UplinkChain, mod/Code/Core.lua, and the uplink arrows, mod/Code/Hooks.lua',
   ],
   [
     ['RolloverText = T(12867,', 'OnPressParam = "ToggleLinkInteractionMode",'].every(text =>

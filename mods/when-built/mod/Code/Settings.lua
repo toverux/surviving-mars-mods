@@ -724,8 +724,9 @@ local function Settings()
     }, -- UIWorkRadius is not saved.
     -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
     -- copy. Linked once built through the game's SetUplink, as the player's click would, with no
-    -- range check: the game keeps a link out of range and warns. A target gone leaves it unlinked.
-    -- A rebuild keeps it; a Copy drops it at placement (Hooks.lua).
+    -- range check: the game keeps a link out of range and warns. A target gone, or still a site,
+    -- leaves it unlinked; a target site completing first hands its new handle to the sites waiting
+    -- on it. A rebuild keeps it; a Copy drops it at placement (Hooks.lua).
     {
       key = "uplink_handle",
       class = "DroneHubExtenderBase",
@@ -756,6 +757,10 @@ local function Settings()
         local target = M.UplinkTarget(value)
         if not target then
           return "target gone, left unlinked"
+        end
+
+        if IsKindOf(target, "ConstructionSite") then
+          return "target still a site, left unlinked"
         end
 
         bld:SetUplink(target)

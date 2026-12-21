@@ -80,31 +80,53 @@ local function LinkMethod(name)
   end
 end
 
+-- An uplink target's radius: a built one's, or the one a site's building will have, the radius set
+-- on a hub's site (UIWorkRadius, which the hub's SetUIWorkRadius makes its work_radius).
+local function UplinkRadius(target)
+  if not IsKindOf(target, "ConstructionSite") then
+    return target.work_radius
+  end
+
+  local view, class = View(target)
+  local radius = M.SETTINGS_BY_KEY.UIWorkRadius
+
+  return radius and Matches(radius, view, class) and view.UIWorkRadius or view.work_radius
+end
+
 local SITE_METHODS = {
   SetInteractionState = LinkMethod("SetInteractionState"),
   OnInteractionModeChanged = LinkMethod("OnInteractionModeChanged"),
   GetCursor = LinkMethod("GetCursor"),
   ResolveObjAt = LinkMethod("ResolveObjAt"),
   CanBeControlled = LinkMethod("CanBeControlled"),
-  -- DroneHubExtenderBase:CanInteractWithObject's rule, whose loop check reads fields of a built
-  -- extender: a built hub or extender, a ruin included, whose radius reaches the site, with the
-  -- game's texts. A built target is never the site, nor links up to it, so the rule's self and loop
-  -- checks have nothing to refuse.
+  -- DroneHubExtenderBase:CanInteractWithObject's rule, whose range and loop checks read fields of a
+  -- built extender: a hub or extender, built (a ruin included) or a site; not the site itself; the
+  -- site in the target's radius, a site's read through its View; no link up the target's chain back
+  -- to the site. With the game's texts.
   CanInteractWithObject = function(site, obj)
+    local class = M.UplinkClass(obj)
     if
       not Extender(site)
-      or not IsKindOfClasses(obj, "DroneHubExtenderBase", "DroneHubBase")
-      or IsKindOf(obj, "AncientArtifactInterfaceBase")
+      or not class
+      or IsKindOf(class, "AncientArtifactInterfaceBase")
       or site.interaction_mode ~= "set_uplink"
     then
       return false
     end
 
-    if HexAxialDistance(site, obj) > obj.work_radius then
+    if obj == site then
+      return false, T(13051) -- <red>Cannot link with self</red>
+    end
+
+    if HexAxialDistance(site, obj) > UplinkRadius(obj) then
       return false, T(13052) -- <red>Extender is out of Uplink range</red>
     end
 
-    return true, IsKindOf(obj, "DroneHubExtenderBase") and T(13054) or T(13055) -- Connect to ...
+    if table.find(M.UplinkChain(obj), site) then
+      return false, T(13053) -- <red>Link would cause a loop</red>
+    end
+
+    return true, IsKindOf(class, "DroneHubExtenderBase") and T(13054) or T(13055) -- Connect to ...
   end,
   -- DroneHubExtenderBase:InteractWithObject, the link kept for completion.
   InteractWithObject = function(site, obj)
@@ -200,16 +222,35 @@ M.Hook(
   end
 )
 
-M.Hook("ConstructionSite", "Complete", "ApplyExtras", function(bld, params)
-  M.Guard("complete (" .. bld.class .. ")", ApplyExtras, bld, params)
+-- A hub or extender's site completing hands its sites to a new building with a handle of its own:
+-- each extender site whose target it was takes the building's.
+local function FollowUplink(bld, handle)
+  if not M.SETTINGS_BY_KEY.uplink_handle or not M.UplinkClass(bld) then
+    return
+  end
+
+  for _, site in ipairs(M.LabelSites(bld, { class = "DroneHubExtenderBase" })) do
+    if Get(site, "uplink_handle") == handle then
+      Params(site).uplink_handle = bld.handle
+      ObjModified(site)
+    end
+  end
+end
+
+M.Hook("ConstructionSite", "Complete", "ApplyExtras", function(bld, params, handle)
+  if params then
+    M.Guard("complete (" .. bld.class .. ")", ApplyExtras, bld, params)
+  end
+
+  M.Guard("uplink follow (" .. bld.class .. ")", FollowUplink, bld, handle)
 end, function(original, hook)
   return function(site, ...)
-    local params = site.copy_params
+    local params, handle = site.copy_params, site.handle
     local results = table.pack(original(site, ...))
     local bld = results[1]
 
-    if params and IsValid(bld) then
-      hook(bld, params)
+    if IsValid(bld) then
+      hook(bld, params, handle)
     end
 
     return table.unpack(results, 1, results.n)
@@ -319,17 +360,15 @@ end)
 
 -- Selecting a built extender draws arrows up its uplink chain (DroneHubExtender.lua's
 -- OnMsg.SelectionChange); selecting an extender's site draws them from its target up, by the game's
--- walk.
+-- walk through built links and site targets alike (UplinkChain).
 OnMsg.SelectionChange = M.Guarded("uplink arrows", function()
   local site = SelectedObj
   if not IsKindOf(site, "ConstructionSite") or not Extender(site) then
     return
   end
 
-  local current = M.UplinkTarget(Get(site, "uplink_handle"))
-  while current do
-    SelectionArrowAdd(current)
-    current = current:HasMember("uplink") and current.uplink
+  for _, target in ipairs(M.UplinkChain(M.UplinkTarget(Get(site, "uplink_handle")))) do
+    SelectionArrowAdd(target)
   end
 end)
 
