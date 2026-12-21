@@ -350,21 +350,65 @@ watch() {
   done
 }
 
+# Prints the path of a shot of the game. With no crop ($2), the whole screen as a 1280x720 JPEG.
+# With one, a PNG at the game's own size cut to it, grown by $3 pixels on each side: `panel` for
+# the infopanel, grown by its icons' overhang unless $3 says otherwise, a rectangle x1,y1,x2,y2 in
+# the game's screen pixels, or a Lua expression giving a window or a box.
 shot() {
-  local name="${1:-shot}-$(date +%H%M%S)"
+  local name="${1:-shot}-$(date +%H%M%S)" crop="${2:-}" pad="${3:-0}"
+  local dir="$APPDATA/shots" full rect target
 
-  mkdir -p "$APPDATA/shots"
-  bun "$HERE/sm.ts" \
-    "return WriteScreenshot(\"AppData/shots/$name.jpg\", true, 1280, 720, nil, 75)" >/dev/null
-  for _ in $(seq 1 20); do [ -s "$APPDATA/shots/$name.jpg" ] && break; sleep 0.25; done
+  mkdir -p "$dir"
 
-  if [ "${2:-}" = panel ]; then
-    python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).crop((990, 40, 1280, 720)).save(sys.argv[2])' \
-      "$APPDATA/shots/$name.jpg" "$APPDATA/shots/$name-panel.png"
-    echo "$APPDATA/shots/$name-panel.png"
-  else
-    echo "$APPDATA/shots/$name.jpg"
+  if [ -z "$crop" ]; then
+    bun "$HERE/sm.ts" \
+      "return WriteScreenshot(\"AppData/shots/$name.jpg\", true, 1280, 720, nil, 75)" >/dev/null
+    for _ in $(seq 1 20); do [ -s "$dir/$name.jpg" ] && break; sleep 0.25; done
+    echo "$dir/$name.jpg"
+    return
   fi
+
+  case "$crop" in
+    panel) target='GetDialog("Infopanel")' pad="${3:-24}" ;; # Its icons hang over its left edge.
+    *[!0-9,]*) target="$crop" ;;
+    *) target="box($crop)" ;;
+  esac
+
+  full="$dir/$name-full.png"
+  rect="$(bun "$HERE/sm.ts" "
+    local target = $target
+    local b = type(target) == 'table' and target.box or target
+    local rect = string.format('%d %d %d %d', b:minx(), b:miny(), b:maxx(), b:maxy())
+    local screen = UIL.GetScreenSize()
+
+    WriteScreenshot('AppData/shots/$name-full.png', true, screen:x(), screen:y())
+
+    return rect" | tr -d '"')"
+
+  # The file is written over a few frames.
+  local before=0 after=1
+  for _ in $(seq 1 40); do [ -s "$full" ] && break; sleep 0.25; done
+  while [ "$before" != "$after" ]; do
+    before=$(stat -c %s "$full"); sleep 0.5; after=$(stat -c %s "$full")
+  done
+
+  # shellcheck disable=SC2086 # rect is four numbers
+  python3 -c '
+import sys
+from PIL import Image
+
+path, out, pad = sys.argv[1], sys.argv[2], int(sys.argv[3])
+x1, y1, x2, y2 = (int(n) for n in sys.argv[4:8])
+image = Image.open(path)
+area = (max(x1 - pad, 0), max(y1 - pad, 0), min(x2 + pad, image.width), min(y2 + pad, image.height))
+
+if area[0] >= area[2] or area[1] >= area[3]:
+  sys.exit(f"shot: nothing of {x1},{y1},{x2},{y2} is on a {image.width}x{image.height} screen")
+
+image.crop(area).save(out)
+' "$full" "$dir/$name-crop.png" "$pad" $rect || { rm -f "$full"; exit 1; }
+  rm -f "$full"
+  echo "$dir/$name-crop.png"
 }
 
 case "${1:-}" in
@@ -384,9 +428,9 @@ case "${1:-}" in
   errors) mod_errors ;;
   dismiss) dismiss ;;
   log) log "${2:-}" ;;
-  shot) shot "${2:-}" "${3:-}" ;;
+  shot) shot "${2:-}" "${3:-}" "${4:-}" ;;
   *)
-    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod]|watch file.lua|verify [mod]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel]" >&2
+    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod]|watch file.lua|verify [mod]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel|x1,y1,x2,y2|<lua window>] [pad]" >&2
     exit 2
     ;;
 esac

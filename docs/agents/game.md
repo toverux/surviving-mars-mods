@@ -23,7 +23,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `link [mod [payload]]`: links `Mods/<ModId>` to each mod's payload, or to a worktree's `payload`, and `Mods/DevBridge` to the bridge; leaves anything not a link alone.
   - `errors`, `dismiss` (closes message boxes: Mod Flagged), `log [regex]`.
   - `watch file.lua`: runs a file starting `SmrPlay.Watch`, prints its lines until it ends: run it under Monitor.
-  - `shot [name] [panel]`: prints a JPEG's path; `panel` crops the infopanel.
+  - `shot [name] [crop] [pad]`: prints the path of a 1280x720 JPEG of the screen, or with a crop, of a PNG at the game's own size cut to it and grown by `pad` pixels: `panel` (the infopanel, its icons' overhang included), `x1,y1,x2,y2` in the game's screen pixels, the pixels a window's `box` is in, or a Lua expression giving a window or a box (`'GetDialog("Infopanel").idContent'`).
 - `bun tools/bench.ts <mod>`: what the mod costs a frame, on against off in its `bench/` scene. On mains only; it pins the CPU and lifts the frame cap, and puts both back on any exit, a killed run's on the next start. Its options are in its header.
 
 ## The dev loop
