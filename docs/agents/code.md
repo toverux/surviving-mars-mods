@@ -5,6 +5,7 @@ The rules for every mod's Lua and for the shared library in `lib/`.
 ## The code
 
 - Reuse before copying: take a value, look, condition or text from the game's getters, its controls (`Lua/XDef/`) or its class methods, and apply through the setter its UI calls: a subclass or DLC overrides what a copy misses (`FungalFarmBase`'s crop texts). Copy only what is out of reach: an `Init`/`GameInit` value, code inline in a section or file-local, a method with side effects or reading state the mod's object lacks.
+- A `PlayFX` call in the game's source may play nothing: check that `FXRules` has its name in the running game before copying it.
 - Check a rule against what else moves its value: laws (`ActiveLaws`, and a `LawDef` `OnStart`, which reaches built buildings, never sites) and a DLC overriding the method or adding a state (alan's Robots shifts). Give each interaction a case in the mod's `smoke/`, one for a fallback path also checking the condition that sends it there; pin a copied rule in the mod's `checks/`, reading the game's source through `tools/game-source.ts`.
 - A building template with `Obsolete = true` never reaches `BuildingTemplates`, so no player builds it (the Fungi and Meat storages): check the flag before counting a class's templates.
 - Run mod code the game calls under `M.Guard`, and return the game's own result from every hook; a hook answering in the game's place (When Built's range preview) falls back to it.
