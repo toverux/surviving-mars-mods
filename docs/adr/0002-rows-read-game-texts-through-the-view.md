@@ -1,6 +1,6 @@
 ---
 date: 2026-12-15
-status: accepted
+status: superseded by 0005
 area: mods/when-built
 ---
 
