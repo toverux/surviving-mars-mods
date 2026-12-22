@@ -65,6 +65,7 @@ local ORDERS = {
   MachinePartsFactory = "notify priority ui_working specialist_enforce_mode queued_upgrades "
     .. "overtime closed_shifts",
   MartianUniversity = "notify priority ui_working training_policy specialization closed_shifts",
+  MechanizedDepotConcrete = "notify priority ui_working user_include_in_lrt storage_mode",
   ShuttleHub = "notify transport_mode priority ui_working",
 }
 

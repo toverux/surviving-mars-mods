@@ -73,6 +73,8 @@ if not state then
     h2 = Place("ShuttleHub", 260000, 670000),
     r1 = Place("Hotel", 300000, 670000),
     r2 = Place("Hotel", 330000, 670000),
+    m1 = Place("MechanizedDepotConcrete", 150000, 720000),
+    m2 = Place("MechanizedDepotConcrete", 220000, 720000),
     MoholeMine = Place("MoholeMine", 380000, 720000),
     MinistryEconomy = Place("MinistryEconomy", 300000, 720000),
   })
@@ -115,6 +117,7 @@ for _, case in ipairs {
   { "ShuttleHub", state.h1, state.h2, { "transport_mode" } },
   { "Hotel", state.r1, state.r2, { "filter_residents" } },
   { "SmrDevDepot", d1, d2, { "user_include_in_lrt" } },
+  { "MechanizedDepotConcrete", state.m1, state.m2, { "user_include_in_lrt" } },
 } do
   local id, site, other, keys = table.unpack(case)
 
@@ -438,7 +441,18 @@ DoneObject(s2)
 DoneObject(e)
 DoneObject(d1)
 DoneObject(d2)
-for _, key in ipairs { "g1", "g2", "h1", "h2", "r1", "r2", "MoholeMine", "MinistryEconomy" } do
+for _, key in ipairs {
+  "g1",
+  "g2",
+  "h1",
+  "h2",
+  "r1",
+  "r2",
+  "m1",
+  "m2",
+  "MoholeMine",
+  "MinistryEconomy",
+} do
   DoneObject(state[key])
 end
 return (#failures == 0 and "PASS broadcast" or "FAIL broadcast\n" .. table.concat(failures, "\n"))

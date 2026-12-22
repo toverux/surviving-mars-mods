@@ -55,7 +55,7 @@ Almost everything you can set on the finished building.
 
 These still have to wait for the finished building. They will be covered in future updates.
 
-- **Settings:** Micro-G Habitat immigration and traits filter, cable and pipe switches, mechanized depot shuttle access.
+- **Settings:** Micro-G Habitat immigration and traits filter, cable and pipe switches.
 - **Orders:** trade pads, drones, rovers.
 - Please report anything you think the mod is missing!
 

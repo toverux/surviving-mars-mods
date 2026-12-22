@@ -1130,21 +1130,47 @@ local function Settings()
       needs = { "ToggleSpecialistEnforce_Update" },
       game_button = { class = "sectionWorkplace" },
     },
-    -- MechanizedDepot keeps this on a stockpile it creates in Init, out of a View's reach.
+    -- A mechanized depot keeps this on its first stockpile, and the game's own Copy leaves it out.
     {
       key = "user_include_in_lrt",
-      class = { "StorageDepot", "Elevator" },
+      class = { "StorageDepot", "MechanizedDepot", "Elevator" },
       strip = "ipBuilding",
       button = M.ToggleButton,
       set = "SetLRTService",
       toggle = "ToggleLRTService",
       needs = { "ToggleLRTService_Update" },
+      check = function()
+        local stockpile = g_Classes[g_Classes.MechanizedDepot.stockpile_class]
+        if type(stockpile and stockpile.user_include_in_lrt) ~= "boolean" then
+          return "no shuttle access on a mechanized depot's stockpile"
+        end
+      end,
+      gather = function(bld)
+        if IsKindOf(bld, "MechanizedDepot") then
+          bld = bld.stockpiles and bld.stockpiles[1] or empty_table
+        end
+
+        return bld.user_include_in_lrt
+      end,
+      initial = function(view, class)
+        if IsKindOf(class, "MechanizedDepot") then
+          return g_Classes[class.stockpile_class].user_include_in_lrt
+        end
+      end,
       game_button = {
         title = T(11254), -- Shuttle Access
         text = T(11233), -- Shuttle Access rollover, with its status
         hint = T(11255), -- <left_click> Toggle, Ctrl+click Toggle for all
         hint_gamepad = T(454042608125), -- <ButtonA> Toggle, <ButtonY> Toggle for all
       },
+    },
+    {
+      key = "stockpiles",
+      class = "MechanizedDepot",
+      apply = false, -- What the depot's shuttle button reads its state from.
+      initial = function(view)
+        return { view }
+      end,
     },
   }
 end

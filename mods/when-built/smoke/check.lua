@@ -19,6 +19,7 @@ for i, case in ipairs(pending) do
     bad[#bad + 1] = case.unlock(bld)
   end
   bad[#bad + 1] = case.problem
+  bad[#bad + 1] = case.check and case.check(bld)
 
   -- A path walks the building's fields (closed_shifts.2,
   -- upgrades_under_construction.<id>.canceled) or calls its methods (GetResStorageMode(Metals));
@@ -80,6 +81,7 @@ for i, case in ipairs(pending) do
       label = case.label,
       handle = copy.handle,
       expect = case.copy or case.expect,
+      check = case.check,
       problem = problem,
       made = case.made,
     }

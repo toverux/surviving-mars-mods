@@ -8,8 +8,9 @@
 -- before the mod applies the settings; unlock(bld) runs in check.lua's first run, once the mod has
 -- applied them and the copy's params are gathered, before the comparison, and the text it returns
 -- is a mismatch. site(site) runs there too, on the site its copy is placed from, before it
--- completes, and the text it returns is a mismatch of the copy. copy is what the copy is expected
--- to hold, when it differs from the building.
+-- completes, and the text it returns is a mismatch of the copy. check(bld) runs there on the
+-- building and on its copy, and the text it returns is a mismatch. copy is what the copy is
+-- expected to hold, when it differs from the building.
 -- label names a case whose class another case has. instant names the game's template its copy is,
 -- placed with no site as ConstructionController:Place places an instant one.
 
@@ -44,6 +45,55 @@ end
 -- hub stands between the rows of sites and copies, away from the map's edge, where a hub's
 -- requester scan raises the game's own error (Landscape_ForEachHex).
 local UPLINK, LINKED = {}, {}
+
+-- A mechanized depot's check: its stockpile holds shuttle access as allowed, the shuttles' manager
+-- serves that stockpile only where it is, and a site set the same shows the button of the depot's
+-- own panel.
+local function ShuttleAccess(allowed)
+  local function Look(button)
+    if not button then
+      return "no button"
+    end
+
+    local halo = button.idRollover
+
+    return table.concat({
+      button:GetIcon(),
+      TTranslate(button:GetRolloverTitle(), button.context),
+      TTranslate(button:GetRolloverText(), button.context),
+      tostring(halo:GetImageColor()),
+      tostring(halo:GetDesaturation()),
+    }, " | ")
+  end
+
+  return function(depot)
+    local pile = depot.stockpiles[1]
+    local served = GetLRManager(depot).registered_storages[pile] or false
+
+    if pile.user_include_in_lrt ~= allowed or served ~= allowed then
+      return "shuttle access "
+        .. tostring(pile.user_include_in_lrt)
+        .. ", served by shuttles "
+        .. tostring(served)
+    end
+
+    local panel = XTemplateSpawn(depot:GetInfopanelTemplate(), terminal.desktop, depot)
+    panel:Open()
+    local want = Look(panel:ResolveId("ToggleLRTServiceButton"))
+    panel:delete()
+
+    local site = PlaceConstructionSite(UICity, "MechanizedDepotConcrete", point(100000, 520000), 0)
+    WhenBuilt.Params(site).user_include_in_lrt = allowed
+    local window = WhenBuiltPanel.Open(site)
+    local got = Look(WhenBuiltPanel.Control(window, "user_include_in_lrt"))
+    window:delete()
+    DoneObject(site)
+
+    if want == "no button" or got ~= want then
+      return "a site's button is " .. got .. ", the depot's " .. want
+    end
+  end
+end
 
 local function With(expect, more)
   local merged = table.copy(expect)
@@ -197,6 +247,23 @@ local cases = {
     "MechanizedDepotConcrete",
     { storage_mode = "stockpile" },
     { stockpiling = true, is_unloading = false },
+    check = ShuttleAccess(true),
+  },
+  {
+    "MechanizedDepotConcrete",
+    { user_include_in_lrt = false },
+    { ["GetStorageMode()"] = "store" },
+    label = "MechanizedDepotConcrete without shuttles",
+    check = ShuttleAccess(false),
+  },
+  -- The Remove mode takes the stockpile out of the shuttles' manager, and puts it back where they
+  -- serve it.
+  {
+    "MechanizedDepotConcrete",
+    { storage_mode = "remove", user_include_in_lrt = false },
+    { ["GetStorageMode()"] = "remove" },
+    label = "MechanizedDepotConcrete removing without shuttles",
+    check = ShuttleAccess(false),
   },
   -- Not Food, which another mod (FTF Light) refuses on every new universal depot.
   {
@@ -421,6 +488,7 @@ for i, case in ipairs(cases) do
     instant = case.instant,
     unlock = case.unlock,
     site = case.site,
+    check = case.check,
     notify = case[2].notify,
     made = made,
   }

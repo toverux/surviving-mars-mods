@@ -32,5 +32,4 @@ sub_4 = Still to be set on the / finished building, for now.
 todo_1 = traits | Micro-G Habitats: immigration and traits filter
 todo_4 = resource_exporting | Trade pad orders
 todo_5 = grid | Cable and pipe switches
-todo_6 = shuttle_1 | Mechanized depot shuttle access
 todo_8 = advanced | Drone and rover orders
