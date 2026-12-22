@@ -1,0 +1,34 @@
+# When Built's save-safety loads
+
+What `/smr-save-safety when-built` stages, checks, and expects without the mod.
+Bare paths start from `mods/when-built/`.
+
+## Stage
+
+Sites placed unbuilt, at positions the check finds them by, each with what the staged release's code writes: the `copy_params` of its `smoke/place.lua` case.
+
+- Two scratch scripts share that file's case table: one places the sites, running each case's `before`; the other, after the load, completes them and puts them in the global `WhenBuiltSmoke` as `place.lua` does. Read the buildings in a later bridge call, once `GameInit` has run.
+- Send `smoke/controls.lua` first, after every game start.
+- Leave out the cases with an `after`, which acts on a built building.
+- The extender case's `before` builds its hub: at completion, set its `LINKED["uplink.handle"]` from the site's `copy_params.uplink_handle`.
+- A release before the `Smr` rename names the dev depot `WhenBuiltDevDepot`: place `SmrDevDepot`.
+
+From a release with the uplink setting, also these, under the play harness, around one Drone Hub site as their target, with `SmrPlay.End()` before the save:
+
+- **Linked**: an extender site linked to the target.
+- **Waiting**: two extenders completed from sites linked to the target, game time run until each `uplink_handle` holds the target's handle.
+- **Ruin**: one of those two then destroyed (`Destroy`), its rebuild params (`orig_state[3]`) holding the handle.
+- **Link mode**: an extender site whose `interaction_mode` reads `set_uplink`: selection mode and `SelectObj` in one bridge call, its Link button clicked in the next (`LinkMode`, `smoke/uplink.lua`).
+
+## Check
+
+1. Complete the sites, the uplink ones in this order: linked and link mode, the target, then the ruin's `Rebuild()` site.
+2. Run `smoke/check.lua` twice, the buildings then their copies: both PASS.
+3. Once `SmrPlay.Begin()` has run game time, the linked, waiting and rebuilt extenders are linked to the target's building, every `uplink_handle` cleared, and the link-mode site's extender is unlinked.
+4. Selecting the site saved in link mode starts no link mode, and its `interaction_mode` reads false.
+
+## Without the mod
+
+- Every site completes, the ruin's `Rebuild()` site too, each building holding only what the game copies itself (`ApplyCopyParams`).
+- Every extender completes unlinked, with the game's "not connected to an Uplink" warning. The waiting one keeps its `uplink_handle`, which the game never reads, and links by hand (`SetUplink`) as a fresh one does.
+- Selecting the site saved in link mode starts no link mode.
