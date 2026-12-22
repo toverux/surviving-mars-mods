@@ -3,8 +3,8 @@
 -- checks/order.ts pins it. A site's panel shows the strip buttons first, then the rows, both in
 -- this order; the building takes the settings in this order.
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
---   class     the buildings that have it; except, the classes among them that do not; when(view,
---             class) narrows it.
+--   class     the buildings that have it (default: every one); except, the classes among them that
+--             do not; when(view, class) narrows it.
 --   strip     where the game shows it as a button of its panel's top strip: the panel class
 --             (Lua/XDef) creating that button, or several, each for its buildings; true for the
 --             mod's own button, which comes first.
@@ -233,7 +233,6 @@ local function Settings()
   return {
     {
       key = "notify",
-      class = "Building",
       strip = true,
       button = M.NotifyButton,
       gather = false,
@@ -1266,6 +1265,14 @@ local function Settings()
       initial = function(view)
         return { view }
       end,
+    },
+    -- Whether a power switch or a pipe valve splits its grid.
+    {
+      key = "switched_state",
+      class = "SupplyGridSwitch",
+      strip = "ipSwitch",
+      button = M.SwitchButton,
+      toggle = "Switch",
     },
   }
 end

@@ -133,6 +133,7 @@ for (const where of SITE_RUNS) {
 // Whitespace runs as one space, so a pin on a whole body ignores the layout.
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 const count = (text: string, part: string) => text.split(part).length - 1;
+const uncommented = (text: string) => flat(text.replace(/\s*--\[\[.*?\]\]\s*/g, ' '));
 
 // The link mode's target rule, its loop check, and its pick, which the site copies
 // (CanInteractWithObject and InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua, the loop check
@@ -175,6 +176,26 @@ const interact = flat(`function DroneHubExtenderBase:InteractWithObject(obj, mod
 	self:SetUplink(obj)
 	self:SetInteractionState(false)
 	return true`);
+
+// The button of a built switch or valve, inline in its panel, which SwitchButton
+// (mod/Code/Header.lua) draws again.
+const switchPanel = uncommented(body('Lua/XDef/ipSwitch.generated.lua', 'ipSwitch:Init'));
+const switchButton = uncommented(`InfopanelButton:new({
+		RolloverText = T(607170415280, "A switch or a valve can be used to split the grid into two sections."),
+		RolloverHint = T(7650, "<left_click> Activate/Deactivate <newline><em>Ctrl + <left_click></em> Activate/Deactivate all"),
+		OnContextUpdate = function (self, context, ...)
+			if context.switched_state then
+				self:SetRolloverTitle(T(598, "Connect"))
+				self:SetIcon("UI/IconsRemaster/IPButtons/turn_on.png")
+				self:SetRolloverImageColor("red")
+			else
+				self:SetRolloverTitle(T(599, "Split grid"))
+				self:SetIcon("UI/IconsRemaster/IPButtons/turn_off.png")
+				self:SetRolloverImageColor("green")
+			end
+		end,
+		OnPressParam = "Switch",`);
+
 // The title bar of the panel's main header, which DrawBar (mod/Code/Header.lua) builds again: its
 // left part up to the title, then its right one, with the line under it.
 const titleLeft = flat(`XFrame:new({
@@ -298,7 +319,6 @@ const UPLINK_FALLBACK =
 // window of its section, over Heavy Workload and the shifts. Its icons are the game's own update,
 // run on the View: what it reads of the building and of the title.
 const workplace = file('Lua/Buildings/Workplace.lua');
-const uncommented = (text: string) => flat(text.replace(/\s*--\[\[.*?\]\]\s*/g, ' '));
 const workshiftsInit = uncommented(
   body('Lua/XDef/sectionWorkshifts.generated.lua', 'sectionWorkshifts:Init'),
 );
@@ -652,6 +672,22 @@ const pins: [boolean, string][] = [
     ),
     'a strip button no longer opens on its button_color (InfopanelButton:Open): check that the ' +
       "Notify button's halo is green as the panel opens, NotifyButton, mod/Code/Header.lua",
+  ],
+  [
+    count(switchPanel, 'InfopanelButton:new(') === 2 && switchPanel.includes(switchButton),
+    "a built switch or valve's panel (ipSwitch) changed its button, or has another control " +
+      'beside it and Salvage: check SwitchButton, mod/Code/Header.lua, and switched_state, ' +
+      'mod/Code/Settings.lua',
+  ],
+  [
+    ['self.obj_to_turn_into_switch:MakeSwitch(self)', 'DoneObject(self)'].every(text =>
+      body('Lua/Buildings/ConstructionSite.lua', 'GridSwitchConstructionSite:Complete').includes(
+        text,
+      ),
+    ),
+    "a switch or valve's site no longer turns the element it stands on into the switch " +
+      '(GridSwitchConstructionSite:Complete): check its Complete hook, mod/Code/Hooks.lua, and ' +
+      'SiteClass, mod/Code/Core.lua',
   ],
   [
     ['normal_priority', 'high_priority', 'urgent_priority'].every(icon =>

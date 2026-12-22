@@ -283,6 +283,26 @@ local function ToggleButton(strip, site, view, class, setting)
   end)
 end
 
+-- As the button of a built switch or valve, which its panel (ipSwitch) draws inline: it shows what
+-- a click does, on a red halo while the grid is split and a green one while it is connected.
+local function SwitchButton(strip, site, view, class, setting)
+  local control = CycleControl(site, setting, {
+    hint = function(view)
+      return OwnHint(T(7650), view) -- <left_click> Activate/Deactivate, Ctrl+click for all
+    end,
+    hint_gamepad = InfopanelButton.RolloverHintGamepad,
+  })
+
+  AddButton(strip, control, function(self, view)
+    local split = view.switched_state
+
+    self:SetIcon(IPBUTTONS .. (split and "turn_on.png" or "turn_off.png"))
+    self:Setbutton_color(split and "red" or "green") -- Kept past Open, as NotifyButton's.
+    self:SetRolloverTitle(split and T(598) or T(599)) -- Connect, Split grid
+    self:SetRolloverText(T(607170415280)) -- Switch or valve rollover
+  end)
+end
+
 M.AddHeader, M.AddStrip = AddHeader, AddStrip
 M.NotifyButton, M.TraitsFilterButton, M.LinkButton = NotifyButton, TraitsFilterButton, LinkButton
-M.PriorityButton, M.ToggleButton = PriorityButton, ToggleButton
+M.PriorityButton, M.ToggleButton, M.SwitchButton = PriorityButton, ToggleButton, SwitchButton

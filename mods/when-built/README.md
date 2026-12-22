@@ -51,12 +51,12 @@ Almost everything you can set on the finished building.
 - **Micro-G and Naturalist Habitats:** traits filter, immigration.
 - **Production:** crops, ranch animals, vegetation, recipes, building ranges, open or closed Stirling generators.
 - **Storage and transport:** storage modes in depots and stations, drone hub and Robotics Hub radius, drone hub extender uplink, shuttle access, shuttle hub mode, trade pad export and import.
+- **Cables and pipes:** power switches and pipe valves, connecting or splitting the grid.
 
 ## Not covered yet
 
 These still have to wait for the finished building. They will be covered in future updates.
 
-- **Settings:** cable and pipe switches.
 - **Orders:** drones, rovers.
 - Please report anything you think the mod is missing!
 

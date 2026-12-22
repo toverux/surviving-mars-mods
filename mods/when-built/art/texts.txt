@@ -29,5 +29,4 @@ also_3 = priority | Copies inherit construction priority | From the construction
 also_4 = depot | Copy a depot’s construction site | Dumping sites too, before they are built
 title_4 = Not covered yet
 sub_4 = Still to be set on the / finished building, for now.
-todo_5 = grid | Cable and pipe switches
 todo_8 = advanced | Drone and rover orders

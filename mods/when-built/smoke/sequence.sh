@@ -30,6 +30,13 @@ sleep 2
 step trade
 sleep 2
 step trade
+step switch
+sleep 2
+step switch
+sleep 2
+step switch
+sleep 2
+step switch
 step panels
 step gamepad
 step broadcast

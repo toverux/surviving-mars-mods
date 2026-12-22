@@ -22,21 +22,20 @@ M.IMAGES = "Mod/" .. CurrentModId .. "/Images/"
 
 ---- Settings model -------------------------------------------------------------
 
--- Site classes whose Complete does not run ConstructionSite.Complete, which applies copy_params and
--- calls the mod (Hooks.lua): their rows would apply nothing. smoke/panels.lua fails on a site
--- class with a Complete of its own that it has not classified.
+-- Site classes whose Complete is none the mod hooks to apply a site's settings
+-- (ConstructionSite.Complete and GridSwitchConstructionSite.Complete, Hooks.lua): their rows would
+-- apply nothing. smoke/panels.lua fails on a site class with a Complete of its own that it has not
+-- classified.
 M.OWN_COMPLETE = {
   "LandscapeConstructionSiteBase",
   "CableConstructionSite",
   "PipeConstructionSite",
-  "GridSwitchConstructionSite",
   "PassageConstructionSite",
   "TrainTrackConstructionSite",
   "TrainTrackJunctionElementConstructionSite",
   "TrackJunctionConstructionSite",
 }
 
--- Only sites of buildings that complete through ConstructionSite.Complete.
 local function Template(site)
   return not IsKindOfClasses(site, M.OWN_COMPLETE) and BuildingTemplates[site.building_class]
 end
@@ -47,11 +46,24 @@ local function BuildingClass(id, template)
 end
 
 -- The class and template of the building a site completes into; nil for a site Template leaves out.
+-- A switch or valve's site turns the cable or pipe under it into one, which is no Building: its
+-- template's class only stands for it in the build menu.
 local function SiteClass(site)
   local template = Template(site)
-  if template then
-    return BuildingClass(site.building_class, template), template
+  if not template then
+    return
   end
+
+  if IsKindOf(site, "GridSwitchConstructionSite") then
+    local element = site.obj_to_turn_into_switch
+    if not IsValid(element) then
+      return
+    end
+
+    return g_Classes[element.class], template
+  end
+
+  return BuildingClass(site.building_class, template), template
 end
 
 -- A construction group's sites complete together. Freight station lines merge into one building
@@ -217,7 +229,8 @@ local Is = IsKindOfClasses -- A class name or a list of them.
 
 -- Whether obj (a building or its class) is of the setting's classes and not of its except ones.
 local function Has(obj, setting)
-  return Is(obj, setting.class) and not (setting.except and Is(obj, setting.except))
+  return (not setting.class or Is(obj, setting.class))
+    and not (setting.except and Is(obj, setting.except))
 end
 
 -- Whether setting is one a building of class has, view being its site's View.
@@ -323,7 +336,7 @@ end
 -- The building class's own methods run on it (item lists, button looks, shift defaults); a
 -- setting's getter (setting.get) answers with the setting, and a per-resource getter it answers
 -- (setting.answers) with its function. A text bound to it (WithTags) fills its tags from it.
--- Returns view, class; nil for sites of anything but a building.
+-- Returns view, class; nil for a site SiteClass leaves out.
 local function View(site)
   local class, template = SiteClass(site)
   if not class then

@@ -1,10 +1,13 @@
 -- Builds the When Built section for a site of every building template, off screen, and lists the
 -- templates whose controls recorded a failure (tools/game.sh smoke runs it after check.lua). It
 -- also fails on a construction site class with a Complete of its own that is not classified: in
--- CALLS_THROUGH below if it runs ConstructionSite.Complete, else in WhenBuilt.OWN_COMPLETE, whose
--- sites get no When Built section. Group leaders complete their member sites.
+-- COVERED below if it runs ConstructionSite.Complete or the mod hooks it, else in
+-- WhenBuilt.OWN_COMPLETE, whose sites get no When Built section. Group leaders complete their
+-- member sites. A switch or valve's site stands on no cable or pipe here, and has no section
+-- (switch.lua).
 
-local CALLS_THROUGH = {
+local COVERED = {
+  GridSwitchConstructionSite = true,
   TunnelConstructionSite = true,
   ConstructionGroupLeader = true,
   FreightStationConstructionGroup = true,
@@ -15,7 +18,7 @@ local failures, count, titled = {}, 0, 0
 ClassDescendantsList("ConstructionSite", function(name, class)
   if
     class.Complete ~= ConstructionSite.Complete
-    and not CALLS_THROUGH[name]
+    and not COVERED[name]
     and not IsKindOfClasses(class, WhenBuilt.OWN_COMPLETE)
   then
     failures[#failures + 1] = name .. ": a Complete of its own, not classified"

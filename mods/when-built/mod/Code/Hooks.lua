@@ -373,6 +373,24 @@ end, function(original, hook)
   end
 end)
 
+-- A switch or valve's site turns the cable or pipe under it into one and returns nothing: the
+-- settings apply to that element, once, where this Complete made it a switch.
+M.Hook("GridSwitchConstructionSite", "Complete", "ApplySwitchExtras", function(element, params)
+  M.Guard("complete (" .. element.class .. ")", ApplyExtras, element, params)
+end, function(original, hook)
+  return function(site, ...)
+    local params, element = site.copy_params, site.obj_to_turn_into_switch
+    local plain = IsValid(element) and not element.is_switch
+    local results = table.pack(original(site, ...))
+
+    if params and plain and IsValid(element) and element.is_switch then
+      hook(element, params)
+    end
+
+    return table.unpack(results, 1, results.n)
+  end
+end)
+
 -- A hub or extender's site removed other than by completing (canceled, deleted) ends the wait of
 -- each built extender waiting on it, which stays unlinked.
 OnMsg.ConstructionSiteRemoved = M.Guarded("uplink gone", function(site)

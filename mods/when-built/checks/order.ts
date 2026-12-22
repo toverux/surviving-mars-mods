@@ -6,6 +6,8 @@
 // (Lua/XDef). This check walks that Init, finds the control each setting names (strip, section),
 // and compares the two orders, the strip's and the sections'.
 // The panel of a dumping site, ipWasteRockSite, holds one of each, so no order to compare.
+// That of a switch or valve, ipSwitch, is walked for its button alone: it shares none with
+// ipBuilding.
 // Prints PASS, or FAIL with what to change. Exit 1 on FAIL. Needs no running game.
 
 import { body, file, isKind, xdefs } from '../../../tools/game-source.ts';
@@ -15,7 +17,7 @@ type Kind = 'strip' | 'section';
 
 interface Control {
   kind: Kind;
-  /** The panel classes it is created through, from ipBuilding's own down to its own. */
+  /** The panel classes it is created through, from the building's panel down to its own. */
   classes: string[];
   /** The source creating it, where the method its click calls is named. */
   text: string;
@@ -108,7 +110,7 @@ function ownControls(name: string, outer: string[], custom?: string): Control[] 
   return [...self, ...created(name, outer, custom)];
 }
 
-const controls = created('ipBuilding');
+const controls = ['ipBuilding', 'ipSwitch'].flatMap(panel => created(panel));
 
 // A panel class or a list of them.
 const names = (value: string | undefined) =>
@@ -197,14 +199,16 @@ for (const kind of ['strip', 'section'] as const) {
       at,
       place,
       places: setting[kind],
+      panel: controls[at]!.classes[0],
       custom: controls[at]!.custom,
     })),
   );
 
-  // Two controls no building shows together have no order: those of two buildings' own classes, and
-  // a setting's in one of its sections against another's in a section it names too, where the
-  // buildings showing that other one show it.
+  // Two controls no building shows together have no order: those of two panels, or of two
+  // buildings' own classes, and a setting's in one of its sections against another's in a section
+  // it names too, where the buildings showing that other one show it.
   const together = (a: (typeof placed)[number], b: (typeof placed)[number]) =>
+    a.panel === b.panel &&
     !(a.custom && b.custom && a.custom !== b.custom) &&
     !(a.place !== b.place && (a.places.includes(b.place) || b.places.includes(a.place)));
 

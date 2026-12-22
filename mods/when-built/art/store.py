@@ -353,14 +353,15 @@ def included_and_not_covered():
     text(c, (308, y + 59), title, fitted(title, 50, beside), CREAM, 'lm')
     text(c, (308, y + 116), detail, fitted(detail, 35, room), SOFT, 'lm')
 
-  d.rounded_rectangle((1230, 60, 1850, 1020), 18, fill=(8, 14, 30, 200),
+  todo = rows('todo_')
+  step = min(100, 720 // len(todo))
+
+  d.rounded_rectangle((1230, 60, 1850, 300 + len(todo) * step), 18, fill=(8, 14, 30, 200),
             outline=(70, 92, 140, 255), width=2)
   text(c, (1270, 86), TEXTS['title_4'], font(70), TITLE_BLUE)
   for i, line in enumerate(TEXTS['sub_4'].split(' / ')):
     text(c, (1272, 178 + i * 40), line, font(34), SOFT)
 
-  todo = rows('todo_')
-  step = min(100, 720 // len(todo))
   for i, (icon, label) in enumerate(todo):
     y = 290 + i * step
     glyph = recolour(Image.open(f'{SECTIONS}/{icon}.png'))
