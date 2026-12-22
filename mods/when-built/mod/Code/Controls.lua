@@ -171,6 +171,10 @@ local function CycleControl(site, setting, def)
       local view, class = View(target)
       if view and Matches(setting, view, class) then
         Params(target)[setting.key] = value
+
+        if setting.follow then
+          setting.follow(target, value)
+        end
       end
     end
   end

@@ -6,6 +6,8 @@
 --            take it with them, with one log line each; a break in its icons or its rollover leaves
 --            the title, one in the title itself the rows, one in a shift's rollover the rest of its
 --            row, with one failure and one log line.
+--   power    with both shift settings disabled, a site's power button still turns it on, with no
+--            failure.
 --   button   a strip button whose builder or whose first draw raises an error is left out alone,
 --            with one failure and one log line; one whose game class is gone is disabled.
 --   picker   a harvest row whose draw raises an error past the game's own click handler keeps the
@@ -189,6 +191,26 @@ for _, off in ipairs { { "overtime" }, { "closed_shifts" }, SHIFTS } do
 end
 Expect(#M.disabled == 0, "shifts: still disabled after restoring")
 Expect(not next(M.failures), "shifts: recorded a failure")
+
+-- power
+Without(
+  function(setting)
+    return setting.key == "closed_shifts" or setting.key == "robot_shifts"
+  end,
+  "injected",
+  function()
+    local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+    M.Params(site).ui_working = false
+
+    local window = WhenBuiltPanel.Open(site)
+    WhenBuiltPanel.Click(WhenBuiltPanel.Control(window, "ui_working"))
+    window:delete()
+
+    Expect(M.Get(site, "ui_working"), "power: the site did not turn on")
+    DoneObject(site)
+  end
+)
+Expect(not next(M.failures), "power: recorded a failure")
 
 -- By Guard context: what breaks, and the titles left.
 local breaks = {

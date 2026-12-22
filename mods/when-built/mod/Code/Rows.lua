@@ -478,15 +478,47 @@ local function NextState(view, shift, workplace, training)
   return next_state
 end
 
+local function ShiftStates(view)
+  local states = {}
+  for shift = 1, view.max_shifts do
+    states[shift] = ShiftState(view, shift)
+  end
+
+  return states
+end
+
+local function AllClosed(states)
+  for _, state in ipairs(states) do
+    if state ~= "closed" then
+      return false
+    end
+  end
+
+  return true
+end
+
+-- The key of the shifts' closed slots and how many a shift has: colonists' workplaces, or a
+-- training building's visitors. Neither, nil and 0.
+local function ShiftSlots(view, class)
+  if IsKindOf(class, "Workplace") and view.max_workers > 0 then
+    return "closed_workplaces", view.max_workers
+  end
+
+  if IsKindOf(class, "TrainingBuilding") and view.max_visitors > 0 then
+    return "closed_visitor_slots", view.max_visitors
+  end
+
+  return nil, 0
+end
+
 -- Writes the shift states, with each changed shift's slots as the building's OpenShift, CloseShift
 -- and SetShiftRobots leave them: a closed or Robots shift closes all its colonist slots, an open
--- one none, and a new Robots shift opens all its Robot slots.
-local function SetShiftState(site, shift, state, slots_key, max)
-  local view = View(site)
-  local states = {}
-  for i = 1, view.max_shifts do
-    states[i] = ShiftState(view, i)
-  end
+-- one none, and a new Robots shift opens all its Robot slots. As they do, closing the last open
+-- shift turns the building off, and opening one while all are closed turns it on.
+local function SetShiftState(site, shift, state)
+  local view, class = View(site)
+  local slots_key, max = ShiftSlots(view, class)
+  local states = ShiftStates(view)
 
   local before = table.copy(states)
   if view.active_shift > 0 then -- Single-shift buildings move their shift.
@@ -523,6 +555,42 @@ local function SetShiftState(site, shift, state, slots_key, max)
   end
 
   Params(site).closed_shifts = closed
+
+  local was_closed, all_closed = AllClosed(before), AllClosed(states)
+  if was_closed ~= all_closed then
+    Params(site).ui_working = not all_closed
+  end
+end
+
+-- Turned on with every shift closed, a building opens its second one (ShiftsBuilding's
+-- OnSetUIWorking): the site does the same. Where only Robots work, that shift is theirs, or closes
+-- again and turns the building off (EnforceMachineDomeShifts, read in the game's source). The
+-- second needs a cheat or another mod: the game lets no workplace be placed there before its Robots
+-- are unlocked (MachineDome.lua), so the shift rows do not handle it.
+-- A built training building opens none, but one completing with every shift closed is turned off,
+-- so its site opens the shift too.
+local function PowerShifts(site, on)
+  if not on or not M.SETTINGS_BY_KEY.closed_shifts then
+    return
+  end
+
+  local view, class = View(site)
+  if not IsKindOf(class, "ShiftsBuilding") then
+    return
+  end
+
+  if not AllClosed(ShiftStates(view)) then
+    return
+  end
+
+  local workplace = ShiftSlots(view, class) == "closed_workplaces"
+  if not (workplace and M.SETTINGS_BY_KEY.robot_shifts and view:IsRobotsOnly()) then
+    SetShiftState(site, 2, "open")
+  elseif CanUseRobots(view, workplace) then
+    SetShiftState(site, 2, "robots")
+  else
+    Params(site).ui_working = false
+  end
 end
 
 -- A shift row's rollover, as UIWorkshiftUpdate's GetRolloverText builds it, without the lines of a
@@ -574,10 +642,9 @@ end
 -- As the building's Work Shifts rows (UIWorkshiftUpdate), with their worker, trainee or Robot slots
 -- (closed_workplaces, closed_visitor_slots, closed_robot_slots).
 local function ShiftRows(window, site, view, class, setting)
-  local workplace = IsKindOf(class, "Workplace") and view.max_workers > 0
-  local training = IsKindOf(class, "TrainingBuilding") and view.max_visitors > 0
-  local slots_key = workplace and "closed_workplaces" or training and "closed_visitor_slots"
-  local max = workplace and view.max_workers or training and view.max_visitors or 0
+  local slots_key, max = ShiftSlots(view, class)
+  local workplace = slots_key == "closed_workplaces"
+  local training = slots_key == "closed_visitor_slots"
   local guard = GuardContext("rollover")
 
   local function slot_props(is_open)
@@ -604,13 +671,7 @@ local function ShiftRows(window, site, view, class, setting)
           local view = View(target)
 
           if ShiftState(view, shift) == state then
-            SetShiftState(
-              target,
-              shift,
-              NextState(view, shift, workplace, training),
-              slots_key,
-              max
-            )
+            SetShiftState(target, shift, NextState(view, shift, workplace, training))
           end
         end
       end,
@@ -1320,6 +1381,7 @@ M.StorageModeRow = StorageModeRow
 M.ResourceRows = ResourceRows
 M.OvertimeRow = OvertimeRow
 M.ShiftRows = ShiftRows
+M.PowerShifts = PowerShifts
 M.ResidenceSection = ResidenceSection
 M.RangeSection = RangeSection
 M.UplinkSection = UplinkSection

@@ -17,6 +17,9 @@
 --              lands on the clicked School and not on the one holding it in another slot.
 --   a shift    a Ctrl+click on a factory's shift 1 closes it on the other factory too, whose other
 --              shifts and closed slots stay.
+--   the power  closing a factory's last open shift turns it off; turning it on opens the second
+--              shift, a School's too; opening a shift while all are closed turns it on. Where
+--              only Robots work, that second shift is theirs, or without them the site stays off.
 --   an upgrade a Ctrl+click on a factory's Factory AI row queues it on both factories and not on an
 --              ElectronicsFactory site, with a hint that toggles and never starts construction; a
 --              second one unqueues it on both.
@@ -295,6 +298,63 @@ Expect(
   not shifts[2] and shifts[3] and slots[2] == 2,
   "Ctrl+click on shift 1 changed the other factory site's other shifts or slots"
 )
+
+-- As a built factory: closing the last open shift turns it off, turning it on opens the second
+-- shift, and opening a shift while all are closed turns it on.
+Params(f1).closed_shifts = { true, false, false }
+Params(f1).ui_working = nil
+Click(f1, "closed_shifts", 2)
+Expect(Get(f1, "ui_working") ~= false, "closing 2 shifts of 3 turned the factory site off")
+Click(f1, "closed_shifts", 3)
+Expect(Get(f1, "ui_working") == false, "closing every shift did not turn the factory site off")
+Click(f1, "ui_working")
+shifts, slots = Get(f1, "closed_shifts", empty_table), Get(f1, "closed_workplaces", empty_table)
+Expect(
+  Get(f1, "ui_working") and shifts[1] and not shifts[2] and shifts[3] and slots[2] == 0,
+  "turning on a factory site with every shift closed did not open its second shift alone"
+)
+Click(f1, "closed_shifts", 2)
+Click(f1, "closed_shifts", 1)
+Expect(Get(f1, "ui_working"), "opening a shift did not turn the closed factory site on")
+
+-- Turns site on with every shift closed; returns its second shift's state, and whether it is on.
+local function TurnOnClosed(site)
+  Params(site).closed_shifts = { true, true, true }
+  Params(site).robot_shifts = nil
+  Params(site).ui_working = false
+  Click(site, "ui_working")
+
+  local view = WhenBuilt.View(site)
+  local robots = Get(site, "robot_shifts", empty_table)[2]
+
+  return robots and "robots" or view.closed_shifts[2] and "closed" or "open", view.ui_working
+end
+
+Expect(TurnOnClosed(s1) == "open", "turning on a closed School site did not open its second shift")
+
+if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
+  local class = g_Classes.MachinePartsFactory
+  local can_use, dome = class.CanUseRobots, f1.parent_dome
+
+  f1.parent_dome = { machines_only = true }
+  for _, can in ipairs { true, false } do
+    class.CanUseRobots = function()
+      return can
+    end
+
+    local ok, state, on = pcall(TurnOnClosed, f1)
+    local want = can and "robots" or "closed"
+
+    Expect(
+      ok and state == want and on == can,
+      "a closed Robots-only factory site turned on shows its second shift "
+        .. tostring(state)
+        .. ", want "
+        .. want
+    )
+  end
+  class.CanUseRobots, f1.parent_dome = can_use, dome
+end
 
 Expect(s1 and s2, "a School site did not place")
 Params(s2).trait2 = "Enthusiast"

@@ -3,7 +3,7 @@
 -- A case with lines = n places n adjacent freight station lines, which merge into one station; the
 -- settings go on the last line and are expected on the station. A case with dlc runs only with that
 -- DLC.
--- before() runs before the site is placed, and returns the buildings it built, which check.lua
+-- before() runs before the site is placed, and returns the objects it made, which check.lua
 -- deletes once it has compared the copies; after(bld) runs on the building as soon as it completes,
 -- before the mod applies the settings; unlock(bld) runs in check.lua's first run, once the mod has
 -- applied them and the copy's params are gathered, before the comparison, and the text it returns
@@ -11,6 +11,7 @@
 -- completes, and the text it returns is a mismatch of the copy. check(bld) runs there on the
 -- building and on its copy, and the text it returns is a mismatch. copy is what the copy is
 -- expected to hold, when it differs from the building.
+-- pos() gives the site's position, in place of its own in the row.
 -- label names a case whose class another case has. instant names the game's template its copy is,
 -- placed with no site as ConstructionController:Place places an instant one.
 
@@ -93,6 +94,28 @@ local function ShuttleAccess(allowed)
       return "a site's button is " .. got .. ", the depot's " .. want
     end
   end
+end
+
+-- The capacity bonus of the Apartments case, taken away once its copy is checked.
+local BONUS = { closed_residence_slots = BuildingTemplates.Apartments.capacity + 1 }
+local checked = 0
+
+local function SetCapacityBonus(amount)
+  local bonus = amount
+    and { prop = "capacity", amount = amount, percent = 0, id = "WhenBuiltSmoke" }
+
+  UICity:SetLabelModifier("Apartments", "WhenBuiltSmoke", bonus or nil)
+end
+
+local function BonusClosed(bld)
+  local closed, want = bld.closed, BONUS.closed_residence_slots
+
+  checked = checked + 1
+  if checked == 2 then
+    SetCapacityBonus(nil)
+  end
+
+  return closed ~= want and "closed=" .. closed .. " (want " .. want .. ")" or nil
 end
 
 local function With(expect, more)
@@ -397,6 +420,43 @@ local cases = {
     },
   },
   { "Apartments", { closed_residence_slots = 14 }, { closed = 14 } },
+  -- More slots closed than the plain capacity, under a capacity bonus such as the Architect's, in a
+  -- dome whose homeless move into the others before the mod closes them.
+  {
+    "Apartments",
+    BONUS,
+    {},
+    label = "Apartments under a capacity bonus",
+    before = function()
+      SetCapacityBonus(2)
+
+      local homeless = {}
+      for i = 1, 2 do
+        homeless[i] = UICity.labels.Dome[1]:SpawnColonist(GenerateColonistData(UICity, "Adult"))
+      end
+      return homeless
+    end,
+    pos = function()
+      return UICity.labels.Dome[1]:GetPos()
+    end,
+    check = BonusClosed,
+  },
+  -- Every shift closed turns the building off, and turning it on opens the second shift: a site's
+  -- shift rows and power button do the same (SetShiftState and PowerShifts, Rows.lua).
+  {
+    "MachinePartsFactory",
+    { closed_shifts = { true, true, true } },
+    { ["closed_shifts.1"] = true, ["closed_shifts.2"] = false, ["closed_shifts.3"] = true },
+    label = "MachinePartsFactory closed",
+    check = function(bld)
+      local off = not bld.ui_working
+
+      bld:SetUIWorking(true)
+      return not off and "on with every shift closed" or nil
+    end,
+  },
+  -- No shuttle serves it, and its copy keeps the flag as it was.
+  { "SpaceElevator", {}, { user_include_in_lrt = true } },
   {
     "ForestationPlant",
     { harvest_type = { "None", "Grass", "Lichen" }, UIRange = 15 },
@@ -494,7 +554,8 @@ for i, case in ipairs(cases) do
   if case.lines then
     bld = PlaceLines(i, case)
   else
-    local site = PlaceConstructionSite(UICity, case[1], point(100000 + i * 45000, 420000), 0)
+    local pos = case.pos and case.pos() or point(100000 + i * 45000, 420000)
+    local site = PlaceConstructionSite(UICity, case[1], pos, 0)
 
     site.copy_params = case[2]
     case[2].closed_workplaces = case[2].closed_workplaces or {}

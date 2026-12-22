@@ -36,6 +36,8 @@
 --             false where the game's control does not broadcast.
 --   broadcast_name the name the Set for all hints give what a broadcast label reaches (default: the
 --             building's).
+--   follow    follow(site, value): what else on the site changes once a CycleControl sets the value,
+--             as the building's setter changes it.
 --   needs     other methods of the building its functions call, or the game calls on the site in
 --             the building's place, checked like get/set/toggle/shows.
 --   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
@@ -229,6 +231,15 @@ local function Settings()
     }, { __index = view })
 
     return class.GetTradeResources(pad, idx)
+  end
+
+  -- Whether shuttles may serve a built depot: a mechanized one's stockpile holds it.
+  local function ShuttleAccess(bld)
+    if IsKindOf(bld, "MechanizedDepot") then
+      bld = bld.stockpiles and bld.stockpiles[1] or empty_table
+    end
+
+    return bld.user_include_in_lrt
   end
 
   local TRADE_METHODS =
@@ -872,7 +883,22 @@ local function Settings()
       key = "closed_residence_slots",
       class = "Residence",
       section = "sectionResidence",
-      apply = false,
+      needs = { "ClosePositions", "KickResident" },
+      -- The game closes them before GameInit brings the bonuses to the building's capacity (the
+      -- Architect's), which leaves the slots over the plain capacity open. The dome's homeless move
+      -- into those during GameInit (seen in the game), and an occupied slot does not close: the
+      -- newcomers in excess leave first. No home is placed instantly, which would skip this (read
+      -- in the game's templates).
+      apply = function(bld, value)
+        for i = #bld.colonists, Max(bld.capacity - value, 0) + 1, -1 do
+          bld:KickResident(bld.colonists[i], i)
+        end
+
+        bld:ClosePositions(bld.capacity - value + 1)
+      end,
+      gather = function(bld)
+        return bld.closed > 0 and bld.closed or nil
+      end,
       row = M.ResidenceSection,
       when = function(view)
         return view.capacity > 0
@@ -1218,6 +1244,7 @@ local function Settings()
         return view.on_off_button
       end,
       toggle = "ToggleWorking",
+      follow = M.PowerShifts,
       needs = { "ToggleWorking_Update", "GetUIWorkingStatus" },
       game_button = {
         title = T(627191661712), -- Turn On/Off
@@ -1266,7 +1293,6 @@ local function Settings()
       except = "UniversalRocketBase", -- A depot by its class, whose panel has no such button.
       strip = "ipBuilding",
       button = M.ToggleButton,
-      set = "SetLRTService",
       toggle = "ToggleLRTService",
       needs = { "ToggleLRTService_Update" },
       check = function()
@@ -1275,13 +1301,14 @@ local function Settings()
           return "no shuttle access on a mechanized depot's stockpile"
         end
       end,
-      gather = function(bld)
-        if IsKindOf(bld, "MechanizedDepot") then
-          bld = bld.stockpiles and bld.stockpiles[1] or empty_table
+      apply = function(bld, value)
+        -- Only on a change: SetLRTService flips the flag of a depot no shuttle serves (the Space
+        -- Elevator) before its toggle refuses.
+        if ShuttleAccess(bld) ~= value then
+          bld:ToggleLRTService()
         end
-
-        return bld.user_include_in_lrt
       end,
+      gather = ShuttleAccess,
       initial = function(view, class)
         if IsKindOf(class, "MechanizedDepot") then
           return g_Classes[class.stockpile_class].user_include_in_lrt

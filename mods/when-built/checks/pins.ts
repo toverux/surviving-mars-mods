@@ -347,6 +347,7 @@ const UPLINK_FALLBACK =
 // window of its section, over Heavy Workload and the shifts. Its icons are the game's own update,
 // run on the View: what it reads of the building and of the title.
 const workplace = file('Lua/Buildings/Workplace.lua');
+const shifts = 'Lua/Buildings/ShiftsBuilding.lua';
 const workshiftsInit = uncommented(
   body('Lua/XDef/sectionWorkshifts.generated.lua', 'sectionWorkshifts:Init'),
 );
@@ -1241,6 +1242,26 @@ const pins: [boolean, string][] = [
   [
     !sectionStorageRow.includes('OnAltActivate'),
     "the depot's resource row now takes a right click: give ResourceRow's control alt, " +
+      'mod/Code/Rows.lua',
+  ],
+  [
+    flat(body(shifts, 'ShiftsBuilding:CloseShift')).includes(
+      'if self:AreAllShiftsClosed() then self:SetUIWorking(false) end',
+    ) &&
+      flat(body(shifts, 'ShiftsBuilding:OpenShift')).includes(
+        'if all_closed then self:SetUIWorking(true) end',
+      ) &&
+      flat(body(shifts, 'ShiftsBuilding:OnSetUIWorking')).includes(
+        'if work and self:AreAllShiftsClosed() then self:OpenShift(2) end',
+      ) &&
+      flat(
+        body('DLC/alan/Code/RobotWorkplace.lua', 'RobotWorkplace:EnforceMachineDomeShifts'),
+      ).includes(
+        'if self:CanUseRobots() then self:SetShiftRobots(shift, true) else ' +
+          'self:CloseShift(shift) end',
+      ),
+    'closing the last shift, opening one while all are closed, or turning a building on then ' +
+      'changes its shifts or power in another way: SetShiftState and PowerShifts, ' +
       'mod/Code/Rows.lua',
   ],
 ];
