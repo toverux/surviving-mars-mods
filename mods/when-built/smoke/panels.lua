@@ -11,7 +11,7 @@ local CALLS_THROUGH = {
   TrainTrackConstructionGroupLeader = true,
 }
 
-local failures, count = {}, 0
+local failures, count, titled = {}, 0, 0
 ClassDescendantsList("ConstructionSite", function(name, class)
   if
     class.Complete ~= ConstructionSite.Complete
@@ -118,6 +118,26 @@ for id in sorted_pairs(BuildingTemplates) do
     local filter = WhenBuiltPanel.Control(window, "traits_filter") ~= nil
     local immigration = WhenBuiltPanel.Control(window, "accept_colonists") ~= nil
     local order = Order(window)
+
+    -- The Work Shifts title shows where the game's own section, given the building's View, shows
+    -- it, right over the first shift setting. defaults.lua compares it with the built panel's.
+    local titles = WhenBuiltPanel.ShiftsTitles(window)
+    local game = XWindow:new({}, terminal.desktop)
+
+    if IsKindOf(class, "ShiftsBuilding") then
+      sectionWorkshifts:new(nil, game, WhenBuilt.View(site))
+    end
+
+    local want = #WhenBuiltPanel.ShiftsTitles(game)
+
+    game:delete()
+    titled = titled + want
+
+    if #titles ~= want then
+      failures[#failures + 1] = id .. ": " .. #titles .. " Work Shifts titles, want " .. want
+    elseif titles[1] and titles[1].row ~= WhenBuiltPanel.FirstShift(window) then
+      failures[#failures + 1] = id .. ": the Work Shifts title is not over the first shift setting"
+    end
 
     window:delete()
     DoneObject(site)
@@ -596,5 +616,7 @@ g_UnlockedMenuAfterLanding = unlocked
 return (#failures == 0 and "PASS" or "FAIL")
   .. " panels of "
   .. count
-  .. " sites"
+  .. " sites, "
+  .. titled
+  .. " with the Work Shifts title"
   .. (#failures > 0 and "\n" .. table.concat(failures, "\n") or "")

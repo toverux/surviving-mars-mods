@@ -16,6 +16,9 @@
 --                 which follows the target once built, and whose Left goes back; a mouse click on
 --                 the pill, given to the game's desktop at its place on the screen, selects the
 --                 target, the strip and the link mode untouched.
+--   the title     on a factory's site, the Work Shifts title takes the focus as the built factory's
+--                 own does, each press on it going where the same press goes there, and A on it
+--                 changes nothing.
 
 local failures = {}
 local function Expect(ok, text)
@@ -25,6 +28,9 @@ local function Expect(ok, text)
 end
 
 local site = PlaceConstructionSite(UICity, "DomeBasic", point(200000, 760000), 0)
+local factory = PlaceConstructionSite(UICity, "MachinePartsFactory", point(200000, 700000), 0)
+local factory_built =
+  PlaceConstructionSite(UICity, "MachinePartsFactory", point(260000, 700000), 0):Complete(true)
 local target = PlaceConstructionSite(UICity, "DroneHub", point(300000, 760000), 0)
 local extender = PlaceConstructionSite(UICity, "DroneHubExtender", point(306000, 760000), 0)
 
@@ -110,7 +116,7 @@ end
 local function Close()
   CloseDialog("DomeTraits")
   SelectObj(false)
-  for _, obj in ipairs { site, target, extender } do
+  for _, obj in ipairs { site, target, extender, factory, factory_built } do
     DoneObject(obj)
   end
   if background then
@@ -275,6 +281,57 @@ else
     "a click on the pill reached the strip, or started the link mode"
   )
 end
+
+-- The Work Shifts title, on the built factory's panel, then on its site's: where each press lands.
+local PRESSES = {
+  { "DPadUp", "row" }, -- From the row under it.
+  { "DPadRight" },
+  { "DPadLeft" },
+  { "ButtonA" },
+  { "ButtonX" },
+  { "ButtonY" },
+  { "DPadDown" },
+}
+
+local function TitlePath(obj)
+  Show(obj)
+
+  local found = panel and WhenBuiltPanel.ShiftsTitles(panel)[1]
+  if not found then
+    return "no title"
+  end
+
+  local path = {}
+  for _, press in ipairs(PRESSES) do
+    found[press[2] or "title"]:SetFocus()
+
+    local focus = Press(press[1])
+
+    path[#path + 1] = press[1]
+      .. " "
+      .. (focus == found.title and "title" or focus == found.row and "row" or Name(focus))
+  end
+
+  found.title:SetFocus()
+  Sleep(150)
+  path[#path + 1] = "rollover "
+    .. tostring(RolloverControl == found.title and RolloverWin ~= false)
+    .. " "
+    .. TTranslate(found.title:GetRolloverHintGamepad() or "", obj)
+  return table.concat(path, ", ")
+end
+
+local built_path, before = TitlePath(factory_built), ValueToLuaCode(WhenBuilt.Shared(factory))
+local site_path = TitlePath(factory)
+
+Expect(
+  site_path == built_path and site_path:find("DPadUp title", 1, true),
+  "the Work Shifts title: " .. site_path .. "; on the built factory: " .. built_path
+)
+Expect(
+  ValueToLuaCode(WhenBuilt.Shared(factory)) == before,
+  "a press on the Work Shifts title changed what the building gets"
+)
 
 Close()
 

@@ -293,7 +293,130 @@ const UPLINK_FALLBACK =
   'check UplinkSection, mod/Code/Rows.lua, and if the section no longer fits a site, fall back ' +
   'to one built from the generic controls (InfopanelSection), as RangeSection is there';
 
+// The game's Work Shifts title, which AddShiftsTitle (mod/Code/Rows.lua) builds again: the first
+// window of its section, over Heavy Workload and the shifts. Its icons are the game's own update,
+// run on the View: what it reads of the building and of the title.
+const workplace = file('Lua/Buildings/Workplace.lua');
+const uncommented = (text: string) => flat(text.replace(/\s*--\[\[.*?\]\]\s*/g, ' '));
+const workshiftsInit = uncommented(
+  body('Lua/XDef/sectionWorkshifts.generated.lua', 'sectionWorkshifts:Init'),
+);
+const titleStart = flat(`function sectionWorkshifts:Init(parent, context)
+	if IsContextOfKind(context, "ShiftsBuilding") then
+		local cond = context:ShowUIWorkshiftsTitle()
+		if cond then
+			InfopanelSection:new({`);
+const shiftsTitle = flat(`InfopanelSection:new({
+	RolloverText = T(923443312319, "<UIWorkshiftsRollover>"),
+	RolloverTitle = T(840230680628, "Work Shifts"),
+	OnContextUpdate = function (self, context, ...)
+		UIWorkshiftsTitleUpdate(self, ResolvePropObj(context))
+	end,
+	Title = T(888354654725, "Work Shifts"),
+	ShowRightTitle = false,
+	Icon = "UI/IconsRemaster/Sections/workshifts.png",
+}, self, context)`);
+const titleUpdate = body('Lua/Buildings/Workplace.lua', 'UIWorkshiftsTitleUpdate');
+const TITLE_READS = [
+  'building.GetRobotShiftAvailability',
+  'building:GetRobotShiftAvailability',
+  'building.IsRobotsOnly',
+  'building:IsRobotsOnly',
+  'self.idSectionTitle',
+];
+
+// A shift row's rollover, up to the lines of a running building's performance, which ShiftRollover
+// (mod/Code/Rows.lua) composes again.
+const shiftRollover = flat(`self.GetRolloverText = function (self)
+	local shift = self.context.shift
+	local building = ResolvePropObj(self.context)
+	local can_use_robots = building.CanUseRobots and building:CanUseRobots()
+	local items = {
+		can_use_robots and shift == 3 and ActiveLaws.Policy_NightWork_Protection and building.automation == 0
+			and T(180242867132, "Set the Night Shift to OFF or <em>Robots</em>. The <em><name('LawDef','Policy_NightWork_Protection')></em> law bans colonists from working Night Shifts.")
+		or can_use_robots and ActiveLaws.Policy_RobotUse_FullAutomation
+			and T(197322195531, "Set the current work shift to ON, OFF or <em>Robots</em>. The <em><name('LawDef','Policy_RobotUse_FullAutomation')></em> law bans colonist and Robots shifts in the same building. Switching a shift between colonists and <em>Robots</em> switches all active shifts.")
+		or can_use_robots
+			and T(725179235081, "Set the current work shift to ON, OFF or <em>Robots</em>. The building will operate only during active work shifts.")
+			or T(7360, "Toggle the current work shift ON or OFF. The building will operate only during active work shifts.")
+	}
+	if can_use_robots and shift == 3 and ActiveLaws.Policy_NightWork_Protection and building.automation == 0
+		and ActiveLaws.Policy_RobotUse_FullAutomation and not building:IsRobotsOnly()
+	then
+		items[#items + 1] = T(864697965208, "The <em><name('LawDef','Policy_RobotUse_FullAutomation')></em> law bans colonist and Robots shifts in the same building. Switching a shift between colonists and <em>Robots</em> switches all active shifts.")
+	end
+	local is_workplace = building:IsKindOf("Workplace")
+	if is_workplace then
+		if building.active_shift > 0 then
+			items[#items + 1] = T(228, "<em>This building operates on a single work shift</em>")
+		else
+			local crew = T(7361, "You’ll need a separate crew of workers for each shift.")
+			if building.CanUseRobots and building:CanUseRobots() then
+				crew = T{335095837268, "<crew><newline><newline><em>Robots</em> can work consecutive shifts while the Robotics Hub providing them is operational.", crew = crew}
+			end
+			items[#items + 1] = crew
+		end
+		if shift == 3 then
+			local night = StatsImpacts.NightShift
+			local stats = night and night:Condition(nil, building, shift) and night:GetUIStatText() or ""
+			if stats ~= "" then
+				items[#items + 1] = ""
+				items[#items + 1] = T{948271635260, "<em>Night shift: <stats></em>", stats = stats}
+			end
+		end
+	end
+	items[#items + 1] = ""
+	items[#items + 1] = T{7363, "Working hours<right><number1>-<number2>h", number1 = const.DefaultWorkshifts[shift][1], number2 = const.DefaultWorkshifts[shift][2]}
+	local status
+	if building.IsRobotShift and building:IsRobotShift(shift) then
+		status = (#building:GetRobotWorkers(shift) > 0 or building:GetOpenRobotSlots(shift) == 0) and T(448696100812, "<em>ROBOTS</em>")
+			or T(756968633639, "<infopanel_yellow>ROBOTS (No Robots)</infopanel_yellow>")
+	elseif building:IsClosedShift(shift) then
+		status = T(6771, "<red>OFF</red>")
+	else
+		local reason = building:IsWorkshiftUnstaffed(shift) and T(748230915634, "No Workers")
+		if reason then
+			status = T{831108551302, "<infopanel_yellow>ON (<reason>)</infopanel_yellow>", reason = reason}
+		else
+			status = T(6772, "<green>ON</green>")
+		end
+	end
+	items[#items + 1] = T{7364, "Status:<right><status>", status = status}`);
+
 const pins: [boolean, string][] = [
+  [
+    workshiftsInit.includes(shiftsTitle),
+    "the game's Work Shifts title (sectionWorkshifts:Init) changed its text, icon, rollover, " +
+      'update or another property: check AddShiftsTitle, mod/Code/Rows.lua',
+  ],
+  [
+    workshiftsInit.startsWith(titleStart),
+    "the game's Work Shifts title is no longer the first window of its section, or shows under " +
+      'another condition (sectionWorkshifts:Init): check where AddShiftsTitle is called and its ' +
+      'condition, mod/Code/Rows.lua',
+  ],
+  [
+    titleUpdate !== '' &&
+      [...titleUpdate.matchAll(/\b(?:self|building)[.:]\w+/g)].every(match =>
+        TITLE_READS.includes(match[0]),
+      ),
+    "the Work Shifts title's icons (UIWorkshiftsTitleUpdate) now read something else of the " +
+      'building or of the title: check that the View and the title AddShiftsTitle builds answer ' +
+      'it, mod/Code/Rows.lua',
+  ],
+  [
+    uncommented(workplace).includes(shiftRollover),
+    "a shift row's rollover (GetRolloverText in UIWorkshiftUpdate) changed: check ShiftRollover, " +
+      'mod/Code/Rows.lua',
+  ],
+  [
+    !file('Lua/XDef/sectionTraits.generated.lua').includes('TitleHAlign') &&
+      /id = "TitleHAlign",\s*editor = "text", default = "center"/.test(
+        file('Lua/XDef/InfopanelActiveSection.generated.lua'),
+      ),
+    "a school's trait rows (sectionTraits) are no longer centred: give TraitRows the game's new " +
+      'title_align, as the crop rows have theirs, mod/Code/Rows.lua',
+  ],
   [
     flat(body(extender, 'DroneHubExtenderBase:CanInteractWithObject')) === canInteract,
     "the extender's link target rule (DroneHubExtenderBase:CanInteractWithObject) changed: " +
@@ -375,7 +498,7 @@ const pins: [boolean, string][] = [
   ],
   [
     [...sectionUplink.matchAll(/\bT\s*[({]\s*(\d+,[^"]*"[^"]*")/g)]
-      .map(match => match[1]!.replace(/\s*--\[\[.*?\]\]\s*/, ' '))
+      .map(match => uncommented(match[1]!))
       .join('\n') === UPLINK_TEXTS.join('\n'),
     `the game's Uplink section (sectionUplink) changed the texts it shows: ${UPLINK_FALLBACK}`,
   ],

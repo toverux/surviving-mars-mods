@@ -876,7 +876,10 @@ local function Settings()
       section = "sectionWorkshiftsRow",
       apply = false,
       row = M.ShiftRows,
-      needs = { "IsShiftEnabledByDefault", "GetUIWorkshiftsRollover" },
+      needs = { "IsShiftEnabledByDefault" },
+      check = function()
+        return MissingGlobal { "ShiftNames", "StatsImpacts" }
+      end,
       initial = function(view) -- ShiftsBuilding:GameInit.
         local closed = {}
         for shift = 1, view.max_shifts do
@@ -886,8 +889,9 @@ local function Settings()
         return closed
       end,
     },
-    -- Robots shifts (DLC alan); ShiftRows draws them. Without a Robotics Hub in range or the Full
-    -- Automation law, the game adjusts them on completion, as it does for a vanilla copy.
+    -- Robots shifts (DLC alan); ShiftRows draws them. The game keeps them with no Robotics Hub in
+    -- range, warning on the building, and under the Full Automation law closes those of a building
+    -- that has a colonist shift too, as it does for a vanilla copy.
     {
       key = "robot_shifts",
       class = "Workplace",

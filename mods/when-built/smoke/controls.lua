@@ -32,12 +32,13 @@ function Panel.UplinkPill(window)
   return section and GetFirstChildOfKind(section, "XTextButton", true)
 end
 
--- The settings' controls in window (an Open one, or a site's infopanel), in the panel's order.
+-- The settings' controls in window (an Open one, or a site's infopanel), in the panel's order. The
+-- Work Shifts title over the shift rows, which the mod marks WhenBuiltTitle, is none of them.
 function Panel.Controls(window)
   local controls = {}
 
   local function walk(win)
-    if rawget(win, "WhenBuiltSetting") then
+    if rawget(win, "WhenBuiltSetting") and not rawget(win, "WhenBuiltTitle") then
       controls[#controls + 1] = win
     end
     for _, child in ipairs(win) do
@@ -49,6 +50,26 @@ function Panel.Controls(window)
   return controls
 end
 
+-- The Work Shifts titles in window, a game's panel or the mod's section, each with the window under
+-- it: { title, row }. A panel that shows the title has one.
+function Panel.ShiftsTitles(window)
+  local titles = {}
+
+  local function walk(win)
+    for i, child in ipairs(win) do
+      if
+        IsKindOf(child, "InfopanelSection") and TGetID(child:GetRolloverTitle()) == 840230680628
+      then
+        titles[#titles + 1] = { title = child, row = win[i + 1] }
+      end
+      walk(child)
+    end
+  end
+  walk(window)
+
+  return titles
+end
+
 -- The setting's control in window, or nil: the one for item, or its first.
 function Panel.Control(window, key, item)
   for _, win in ipairs(Panel.Controls(window)) do
@@ -58,6 +79,11 @@ function Panel.Control(window, key, item)
       return win
     end
   end
+end
+
+-- The first of the shift settings' controls in window, or nil.
+function Panel.FirstShift(window)
+  return Panel.Control(window, "overtime") or Panel.Control(window, "closed_shifts")
 end
 
 -- Clicks win, a setting's control, as a player clicks its window: a strip button's press, or a

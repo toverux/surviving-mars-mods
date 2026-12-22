@@ -2,6 +2,10 @@
 --   gone     validation disables a setting whose game method is gone: its row is absent, the other
 --            rows build, one log line, no failure, and the section says features are off, above
 --            the strip.
+--   shifts   one shift setting disabled leaves the Work Shifts title over the other, both disabled
+--            take it with them, with one log line each; a break in its icons or its rollover leaves
+--            the title, one in the title itself the rows, one in a shift's rollover the rest of its
+--            row, with one failure and one log line.
 --   button   a strip button whose builder or whose first draw raises an error is left out alone,
 --            with one failure and one log line; one whose game class is gone is disabled.
 --   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
@@ -71,6 +75,31 @@ for _, entry in ipairs(M.disabled) do
   Expect(false, "disabled at startup: " .. entry.what .. ": " .. entry.why)
 end
 
+local reporting = config.DisableErrorReporting
+
+-- What fn returns while validation disables, for the reason why, each setting that off picks.
+local function Without(off, why, fn)
+  local checks = {}
+  for _, setting in ipairs(M.ALL) do
+    if off(setting) then
+      checks[setting] = setting.check or false
+      setting.check = function()
+        return why
+      end
+    end
+  end
+  M.Validate()
+
+  local result = fn()
+
+  for setting, check in pairs(checks) do
+    setting.check = check or nil
+  end
+  M.Validate()
+
+  return result
+end
+
 -- gone
 local overtime = table.find_value(M.ALL, "key", "overtime")
 local toggle = overtime.toggle
@@ -98,9 +127,102 @@ Expect(
 Expect(shown.note_first, "gone: the note is not between the title and the strip")
 Expect(not next(M.failures), "gone: recorded a failure")
 
--- button
-local reporting = config.DisableErrorReporting
+-- shifts
+local SHIFTS = { "overtime", "closed_shifts" }
 
+-- A factory site's Work Shifts titles, whether one stands over the first shift setting, and which
+-- shift settings show, the title's and the Night Shift's rollovers read.
+local function ShiftsShown()
+  local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+  local window = WhenBuiltPanel.Open(site)
+  local titles = WhenBuiltPanel.ShiftsTitles(window)
+  local shown = {
+    titles = #titles,
+    over = titles[1] and titles[1].row == WhenBuiltPanel.FirstShift(window),
+    upgrades = WhenBuiltPanel.Control(window, "queued_upgrades") ~= nil,
+  }
+  for _, key in ipairs(SHIFTS) do
+    shown[key] = WhenBuiltPanel.Control(window, key) ~= nil
+  end
+
+  -- As hovering them does.
+  local night = WhenBuiltPanel.Control(window, "closed_shifts", 3)
+  if titles[1] then
+    titles[1].title:GetRolloverText()
+  end
+  if night then
+    night:GetRolloverText()
+  end
+
+  window:delete()
+  DoneObject(site)
+
+  return shown
+end
+
+UIColony:UnlockUpgrade("MachinePartsFactory_FactoryAI")
+for _, off in ipairs { { "overtime" }, { "closed_shifts" }, SHIFTS } do
+  local name = "shifts: without " .. table.concat(off, " and ")
+  local why = "injected " .. table.concat(off, "+")
+  local shown = Without(function(setting)
+    return table.find(off, setting.key)
+  end, why, ShiftsShown)
+  local want = #off == #SHIFTS and 0 or 1
+
+  Expect(shown.titles == want, name .. ", " .. shown.titles .. " Work Shifts titles")
+  Expect(want == 0 or shown.over, name .. ", the title is not over the other's row")
+  Expect(shown.upgrades, name .. ", other rows went with it")
+
+  for _, key in ipairs(SHIFTS) do
+    local on = not table.find(off, key)
+    local logged = SmrPlay.Logged("disabled setting " .. key .. ": " .. why)
+
+    Expect(shown[key] == on, name .. ", " .. key .. " shows: " .. tostring(shown[key]))
+    Expect(on or logged == 1, name .. ", not one log line for " .. key)
+  end
+end
+Expect(#M.disabled == 0, "shifts: still disabled after restoring")
+Expect(not next(M.failures), "shifts: recorded a failure")
+
+-- By Guard context: what breaks, and the titles left.
+local breaks = {
+  ["build Work Shifts title"] = { g_Classes.MachinePartsFactory, "ShowUIWorkshiftsTitle", 0 },
+  ["draw Work Shifts title"] = M.SETTINGS_BY_KEY.robot_shifts -- Its icons are Robots'.
+      and { _G, "UIWorkshiftsTitleUpdate", 1 }
+    or nil,
+  ["draw Work Shifts rollover"] = {
+    g_Classes.MachinePartsFactory,
+    "GetUIWorkshiftsRollover",
+    1,
+  },
+  ["rollover closed_shifts (MachinePartsFactory)"] = { StatsImpacts.NightShift, "Condition", 1 },
+}
+for context, broken in sorted_pairs(breaks) do
+  local holder, name, want = table.unpack(broken)
+  local game = rawget(holder, name)
+
+  config.DisableErrorReporting = true
+  holder[name] = function()
+    error("injected")
+  end
+  local ok, shown = pcall(ShiftsShown)
+  holder[name] = game
+  config.DisableErrorReporting = reporting
+
+  Expect(ok, "shifts: " .. context .. " failing: " .. tostring(shown))
+  if ok then
+    Expect(shown.titles == want, context .. " failing, " .. shown.titles .. " titles")
+    Expect(shown.overtime and shown.closed_shifts, context .. " failing, a shift row is missing")
+  end
+  Expect(M.failures[context], "shifts: " .. context .. " not recorded")
+  Expect(SmrPlay.Logged(context .. " failed") == 1, "shifts: not one log line for " .. context)
+  M.failures[context] = nil
+
+  local other = next(M.failures)
+  Expect(not other, "shifts: " .. context .. " failing took more with it: " .. tostring(other))
+end
+
+-- button
 local function ShownOnFactory()
   local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
 
@@ -188,21 +310,9 @@ Expect(SmrPlay.Logged("header bar failed") == 1, "bar: not one log line")
 M.failures["header bar"] = nil
 
 -- empty
-local checks = {}
-for _, setting in ipairs(M.ALL) do
-  if setting.button then
-    checks[setting] = setting.check or false
-    setting.check = function()
-      return "injected"
-    end
-  end
-end
-M.Validate()
-local shown = ShownOnFactory()
-for setting, check in pairs(checks) do
-  setting.check = check or nil
-end
-M.Validate()
+local shown = Without(function(setting)
+  return setting.button
+end, "injected", ShownOnFactory)
 
 Expect(not shown.strip, "empty: the strip is still there")
 Expect(shown.note and shown.closed_shifts, "empty: the note or the rows are missing")

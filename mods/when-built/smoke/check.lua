@@ -33,7 +33,7 @@ for i, case in ipairs(pending) do
 
       local method, arg = part:match("^(%w+)%((%w*)%)$")
       if method then
-        got = got[method](got, arg)
+        got = got[method](got, tonumber(arg) or arg)
       else
         got = got[tonumber(part) or part]
       end

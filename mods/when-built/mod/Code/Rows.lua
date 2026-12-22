@@ -88,6 +88,14 @@ local function AddRow(parent, control, look)
   return row
 end
 
+-- fn, a window's GetRolloverText, under Guard: a failure leaves the rollover empty.
+local function GuardedText(context, fn)
+  return function(...)
+    local ok, text = M.Guard(context, fn, ...)
+    return ok and text or ""
+  end
+end
+
 -- A row drawn like the dome's own policy rows (sectionDome): setting.looks[value] = { icon, back,
 -- title, color, text }, value being what setting.shows returns, or the setting's value;
 -- setting.title and the look's text its rollover. A title or text may be a function of the View.
@@ -301,8 +309,48 @@ local function ResourceRows(window, site, view, class, setting)
   end
 end
 
+-- The title of the building's Work Shifts section (sectionWorkshifts), over the first of the rows
+-- the game lists under it, whose builders each call this before adding theirs. A failure costs the
+-- title alone, its rollover or its icons: it belongs to no one setting, so Validate checks nothing
+-- it calls.
+local function AddShiftsTitle(window, site)
+  if table.find(window, "WhenBuiltTitle", true) then
+    return
+  end
+
+  M.Guard("build Work Shifts title", function()
+    local view = View(site)
+    if not view:ShowUIWorkshiftsTitle() then
+      return
+    end
+
+    local section = InfopanelSection:new({
+      WhenBuiltTitle = true,
+      Title = T(888354654725), -- Work Shifts
+      ShowRightTitle = false,
+      Icon = SECTIONS .. "workshifts.png",
+      RolloverTitle = T(840230680628), -- Work Shifts
+      -- The getter behind the title's own text, <UIWorkshiftsRollover>, which shows raw and logs
+      -- nothing once the getter is gone.
+      GetRolloverText = GuardedText("draw Work Shifts rollover", function()
+        return View(site):GetUIWorkshiftsRollover()
+      end),
+      -- The colonist and robot icons, once Robots is researched (DLC alan), where the rows offer
+      -- Robots.
+      OnContextUpdate = M.SETTINGS_BY_KEY.robot_shifts
+        and M.Guarded("draw Work Shifts title", function(self)
+          UIWorkshiftsTitleUpdate(self, View(site))
+        end),
+    }, window, site)
+
+    section:OnContextUpdate(site)
+  end)
+end
+
 -- As the building's Heavy Workload row (sectionWorkshifts).
 local function OvertimeRow(window, site, view, class, setting)
+  AddShiftsTitle(window, site)
+
   local control = NewControl(site, setting, {
     hint = T(594802000016, "<left_click> Toggle Heavy Workload"),
     change = function()
@@ -397,7 +445,8 @@ end
 -- The state a click moves the shift to, as the building's CycleWorkshiftState: Open, Closed,
 -- Robots, skipping what the building cannot take. A single-shift building moves its shift to the
 -- clicked one instead, and a click on that shift switches it between colonists and Robots.
--- The Full Automation law, which switches every shift along, is the game's to apply on completion.
+-- Under the Full Automation law a click on the building switches its other shifts along; here it
+-- does not, and on completion the game closes the Robots shifts beside a colonist one.
 local CYCLE = { open = "closed", closed = "robots", robots = "open" }
 local function NextState(view, shift, workplace, training)
   local robots = CanUseRobots(view, workplace)
@@ -472,6 +521,52 @@ local function SetShiftState(site, shift, state, slots_key, max)
   Params(site).closed_shifts = closed
 end
 
+-- A shift row's rollover, as UIWorkshiftUpdate's GetRolloverText builds it, without the lines of a
+-- running building (a missing crew, the shift's performance).
+local function ShiftRollover(view, class, shift, robots)
+  local night_banned = NightBanned(view, shift, robots) -- Only a workplace takes Robots.
+  local full_automation = ActiveLaws.Policy_RobotUse_FullAutomation
+
+  local items = {
+    not robots and T(7360) -- Toggle the current work shift ON or OFF
+      or night_banned and T(180242867132) -- The Night Shift, under Night Shift Protection
+      or full_automation and T(197322195531) -- ON, OFF or Robots, under Full Automation
+      or T(725179235081), -- Set the current work shift to ON, OFF or Robots
+  }
+
+  if robots and night_banned and full_automation and not view:IsRobotsOnly() then
+    items[#items + 1] = T(864697965208) -- Full Automation's rule
+  end
+
+  if IsKindOf(class, "Workplace") then
+    if view.active_shift > 0 then
+      items[#items + 1] = T(228) -- This building operates on a single work shift
+    else
+      local crew = T(7361) -- A separate crew for each shift
+      items[#items + 1] = robots and T { 335095837268, crew = crew } or crew -- And Robots
+    end
+
+    local night = shift == 3 and StatsImpacts.NightShift
+    local stats = night and night:Condition(nil, view, shift) and night:GetUIStatText() or ""
+    if stats ~= "" then
+      items[#items + 1] = ""
+      items[#items + 1] = T { 948271635260, stats = stats } -- Night shift: <stats>
+    end
+  end
+
+  local hours = const.DefaultWorkshifts[shift]
+  items[#items + 1] = ""
+  items[#items + 1] = T { 7363, number1 = hours[1], number2 = hours[2] } -- Working hours
+
+  local state = ShiftState(view, shift)
+  local status = state == "robots" and T(448696100812) -- ROBOTS
+    or state == "closed" and T(6771) -- OFF
+    or T(6772) -- ON
+  items[#items + 1] = T { 7364, status = status } -- Status:<status>
+
+  return table.concat(items, "<newline><left>")
+end
+
 -- As the building's Work Shifts rows (UIWorkshiftUpdate), with their worker, trainee or Robot slots
 -- (closed_workplaces, closed_visitor_slots, closed_robot_slots).
 local function ShiftRows(window, site, view, class, setting)
@@ -479,10 +574,13 @@ local function ShiftRows(window, site, view, class, setting)
   local training = IsKindOf(class, "TrainingBuilding") and view.max_visitors > 0
   local slots_key = workplace and "closed_workplaces" or training and "closed_visitor_slots"
   local max = workplace and view.max_workers or training and view.max_visitors or 0
+  local guard = GuardContext("rollover")
 
   local function slot_props(is_open)
     return is_open and OPEN_SLOT or CLOSED_SLOT
   end
+
+  AddShiftsTitle(window, site)
 
   for shift = 1, view.max_shifts do
     local control = NewControl(site, setting, {
@@ -518,16 +616,16 @@ local function ShiftRows(window, site, view, class, setting)
       class = "sectionWorkshiftsRow",
       update = function(self, view)
         self.FoldWhenHidden = true
-        self:SetVisible(
-          not NightBanned(view, shift, workplace, training) or CanUseRobots(view, workplace)
-        )
+        local robots = CanUseRobots(view, workplace)
+        self:SetVisible(not NightBanned(view, shift, workplace, training) or robots)
 
         local state = ShiftState(view, shift)
         local single_shift = view.active_shift > 0
 
-        -- The game's shift rows have no rollover: the row shows its Work Shifts title's.
         self:SetRolloverTitle(ShiftNames[shift])
-        self:SetRolloverText(view:GetUIWorkshiftsRollover())
+        self.GetRolloverText = GuardedText(guard, function()
+          return ShiftRollover(view, class, shift, robots)
+        end)
 
         if state == "closed" then
           self:SetIcon(SECTIONS .. "workshifts_stop.tga")
@@ -689,19 +787,16 @@ local function RangeSection(window, site, view, class, setting)
     TitleRight = Untranslated(tostring(view[setting.key])),
     Icon = SECTIONS .. "facility.png",
     -- Built when shown, as the game's tags are: the sites in a hub's range change meanwhile.
-    GetRolloverText = function()
-      local ok, text = M.Guard(guard, function()
-        local view = View(site)
-        local range = view[setting.key]
+    GetRolloverText = GuardedText(guard, function()
+      local view = View(site)
+      local range = view[setting.key]
 
-        -- A drone hub's GetSelectionRadiusScale reads work_radius, which the site does not store.
-        return WithTags(game.RolloverText, view, {
-          SelectionRadiusScale = range,
-          constructions = IsKindOf(class, "DroneControl") and SitesInRange(site, range),
-        })
-      end)
-      return ok and text or ""
-    end,
+      -- A drone hub's GetSelectionRadiusScale reads work_radius, which the site does not store.
+      return WithTags(game.RolloverText, view, {
+        SelectionRadiusScale = range,
+        constructions = IsKindOf(class, "DroneControl") and SitesInRange(site, range),
+      })
+    end),
   }, window, site)
 
   local slider = InfopanelSlider:new({
@@ -758,8 +853,8 @@ local function UplinkSection(window, site, view, class, setting)
 end
 
 -- Adds a row whose click opens the game's items dialog beside it, on the building's list idx, with
--- the site as its object (SITE_METHODS, Hooks.lua). picker holds its hints and update, as for
--- NewControl and AddRow.
+-- the site as its object (SITE_METHODS, Hooks.lua). picker holds its hints, as for NewControl, and
+-- its look, as for AddRow.
 local function AddPickerRow(window, site, setting, idx, picker)
   local control = NewControl(site, setting, {
     item = idx,
@@ -771,7 +866,7 @@ local function AddPickerRow(window, site, setting, idx, picker)
     end,
   })
 
-  AddRow(window, control, { title_align = "left", update = picker.update })
+  AddRow(window, control, picker)
 end
 
 -- As the building's trait slots (sectionTraits).
@@ -803,6 +898,7 @@ local CROP_SLOTS = 3 -- sectionCrop's slot count.
 local function CropRows(window, site, view, class, setting)
   for n = 1, CROP_SLOTS do
     AddPickerRow(window, site, setting, n, {
+      title_align = "left",
       hint = WithTags(view:GetTextSelectNewCropRolloverHint(), view),
       hint_gamepad = WithTags(view:GetTextSelectNewCropRolloverHintGamepad(), view),
       update = function(self, view)
@@ -860,6 +956,7 @@ local function RecipeRows(window, site, view, class, setting)
 
     if recipes and next(recipes) then
       AddPickerRow(window, site, setting, slot, {
+        title_align = "left",
         hint = T(342026793024), -- <left_click> Select new recipe
         hint_gamepad = T(472674965919), -- <ButtonA> Select new recipe
         update = function(self, view)
@@ -886,6 +983,7 @@ end
 -- As the university's Training row (customMartianUniversity).
 local function SpecializationRow(window, site, view, class, setting)
   AddPickerRow(window, site, setting, 1, {
+    title_align = "left",
     hint = T(703125928773), -- Specialization hint: Select, Ctrl+click Select in all Universities
     hint_gamepad = T(896744390747), -- Specialization hint, gamepad
     update = function(self, view)
@@ -964,12 +1062,9 @@ local function UpgradeRows(window, site, view, class, setting)
       row.GetRolloverHint, row.GetRolloverHintGamepad = nil, nil
 
       local game = row.GetRolloverText
-      row.GetRolloverText = function(win)
-        local ok, text = M.Guard(guard, function()
-          return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
-        end)
-        return ok and text or ""
-      end
+      row.GetRolloverText = GuardedText(guard, function(win)
+        return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
+      end)
     end
   end
 end
