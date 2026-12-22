@@ -73,6 +73,10 @@ local function Settings()
     return Dome.GetUIServiceInConnectedText()
   end
 
+  local function ServiceAreaRange(view)
+    return view.service_area_min, view.service_area_max
+  end
+
   -- The rollovers of sectionDome's connected-Domes rows, worded for the DLC's trains when it is on.
   local function WorkInConnectedRollover(view)
     local trains = IsDlcAvailable("alan")
@@ -296,9 +300,7 @@ local function Settings()
       when = function(view)
         return view.show_service_area
       end,
-      range = function(view)
-        return view.service_area_min, view.service_area_max
-      end,
+      range = ServiceAreaRange,
       initial = function(view, class) -- DroneHubBase:GameInit opens hubs at their maximum.
         if IsKindOf(class, "DroneHubBase") then
           return view.service_area_max
@@ -655,6 +657,16 @@ local function Settings()
         bld.UIRange = value
         bld:OnPostChangeRange()
       end,
+    },
+    -- Apart from UIWorkRadius: without the DLC, its missing class would disable drone hubs' too.
+    {
+      key = "work_radius",
+      class = "RobotCenterBase",
+      dlc = "alan",
+      section = "customRobotCenterBase",
+      row = M.RangeSection,
+      range = ServiceAreaRange,
+      set = "SetUIWorkRadius",
     },
     {
       key = "opened",

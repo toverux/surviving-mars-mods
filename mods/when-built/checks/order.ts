@@ -41,6 +41,7 @@ const MARKS: Record<string, string> = {
   traits_filter: '"OpenFilterTraits"',
   harvest_type: 'Update(self, ResolvePropObj(',
   UIRange: '"<SelectionRadiusScale>"',
+  work_radius: '"Service Area"',
 };
 
 const failures: string[] = [];

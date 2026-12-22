@@ -385,7 +385,27 @@ const shiftRollover = flat(`self.GetRolloverText = function (self)
 
 const plants = 'Lua/Buildings/TerraformingBuilding.lua';
 
+const robotCenter = uncommented(
+  file('DLC/alan/Code/XDef/customRobotCenterBase.generated.lua'),
+);
+
 const pins: [boolean, string][] = [
+  [
+    [
+      'RolloverText = T(366908776814, "The radius around the Hub in which its Robots can staff ' +
+        'Workplaces.")',
+      'Title = T(416358064936, "Service Area")',
+    ].every(text => robotCenter.includes(text)),
+    "the Robotics Hub's Service Area section (customRobotCenterBase) changed its texts: check " +
+      'its entry in RANGE_SECTIONS, mod/Code/Rows.lua',
+  ],
+  [
+    robotCenter.includes(
+      'self:SetScrollRange(context.service_area_min, context.service_area_max)',
+    ),
+    "the Robotics Hub's Service Area slider (customRobotCenterBase) has other bounds: check " +
+      'range on work_radius, mod/Code/Settings.lua',
+  ],
   [
     workshiftsInit.includes(shiftsTitle),
     "the game's Work Shifts title (sectionWorkshifts:Init) changed its text, icon, rollover, " +

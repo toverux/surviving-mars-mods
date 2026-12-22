@@ -33,5 +33,4 @@ todo_1 = traits | Micro-G Habitats: immigration and traits filter
 todo_4 = resource_exporting | Trade pad orders
 todo_5 = grid | Cable and pipe switches
 todo_6 = shuttle_1 | Mechanized depot shuttle access
-todo_7 = drone | Robotics Hub radius
 todo_8 = advanced | Drone and rover orders

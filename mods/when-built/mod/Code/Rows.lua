@@ -752,6 +752,13 @@ local RANGE_SECTIONS = {
   { "TriboelectricScrubberBase", "customTriboelectricScrubber" },
   { "SubsurfaceHeaterBase", "customSubsurfaceHeater" },
   { "DroneControl", "sectionServiceArea" },
+  { -- customRobotCenterBase builds its section inline.
+    "RobotCenterBase",
+    {
+      Title = T(416358064936), -- Service Area
+      RolloverText = T(366908776814), -- Robotics Hub service area rollover
+    },
+  },
   { -- sectionVegetationPlant builds its section inline.
     "ForestationPlantBase",
     {
@@ -789,6 +796,7 @@ local function RangeSection(window, site, view, class, setting)
   local section = InfopanelSection:new({
     Title = game.Title,
     TitleRight = Untranslated(tostring(view[setting.key])),
+    RolloverHintGamepad = T(253409130526), -- LB / RB: change service radius
     Icon = SECTIONS .. "facility.png",
     -- Built when shown, as the game's tags are: the sites in a hub's range change meanwhile.
     GetRolloverText = GuardedText(guard, function()

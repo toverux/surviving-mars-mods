@@ -166,9 +166,16 @@ for id in sorted_pairs(BuildingTemplates) do
 end
 
 -- The range slider: a controller's shoulder buttons step it (the game's own handler needs BindTo),
--- the site's range preview follows it, and so does its rollover: the range the mod passes wins over
--- the View's, which a drone hub reads from work_radius, a field the site does not store.
-for id, key in sorted_pairs { TriboelectricScrubber = "UIRange", DroneHub = "UIWorkRadius" } do
+-- as its gamepad hint says, the site's range preview follows it, and so does its rollover: the
+-- range the mod passes wins over the View's, which a drone hub reads from work_radius, a field the
+-- site does not store. A Robotics Hub's rollover names no range, as the game's.
+local RANGES =
+  { TriboelectricScrubber = "UIRange", ForestationPlant = "UIRange", DroneHub = "UIWorkRadius" }
+if WhenBuilt.SETTINGS_BY_KEY.work_radius then
+  RANGES.RobotCenter, RANGES.RobotCenter_Large = "work_radius", "work_radius"
+end
+
+for id, key in sorted_pairs(RANGES) do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
   local window = WhenBuiltPanel.Open(site)
   local section = WhenBuiltPanel.Control(window, key)
@@ -188,8 +195,15 @@ for id, key in sorted_pairs { TriboelectricScrubber = "UIRange", DroneHub = "UIW
     failures[#failures + 1] = id .. ": a shoulder button did not step the range"
   elseif not (discs and discs[1] and discs[1]:z() == scroll) then
     failures[#failures + 1] = id .. ": the range preview does not follow the range"
-  elseif not TTranslate(section:GetRolloverText(), site):find("%f[%d]" .. scroll .. "%f[%D]") then
+  elseif
+    key ~= "work_radius"
+    and not TTranslate(section:GetRolloverText(), site):find("%f[%d]" .. scroll .. "%f[%D]")
+  then
     failures[#failures + 1] = id .. ": the range rollover does not say " .. scroll
+  elseif
+    not TTranslate(section:GetRolloverHintGamepad(), site):find("change service radius", 1, true)
+  then
+    failures[#failures + 1] = id .. ": the range's gamepad hint does not name the shoulder buttons"
   end
 
   HideObjHexRanges(site)

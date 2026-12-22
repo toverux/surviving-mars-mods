@@ -49,14 +49,15 @@ Almost everything you can set on the finished building.
 - **Training:** school and sanatorium traits, university specialization and training mode, trainee slots.
 - **Domes:** traits filter, births, immigration, work and services in connected domes.
 - **Production:** crops, ranch animals, vegetation, recipes, building ranges, open or closed Stirling generators.
-- **Storage and transport:** storage modes in depots and stations, drone hub radius, drone hub extender uplink, shuttle access, shuttle hub mode.
+- **Storage and transport:** storage modes in depots and stations, drone hub and Robotics Hub radius, drone hub extender uplink, shuttle access, shuttle hub mode.
 
 ## Not covered yet
 
 These still have to wait for the finished building. They will be covered in future updates.
 
-- **Settings:** Micro-G Habitat immigration and traits filter, cable and pipe switches, mechanized depot shuttle access, Robotics Hub radius.
+- **Settings:** Micro-G Habitat immigration and traits filter, cable and pipe switches, mechanized depot shuttle access.
 - **Orders:** trade pads, drones, rovers.
+- Please report anything you think the mod is missing!
 
 ## Compatibility with other mods
 
