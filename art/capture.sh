@@ -24,6 +24,7 @@ lua() { bun tools/sm.ts "$1 return true" >/dev/null || { echo "failed: $1" >&2; 
 
 shot() { # NAME: the screen as it is, at the window's size.
   rm -f "$SHOTS/art-$1.png"
+  lua 'Art.WindowFits()'
   lua 'Art.Shield(true)'; sleep 0.5
   lua "local s = UIL.GetScreenSize() WriteScreenshot(\"AppData/shots/art-$1.png\", true, s:x(), s:y())"
   for _ in $(seq 1 60); do [ -s "$SHOTS/art-$1.png" ] && break; sleep 0.3; done

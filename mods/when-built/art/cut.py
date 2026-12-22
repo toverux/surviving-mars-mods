@@ -14,7 +14,7 @@ sys.path.insert(0, f'{HERE}/../../../art')
 from capture import cut
 CAP, CUTS, SCENES = f'{HERE}/work/captures', f'{HERE}/work/cuts', f'{HERE}/work/scenes'
 PANELS = ['site', 'built', 'DomeBasic', 'MartianUniversity', 'HydroponicFarm',
-     'SmartApartmentsCCP1', 'FreightStation']
+     'SmartApartmentsCCP1', 'FreightStation', 'UpgradedFarm']
 
 def notification():
   """The "Construction Complete" row. In game its bar is about 80% opaque all along and fades out

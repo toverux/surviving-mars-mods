@@ -177,6 +177,8 @@ function A.OnlyOurNotification()
   end
 end
 
+local PANEL_CLASS = { UpgradedFarm = "HydroponicFarm" }
+
 -- The settings each panel site shows changed from the defaults.
 local PANEL_PARAMS = {
   MartianUniversity = function(params)
@@ -189,7 +191,12 @@ local PANEL_PARAMS = {
         crops[#crops + 1] = crop
       end
     end
-    params.selected_crop = crops
+    params.notify, params.selected_crop = true, crops
+    -- No upgrade row, whether or not UpgradedFarm came first.
+    UIColony:LockUpgrade("HydroponicFarm_Automation")
+  end,
+  UpgradedFarm = function(params)
+    params.notify, params.priority = true, 3
     UIColony:UnlockUpgrade("HydroponicFarm_Automation")
     params.queued_upgrades = { HydroponicFarm_Automation = true }
   end,
@@ -205,9 +212,10 @@ local PANEL_PARAMS = {
 
 -- A site captured for its panel alone; it needs a moment of game time to find its dome. A freight
 -- station goes outside the dome, which forbids it.
-function A.Panel(class)
+function A.Panel(name)
   A.PanelDone()
 
+  local class = PANEL_CLASS[name] or name
   local site
   if class == "FreightStation" then
     site = FreightStation:PlaceConstructionSite(
@@ -222,8 +230,8 @@ function A.Panel(class)
     site = PlaceConstructionSite(UICity, class, pos, angle)
   end
 
-  if PANEL_PARAMS[class] then
-    PANEL_PARAMS[class](WhenBuilt.Params(site), site)
+  if PANEL_PARAMS[name] then
+    PANEL_PARAMS[name](WhenBuilt.Params(site), site)
     ObjModified(site)
   end
 

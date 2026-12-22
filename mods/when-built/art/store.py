@@ -1,15 +1,17 @@
 """The store images.
-Usage: python3 mods/when-built/art/store.py (after art/unpack.sh, icons.py and cut.py)
-Writes mod/Images/preview.jpg and mod/Images/screenshot-1..4.jpg, all 1920x1080, and the square
-mod/Images/preview-steam.jpg, each under the 1 MB the Steam upload allows.
+Usage: python3 mods/when-built/art/store.py [folder] (after art/unpack.sh, icons.py and cut.py)
+Writes preview.jpg and screenshot-1..4.jpg, all 1920x1080, and the square preview-steam.jpg, each
+under the 1 MB the Steam upload allows, into the folder given, by default the mod's mod/Images/.
+Importing it writes nothing: each image is a function that returns it.
 Texts come from texts.txt."""
 
 import os
+import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK, OUT = f'{HERE}/work', f'{HERE}/../mod/Images'
+WORK, OUT = f'{HERE}/work', os.path.normpath(f'{HERE}/../mod/Images')
 # The game's files, which the repo's art/unpack.sh unpacks.
 GAME = f'{HERE}/../../../art/work/game'
 SECTIONS = f'{GAME}/IconsRemaster/Sections'
@@ -64,10 +66,11 @@ def ui(im, k=1.0):
 
   return im.resize((round(im.width * f), round(im.height * f)), Image.LANCZOS)
 
-def snapped(name):
-  """A panel cut over the frame's whole height, to place against its right edge. The game draws a
-    soft shadow around the panel, blends its edges and lets the building's icon rise above the
-    header: the cut is trimmed to where the header is solid, so no margin shows along the frame."""
+def snapped(name, height=1080):
+  """A panel cut over the whole height of its frame, to place against its right edge. The game draws
+    a soft shadow around the panel, blends its edges and lets the building's icon rise above the
+    header: the cut is trimmed to where the header is solid, so no margin shows along the frame, nor
+    the status the game raises over the header of a building that cannot work."""
   p = cut(name)
   alpha = np.asarray(p.split()[3])
   right = np.where((alpha > 150).mean(axis=0) > .9)[0].max()
@@ -76,7 +79,7 @@ def snapped(name):
   bottom = np.where((alpha > 150).any(axis=1))[0].max()
   p = p.crop((0, top, right + 1, bottom + 1))
 
-  return p.resize((round(p.width * 1080 / p.height), 1080), Image.LANCZOS)
+  return p.resize((round(p.width * height / p.height), height), Image.LANCZOS)
 
 def scene(name, box, size):
   """The part of a scene given in 1920x1080 coordinates, resized to size."""
@@ -188,9 +191,9 @@ def preview():
 
 def steam_preview():
   """Square, for Steam Workshop, which fits the preview into a square tile a few hundred pixels
-    wide: a large title and tagline, and the When Built header, its strip, and the first row under
-    them at over twice their size in game. dev/release.lua uploads it to Steam in place of the 16:9
-    preview."""
+    wide: a large title and tagline, and the When Built header, its strip, and the first two rows
+    under them at over twice their size in game. dev/release.lua uploads it to Steam in place of the
+    16:9 preview."""
   c = background('dome-night-2', (1080, 1080), .3)
   shade(c, (0, 0, 1080, 1080), 225, 60, horizontal=False)
 
@@ -203,12 +206,12 @@ def steam_preview():
   for i, l in enumerate(lines):
     text(c, (66, 300 + i * round(size * 1.15)), l, font(size))
 
-  # The cut's rows from the When Built header to the first row under its strip, in the cut's own
-  # pixels. The header's icon rises above its bar: right of the icon, what shows there belongs to
-  # the section above, and goes.
-  p = cut('panel-site')
-  p = p.crop((0, 450, p.width, 771))
-  p.paste((0, 0, 0, 0), (118, 0, p.width, 4))
+  # The cut's rows from the When Built header's icon to the second row under its strip, in the cut's
+  # own pixels. The icon rises above the header's bar: right of the icon, what shows there belongs
+  # to the section above, and goes.
+  p = cut('panel-UpgradedFarm')
+  p = p.crop((0, 409, p.width, 811))
+  p.paste((0, 0, 0, 0), (114, 0, p.width, 4))
   p = p.crop(p.getbbox())
   p = p.resize((960, round(p.height * 960 / p.width)), Image.LANCZOS)
   place(c, p, (60, 1080 - 56 - p.height))
@@ -216,26 +219,22 @@ def steam_preview():
   return c
 
 def site_and_building():
-  """Screenshot 1. Each half: the scene scaled so the building fills the room left of the panel,
-    and the panel on top, larger than in game."""
+  """Screenshot 1. Each half: the panel over the scene's whole height, against its right edge, and
+    the scene scaled so the building fills the room left of the panel."""
   c = Image.new('RGBA', (1920, 1080), (10, 16, 32, 255))
   hw, hh, k = 930, 878, .93
-  # Both panels at one size, as large as the taller one fits between y 80 and the scene's foot.
-  tallest = max(ui(cut('panel-' + name)).height for name in ('site', 'built'))
-  scale = min(1.3, (hh - 28) / tallest)
 
   for i, (name, label) in enumerate((('site', TEXTS['label_site']),
                     ('built', TEXTS['label_built']))):
     x = 20 + i * 950
-    p = ui(cut('panel-' + name), scale)
-    free = hw - p.width - 14
-    x0, y0 = BUILDING[0] - (free / 2 + 6) / k, BUILDING[1] - hh / 2 / k
+    p = snapped('panel-' + name, hh)
+    free = hw - p.width
+    x0, y0 = BUILDING[0] - free / 2 / k, BUILDING[1] - hh / 2 / k
     c.alpha_composite(scene(name, (x0, y0, x0 + hw / k, y0 + hh / k), (hw, hh)), (x, 66))
 
-    # Under the panel, whose banner covers the faint end of the fade.
     if name == 'built':
       place(c, ui(cut('notification'), 1.1), (982, 82), shadow=90, dim=1)
-    place(c, p, (x + hw - 14 - p.width, 80))
+    place(c, p, (x + free, 66))
     text(c, (x + 465, 8), label, font(46), TITLE_BLUE, 'ma')
 
   d = ImageDraw.Draw(c)
@@ -374,14 +373,26 @@ def included_and_not_covered():
 
   return c
 
-images = {'preview': (preview(), 92), 'preview-steam': (steam_preview(), 92),
-     'screenshot-1': (site_and_building(), 88),
-     'screenshot-2': (dome_site(), 88),
-     'screenshot-3': (four_panels(), 88), 'screenshot-4': (included_and_not_covered(), 88)}
+IMAGES = {
+  'preview': (preview, 92),
+  'preview-steam': (steam_preview, 92),
+  'screenshot-1': (site_and_building, 88),
+  'screenshot-2': (dome_site, 88),
+  'screenshot-3': (four_panels, 88),
+  'screenshot-4': (included_and_not_covered, 88),
+}
 
-for name, (im, quality) in images.items():
-  path = f'{OUT}/{name}.jpg'
+def save(im, path, quality):
   im.convert('RGB').save(path, quality=quality)
 
   kb = os.path.getsize(path) // 1024
-  print(f'mod/Images/{name}.jpg', im.size, kb, 'KB', '' if kb < 1000 else 'OVER 1 MB')
+  print(path, im.size, kb, 'KB', '' if kb < 1000 else 'OVER 1 MB')
+
+def main(out=OUT):
+  os.makedirs(out, exist_ok=True)
+
+  for name, (draw, quality) in IMAGES.items():
+    save(draw(), f'{out}/{name}.jpg', quality)
+
+if __name__ == '__main__':
+  main(*sys.argv[1:2])

@@ -110,6 +110,16 @@ function A.Mode(width, height)
   end)
 end
 
+-- The desktop can shrink the window without the interface following: a shot would hold only the
+-- interface's top left corner, with no error.
+function A.WindowFits()
+  local window, interface = UIL.GetScreenSize(), terminal.desktop.box:size()
+
+  if window ~= interface then
+    error(string.format("window %s smaller than its interface %s", window, interface))
+  end
+end
+
 -- After the mod's own teardown: the interface and camera as they were, the capture windows gone.
 function A.End()
   SelectObj(false)
