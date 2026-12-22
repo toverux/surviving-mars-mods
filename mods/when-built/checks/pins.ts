@@ -4,7 +4,7 @@
 // Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
-import { body, file, files, params } from '../../../tools/game-source.ts';
+import { body, file, files, isKind, params } from '../../../tools/game-source.ts';
 import { entries } from './lib/settings.ts';
 
 const failures: string[] = [];
@@ -285,6 +285,34 @@ const sectionResourceGroupStorage = file('Lua/XDef/sectionResourceGroupStorage.g
 const sectionStorageRow = file('Lua/XDef/sectionStorageRow.generated.lua');
 const contextResourceAcceptToggles = file('Lua/XDef/contextResourceAcceptToggles.generated.lua');
 const station = file('Lua/Buildings/Station.lua');
+
+// The buildings that only place what the player builds (Places, mod/Code/Core.lua).
+const rocket = 'Lua/UniversalRocket.lua';
+const rocketBuilding = 'Lua/Buildings/RocketBuildingBase.lua';
+const rocketPlacer =
+  'function RocketBuildingBase:GameInit() CreateGameTimeThread(function(self) ' +
+  'local rocket_class = self:GetConstructionRocketEntity() local map = self:GetMap() ' +
+  'local rocket = PlaceBuildingIn(rocket_class, map, ' +
+  '{name = GenerateMachineName(GetMachineType(rocket_class))}) ' +
+  'rocket:SetPos(self:GetSpotPosXYZ(self:GetSpotBeginIndex("Rocket"))) ' +
+  'rocket:SetAngle(self:GetAngle()) rocket:SetCommand("CmdUnload") ' +
+  'local landing_site = PlaceBuildingIn("RocketLandingSite", map) ' +
+  'rocket:AddLandingSite(landing_site) landing_site:SetPos(self:GetPosXYZ()) ' +
+  'landing_site:SetAngle(self:GetAngle()) DeleteRocketConstruction(self, map) ' +
+  'DoneObject(self) end, self)';
+const roverPlacer =
+  'function BaseRoverBuilding:GameInit() if self.rover_class then ' +
+  'CreateGameTimeThread(function(self) local rover = PlaceObjectIn(self.rover_class, self) ' +
+  'local posx, posy, posz, angle = self:GetSpotLocXYZ(self:GetSpotBeginIndex("Rover")) ' +
+  'rover:SetPosAngle(posx, posy, posz, angle) ' +
+  'rover:TransformToEnvironment(GetEnvironment(self)) DoneObject(self) end, self) end';
+// Every class whose GameInit deletes the object, the buildings among them.
+const placers = [...files.values()]
+  .flatMap(text => [...text.matchAll(/^function (\w+):GameInit\([\s\S]*?^end/gm)])
+  .filter(([text]) => text.includes('DoneObject(self)'))
+  .map(match => match[1]!)
+  .filter(name => isKind(name, 'Building'))
+  .sort();
 
 const linkButton = file('Lua/XDef/customDroneHubExtender.generated.lua');
 
@@ -1143,6 +1171,72 @@ const pins: [boolean, string][] = [
       ),
     'the plant or breed slots have other hints (sectionVegetationPlant, sectionPasture): check ' +
       'the ids in HarvestRows, mod/Code/Rows.lua',
+  ],
+  [
+    flat(body(rocketBuilding, 'RocketBuildingBase:GameInit')) === rocketPlacer &&
+      flat(body(rocketBuilding, 'RocketBuildingBase:GetConstructionRocketEntity')) ===
+        'function RocketBuildingBase:GetConstructionRocketEntity() local construction_class = ' +
+          'self.construction_rocket_class if construction_class then return construction_class ' +
+          'end return GetRocketClass()',
+    "a rocket's building places its rocket in another way (RocketBuildingBase): check Places, " +
+      'PlacedBy and ApplyExtras, mod/Code/Core.lua',
+  ],
+  [
+    flat(body('Lua/Buildings/RoverBuilding.lua', 'BaseRoverBuilding:GameInit')) === roverPlacer,
+    "a rover's building places its rover in another way (BaseRoverBuilding:GameInit): check " +
+      'Places, PlacedBy and ApplyExtras, mod/Code/Core.lua',
+  ],
+  [
+    placers.join(' ') === 'BaseRoverBuilding RocketBuildingBase',
+    `the buildings that delete themselves in their GameInit are now ${placers.join(', ')}: ` +
+      'what a site sets is lost with one Places does not know, mod/Code/Core.lua',
+  ],
+  [
+    flat(body(rocket, 'UniversalRocketBase:AddToCityLabels')).replace(/^[^)]*\) /, '') ===
+      'self.city:AddToLabel("AllRockets", self) ' +
+        'self.city:AddToLabel("UniversalRocketBase", self) ' +
+        'self.city:AddToLabel(self.RocketType, self)',
+    'a rocket joins other labels (UniversalRocketBase:AddToCityLabels): copy them into Labels, ' +
+      'mod/Code/Core.lua',
+  ],
+  [
+    [
+      ...new Set(
+        body('Lua/Buildings/Building.lua', 'Building:ApplyCopyParams').match(/params\.\w+/g),
+      ),
+    ].join(' ') === 'params.priority params.name',
+    'the game applies other keys of a copy to any building (Building:ApplyCopyParams): check ' +
+      'that a rocket takes them too, ApplyExtras, mod/Code/Core.lua',
+  ],
+  [
+    ['self.landed = true', 'self.accept_requester_connects = true', 'self:ConnectTaskRequesters()']
+      .every(line => body(rocket, 'UniversalRocketBase:StartDroneControl').includes(line)) &&
+      body('Lua/Buildings/DroneControl.lua', 'DroneControl:SetWorkRadius')
+        .includes('if radius == self.work_radius then return end'),
+    'a rocket connects to what is in its range in another way (StartDroneControl, ' +
+      'SetWorkRadius): check how UIWorkRadius applies, mod/Code/Settings.lua',
+  ],
+  [
+    body(rocket, 'UniversalRocketBase:IsRocketLanded').includes('command == "CmdWaitOrder"'),
+    'a rocket waiting for orders no longer counts as landed (IsRocketLanded): check the command ' +
+      'RefuelRow gives the site, mod/Code/Rows.lua',
+  ],
+  [
+    body(rocket, 'UniversalRocketBase:SetFlightData').includes('self.refuel_disabled = false') &&
+      flat(body(rocket, 'UniversalRocketBase:GetFuelResourceRequest')).includes(
+        'if not self.arrival_loc then return self:IsPlayerControlled() and not ' +
+          'self:IsSpecialAutomode() and amount or 0 end',
+      ),
+    'a rocket with no destination no longer takes fuel by itself, or keeps refusing it once it ' +
+      'has one: check whether refuel_disabled is still worth a row, mod/Code/Settings.lua',
+  ],
+  [
+    file('Lua/XDef/ipBuilding.generated.lua').includes(
+      'IsKindOfClasses(context, "StorageDepot", "MechanizedDepot", "Elevator") and not ' +
+        'IsKindOf(context, "UniversalRocketBase")',
+    ),
+    "the panel shows Shuttle Access on other buildings (ToggleLRTService's button in " +
+      'ipBuilding): check class and except on user_include_in_lrt, mod/Code/Settings.lua',
   ],
   [
     !sectionStorageRow.includes('OnAltActivate'),

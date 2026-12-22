@@ -643,6 +643,8 @@ local COPIES = {
   StorageMetals = true,
   WasteRockDumpBig = true,
   RCRoverBuilding = false,
+  UniversalLanderRocketBuilding = false,
+  UniversalRocketBuilding = false,
 }
 local unlocked = g_UnlockedMenuAfterLanding
 g_UnlockedMenuAfterLanding = true

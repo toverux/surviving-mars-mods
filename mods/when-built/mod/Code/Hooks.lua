@@ -5,6 +5,24 @@ local M = WhenBuilt
 local Matches, View, Params, Get, JoinsBuilt = M.Matches, M.View, M.Params, M.Get, M.JoinsBuilt
 local ApplyExtras, GatherSettings = M.ApplyExtras, M.GatherSettings
 
+-- The settings in the order the panel of class shows their rows: SETTINGS', but for a rocket.
+local function RowOrder(class)
+  if not IsKindOf(class, "UniversalRocketBase") then
+    return M.SETTINGS
+  end
+
+  local order = {}
+
+  for _, key in ipairs(M.ROCKET_ROWS) do
+    order[#order + 1] = M.SETTINGS_BY_KEY[key]
+  end
+  for _, setting in ipairs(M.SETTINGS) do
+    table.insert_unique(order, setting)
+  end
+
+  return order
+end
+
 -- As the finished building's panel shows them: the buttons of its strip, then the sections under
 -- it.
 local function AddSections(window, site)
@@ -52,7 +70,7 @@ local function AddSections(window, site)
   local strip, joins = M.AddStrip(section, site), JoinsBuilt(site)
 
   for _, form in ipairs { "button", "row" } do
-    for _, setting in ipairs(M.SETTINGS) do
+    for _, setting in ipairs(form == "row" and RowOrder(class) or M.SETTINGS) do
       if setting[form] and (not joins or setting.whole) then
         AddControls(form == "button" and strip or window, setting, setting[form])
       end
@@ -548,7 +566,8 @@ end)
 -- A range preview (HexRange) asks for GetSelectionRadiusScale, which the game answers from the
 -- building class's defaults, on a site as on the construction cursor. The range stored for the
 -- building (copy_params: set on the site, or carried by a copy) is what it will show: these hooks
--- answer with it, and leave the game's answer where none is stored.
+-- answer with it. Where none is stored they leave the game's answer, but on a rocket's site, which
+-- has none (RocketRange).
 local function StoredRange(value_of)
   for _, setting in ipairs(M.SETTINGS) do
     local value = setting.range and value_of(setting.key)
@@ -558,10 +577,22 @@ local function StoredRange(value_of)
   end
 end
 
+-- The range of the rocket a site becomes, or nil for any other site.
+local function RocketRange(site)
+  if not M.SETTINGS_BY_KEY.UIWorkRadius then
+    return
+  end
+
+  local view, class = View(site)
+
+  return view and IsKindOf(class, "UniversalRocketBase") and class.GetSelectionRadiusScale(view)
+    or nil
+end
+
 M.Hook("ConstructionSite", "GetSelectionRadiusScale", "SiteRadius", function(site)
   return StoredRange(function(key)
     return Get(site, key)
-  end)
+  end) or RocketRange(site)
 end, function(original, hook)
   return function(site, ...)
     local ok, range = M.Guard("range preview", hook, site)
@@ -570,6 +601,17 @@ end, function(original, hook)
     end
 
     return original(site, ...)
+  end
+end)
+
+-- Selecting a site previews its building's range, but not a rocket's: ShowObjHexRange asks the
+-- placer's class for the range, which has none. This shows it as that function would, and the game
+-- hides it with the selection.
+OnMsg.SelectedObjChange = M.Guarded("rocket range", function(obj)
+  if IsKindOf(obj, "ConstructionSite") and RocketRange(obj) then
+    local bind = "GetSelectionRadiusScale"
+
+    ShowHexRange(obj, bind, { bind_func = bind, anchor = obj, sources = { obj }, style = "auto" })
   end
 end)
 

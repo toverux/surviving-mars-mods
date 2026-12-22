@@ -6,7 +6,7 @@
 -- the game's own ApplyCopyParams. Spires go inside the first dome (their GameInit needs it).
 -- The site's Work Shifts title and shift rollovers are compared with those of the building's own
 -- infopanel, and again with a colonist, a Robots, and a closed shift, under each law their texts
--- read.
+-- read. The sites of placers are rocket.lua's: the building they complete into deletes itself.
 -- A setting's per-resource getters (answers) are compared on every resource the building has a
 -- request for, which a station's desired amount, read from them, proves too.
 

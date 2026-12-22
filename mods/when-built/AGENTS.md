@@ -7,6 +7,7 @@ Bare paths in this file start from `mods/when-built/`.
 ## Glossary
 
 - **Site**: a construction site.
+- **Placer**: a building that only places what the player builds, a rocket or a rover, and deletes itself. A rocket's site is read as the rocket, and completion applies the settings to what was placed (`Places`, `Core.lua`).
 - **Setting**: a `SETTINGS` entry (`mod/Code/Settings.lua`, whose header documents the fields).
 - **Control**: what a setting's clicks, Set for all and hints do on a site, whatever window shows it.
 - **Strip**: the hex buttons at the top of a building's panel; its **sections** are listed under it. The mod's **header** has a strip of its own.
@@ -18,7 +19,7 @@ Bare paths in this file start from `mods/when-built/`.
 Every file of `mod/Code/`, `smoke/` and `checks/` opens with a header saying what it holds.
 
 - `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Controls.lua`, `Header.lua` (strip buttons), `Rows.lua` (sections), `TraitsFilter.lua`, `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
-- `smoke/`: every step finds controls through `WhenBuiltPanel` (`controls.lua`). A setting's case goes in `place.lua`, its place on the panel in `ORDERS` (`panels.lua`), an error path in `faults.lua`; `defaults.lua` covers every untouched site by itself.
+- `smoke/`: every step finds controls through `WhenBuiltPanel` (`controls.lua`). A setting's case goes in `place.lua`, its place on the panel in `ORDERS` (`panels.lua`), an error path in `faults.lua`; `defaults.lua` covers every untouched site by itself but a placer's, which is `rocket.lua`'s.
 - `checks/`: `buttons.txt` lists the game button actions left out, with the reason. To see `order.ts` or `pins.ts` fail, edit the rule in a copy of `ModTools/Src` under a fake `HOME`; for `strip.ts`, a pack of edited sprites in its `Packs/`.
 
 ## Commits

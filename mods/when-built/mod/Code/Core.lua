@@ -45,7 +45,25 @@ local function BuildingClass(id, template)
   return g_Classes[class]
 end
 
+-- A placer is a building that only places what the player builds: once complete, a rocket's or a
+-- rover's puts the real one on a spot of its model, then deletes itself (GameInit of
+-- RocketBuildingBase and of BaseRoverBuilding, the first built from the second).
+-- Returns the class name of what obj, a building or its class, places, and that spot, or nil.
+local function Places(obj)
+  if IsKindOf(obj, "RocketBuildingBase") then
+    local ok, name = M.Guard("placer (" .. obj.class .. ")", obj.GetConstructionRocketEntity, obj)
+
+    return ok and name or nil, "Rocket"
+  end
+
+  if IsKindOf(obj, "BaseRoverBuilding") and obj.rover_class then
+    return obj.rover_class, "Rover"
+  end
+end
+
 -- The class and template of the building a site completes into; nil for a site Template leaves out.
+-- A placer's site is read as the building it places. A rover is none, and has no template: its site
+-- is read as the placer.
 -- A switch or valve's site turns the cable or pipe under it into one, which is no Building: its
 -- template's class only stands for it in the build menu.
 local function SiteClass(site)
@@ -63,7 +81,14 @@ local function SiteClass(site)
     return g_Classes[element.class], template
   end
 
-  return BuildingClass(site.building_class, template), template
+  local class = BuildingClass(site.building_class, template)
+  local placed = Places(class)
+  local real = placed and BuildingTemplates[placed]
+  if real then
+    return BuildingClass(placed, real), real
+  end
+
+  return class, template
 end
 
 -- A construction group's sites complete together. Freight station lines merge into one building
@@ -247,6 +272,12 @@ local function Labels(view, class)
       labels[#labels + 1] = label
     end,
   }
+
+  -- UniversalRocketBase:AddToCityLabels, not called: every class's is combined into it, and
+  -- Building's tells the whole game of a new building.
+  if IsKindOf(class, "UniversalRocketBase") then
+    table.iappend(labels, { "AllRockets", "UniversalRocketBase", view.RocketType })
+  end
 
   local default_label = view.default_label
   if default_label and default_label ~= class.class then
@@ -640,21 +671,67 @@ end
 -- uplink target completing meanwhile hands them its new handle (FollowUplink, Hooks.lua).
 local applying = setmetatable({}, { __mode = "k" })
 
+local function ApplyToWhole(bld, params)
+  if not IsValid(bld) then
+    return
+  end
+
+  local whole = SelectionPropagate(bld)
+  if whole == bld then
+    ApplySettings(bld, params)
+  elseif IsKindOf(whole, "Building") then
+    ApplySettings(whole, params, true)
+  end
+end
+
+-- For a placer just completed, the class name of what it places, and a function answering that
+-- object once placed, or nil where nothing new of that class is on its spot. Nil for any other
+-- building.
+local function PlacedBy(bld)
+  local name, spot = Places(bld)
+  if not name then
+    return
+  end
+
+  local map, pos = bld:GetMap(), bld:GetSpotPos(bld:GetSpotBeginIndex(spot))
+  local before = map:MapGet(pos, guim, name)
+
+  local function Find()
+    return table.subtraction(map:MapGet(pos, guim, name), before)[1]
+  end
+
+  return name, Find
+end
+
 local function ApplyExtras(bld, params)
+  local context, class = "apply (" .. bld.class .. ")", bld.class
+  local name, find = PlacedBy(bld)
+
   applying[bld] = params
 
-  AfterGameInit(bld, "apply (" .. bld.class .. ")", function()
+  AfterGameInit(bld, context, function()
     applying[bld] = nil
-    if not IsValid(bld) then
+
+    if not name then
+      ApplyToWhole(bld, params)
       return
     end
 
-    local whole = SelectionPropagate(bld)
-    if whole == bld then
-      ApplySettings(bld, params)
-    elseif IsKindOf(whole, "Building") then
-      ApplySettings(whole, params, true)
+    local placed = find()
+    if not placed then
+      M.Log("%s built: no %s where it places one, settings not applied", class, name)
+      return
     end
+
+    AfterGameInit(placed, context, function()
+      -- The game applied its own keys to the placer. Of them a rocket shows the priority, which
+      -- Building applies; its depot part would only reset the storage modes of its cargo requests.
+      if IsValid(placed) and IsKindOf(placed, "Building") then
+        Building.ApplyCopyParams(placed, params)
+      end
+
+      ApplyToWhole(placed, params)
+    end)
   end)
 end
 

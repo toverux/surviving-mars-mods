@@ -40,10 +40,12 @@ ToggleInteraction: rover mode
 ToggleReassignAllInteractionMode: rover mode
 ToggleReassignInteractionMode: rover mode
 ToggleSiegeMode: rover mode
-UIBlast: rocket action; rockets build without a site panel
+UIBlast: sets off a blast mining site, not a setting
 UICancelFlight: rocket action
 UIEditPayload: rocket and space elevator payload order, not a setting
 UILaunch: rocket action
-UIToggleAutoMode: rocket auto mode; rockets build without a site panel
+UIToggleAutoMode: rocket auto mode, offered once the landed rocket has a destination
+# The Automatic take-off row of a rocket is no button, and is left out too: it acts only on a trip
+# to Earth, once its cargo is loaded.
 UIOpenTouristOverview: opens a dialog
 OpenFilterTraits: covered by the traits_filter setting, drawn by TraitsFilterButton (mod/Code/Header.lua)

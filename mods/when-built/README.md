@@ -47,7 +47,7 @@ Almost everything you can set on the finished building.
 - **Work, housing and training:** shifts, worker, trainee and residence slots, Heavy Workload, specialists or tourists only, school and sanatorium traits, university specialization.
 - **Domes and habitats:** traits filter, births, immigration, work and services in connected domes.
 - **Production:** crops, ranch animals, vegetation, recipes, building ranges, Stirling generators.
-- **Storage and transport:** depots and stations, drone hubs and their extenders, shuttles, trade pads.
+- **Storage and transport:** depots and stations, drone hubs and their extenders, rockets, shuttles, trade pads.
 - **Cables and pipes:** power switches and pipe valves.
 
 Something missing? Please report it!

@@ -8,10 +8,11 @@
 // The panel of a dumping site, ipWasteRockSite, holds one of each, so no order to compare.
 // That of a switch or valve, ipSwitch, is walked for its button alone: it shares none with
 // ipBuilding.
+// A rocket's panel has an order of its own, compared with ROCKET_ROWS.
 // Prints PASS, or FAIL with what to change. Exit 1 on FAIL. Needs no running game.
 
 import { body, file, isKind, xdefs } from '../../../tools/game-source.ts';
-import { entries, SETTINGS_FILE } from './lib/settings.ts';
+import { entries, SETTINGS_FILE, settingsSource } from './lib/settings.ts';
 
 type Kind = 'strip' | 'section';
 
@@ -227,6 +228,34 @@ for (const kind of ['strip', 'section'] as const) {
   }
 
   counts.push(`${new Set(placed.map(({ key }) => key)).size} ${kind} settings`);
+}
+
+// A rocket's own class creates the sections of its settings in an order of its own, which the site
+// of a rocket follows (ROCKET_ROWS).
+const ROCKET = 'customUniversalRocket';
+const rocketControls = controls.filter(({ custom }) => custom === ROCKET);
+const rocketRows = [
+  ...(settingsSource.match(/M\.ROCKET_ROWS = \{([^}]*)\}/)?.[1] ?? '').matchAll(/"(\w+)"/g),
+].map(match => match[1]!);
+
+const rocketPlaces = rocketRows.map(key => {
+  const setting = settings.find(entry => entry.key === key);
+
+  return rocketControls.findIndex(
+    ({ classes, text }) =>
+      setting?.section.some(name => classes.includes(name)) &&
+      (!setting.section.includes(ROCKET) || text.includes(setting.toggle ?? '')),
+  );
+});
+
+if (
+  rocketRows.length === 0 ||
+  rocketPlaces.some((at, i) => at < 0 || (i > 0 && at <= rocketPlaces[i - 1]!))
+) {
+  failures.push(
+    `a rocket's panel (${ROCKET}) no longer creates the sections of ${rocketRows.join(', ')} in ` +
+      `this order: reorder ROCKET_ROWS, ${SETTINGS_FILE}`,
+  );
 }
 
 if (failures.length > 0) {

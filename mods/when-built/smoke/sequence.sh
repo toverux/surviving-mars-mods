@@ -37,6 +37,11 @@ sleep 2
 step switch
 sleep 2
 step switch
+step rocket
+sleep 2
+step rocket
+sleep 2
+step rocket
 step panels
 step gamepad
 step broadcast

@@ -14,7 +14,9 @@ interface Entry {
 /** The table's file, from the mod's folder. */
 export const SETTINGS_FILE = 'mod/Code/Settings.lua';
 
-export const entries: Entry[] = readFileSync(join(import.meta.dir, '../..', SETTINGS_FILE), 'utf8')
+export const settingsSource = readFileSync(join(import.meta.dir, '../..', SETTINGS_FILE), 'utf8');
+
+export const entries: Entry[] = settingsSource
   .split(/\bkey = "/)
   .slice(1)
   .map(text => ({

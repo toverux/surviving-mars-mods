@@ -12,6 +12,7 @@ Sites placed unbuilt, at positions the check finds them by, each with what the s
 - Leave out the cases with an `after`, which acts on a built building.
 - The extender case's `before` builds its hub: at completion, set its `LINKED["uplink.handle"]` from the site's `copy_params.uplink_handle`.
 - A release with the switch setting (`switched_state`): `place.lua` has no case for it, a switch's site standing on a cable or pipe. Place the lines and sites of `smoke/switch.lua`'s first two runs, and set one site of each kind to split.
+- A release with the Refuel setting (`refuel_disabled`): `place.lua` has no case for the rockets, whose site completes into a placer. Place the lander and rover sites of `smoke/rocket.lua`'s first run, with its settings.
 - A release before the `Smr` rename names the dev depot `WhenBuiltDevDepot`: place `SmrDevDepot`.
 
 From a release with the uplink setting, also these, under the play harness, around one Drone Hub site as their target, with `SmrPlay.End()` before the save:
@@ -26,12 +27,14 @@ From a release with the uplink setting, also these, under the play harness, arou
 1. Complete the sites, the uplink ones in this order: linked and link mode, the target, then the ruin's `Rebuild()` site.
 2. Run `smoke/check.lua` twice, the buildings then their copies: both PASS.
 3. Each switch site set to split completes into a switch with `switched_state` true, the others connected.
-4. Once `SmrPlay.Begin()` has run game time, the linked, waiting and rebuilt extenders are linked to the target's building, every `uplink_handle` cleared, and the link-mode site's extender is unlinked.
-5. Selecting the site saved in link mode starts no link mode, and its `interaction_mode` reads false.
+4. The lander's site completes into a rocket with its priority, service area, Refuel off and its upgrade under construction, and the notification names it and the rover.
+5. Once `SmrPlay.Begin()` has run game time, the linked, waiting and rebuilt extenders are linked to the target's building, every `uplink_handle` cleared, and the link-mode site's extender is unlinked.
+6. Selecting the site saved in link mode starts no link mode, and its `interaction_mode` reads false.
 
 ## Without the mod
 
 - Every site completes, the ruin's `Rebuild()` site too, each building holding only what the game copies itself (`ApplyCopyParams`).
 - Every switch completes connected.
+- The lander's site completes into a rocket with the game's defaults: the game copies onto the placer alone.
 - Every extender completes unlinked, with the game's "not connected to an Uplink" warning. The waiting one keeps its `uplink_handle`, which the game never reads, and links by hand (`SetUplink`) as a fresh one does.
 - Selecting the site saved in link mode starts no link mode.

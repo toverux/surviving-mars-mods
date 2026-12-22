@@ -1216,6 +1216,33 @@ local function TradeAmountSection(window, site, view, class, setting)
   section:OnContextUpdate(site)
 end
 
+-- As a landed rocket's Refuel row (customUniversalRocket), drawn by the rocket's own update on the
+-- site's rocket as it stands once built: landed, with no destination and no fuel. The update writes
+-- the row's hints too.
+local function RefuelRow(window, site, view, class, setting)
+  local control = CycleControl(site, setting, {
+    hint = function(_, row)
+      return row.RolloverHint
+    end,
+    hint_gamepad = function(_, row)
+      return row.RolloverHintGamepad
+    end,
+  })
+
+  control.alt = false -- The game's row takes no right click.
+
+  AddRow(window, control, {
+    update = function(self, view)
+      local landed = setmetatable({
+        working = true,
+        command = "CmdWaitOrder",
+      }, { __index = view })
+
+      landed:UIUpdateRefuelRow(self)
+    end,
+  })
+end
+
 local function Queued(view, id)
   local queued = view.queued_upgrades
   return queued and queued[id] or false
@@ -1304,4 +1331,5 @@ M.SpecializationRow = SpecializationRow
 M.ExportRows = ExportRows
 M.ImportRow = ImportRow
 M.TradeAmountSection = TradeAmountSection
+M.RefuelRow = RefuelRow
 M.UpgradeRows = UpgradeRows

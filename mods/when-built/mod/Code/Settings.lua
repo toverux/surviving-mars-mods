@@ -1,7 +1,7 @@
 -- When Built: the settings, one entry per copy_params key, in the order the game's building panel
 -- (ipBuilding) creates their controls, which orders its strip's buttons and its sections alike.
 -- checks/order.ts pins it. A site's panel shows the strip buttons first, then the rows, both in
--- this order; the building takes the settings in this order.
+-- this order, but for a rocket's rows (ROCKET_ROWS); the building takes the settings in this order.
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
 --   class     the buildings that have it (default: every one); except, the classes among them that
 --             do not; when(view, class) narrows it.
@@ -55,6 +55,10 @@
 -- failing the file.
 
 local M = WhenBuilt
+
+-- The settings a rocket's panel shows as rows, top to bottom: customUniversalRocket creates them
+-- all, in an order of its own. checks/order.ts pins it.
+M.ROCKET_ROWS = { "refuel_disabled", "UIWorkRadius", "queued_upgrades" }
 
 local function Settings()
   local PRIORITIES, BIRTH_POLICIES = {}, {}
@@ -333,7 +337,18 @@ local function Settings()
           return view.service_area_max
         end
       end,
-      set = "SetUIWorkRadius",
+      needs = { "SetUIWorkRadius" },
+      apply = function(bld, value)
+        -- A rocket connects to what is in range as it lands, its door open (StartDroneControl).
+        -- The setter's reconnect, sooner, would find nothing and keep it from connecting then: with
+        -- the range already in place, the setter does none.
+        local landing = IsKindOf(bld, "UniversalRocketBase") and not bld.landed
+        if landing and type(value) == "number" then
+          bld.work_radius = value
+        end
+
+        bld:SetUIWorkRadius(value)
+      end,
       gather = function(bld)
         return bld.work_radius
       end,
@@ -727,6 +742,26 @@ local function Settings()
         text = T(11499), -- Transport Mode rollover, with its status
         hint = T(11501), -- <left_click> Toggle Transport Mode
         hint_gamepad = T(11502), -- <ButtonA> Toggle Transport Mode
+      },
+    },
+    -- Whether a landed rocket refuses fuel, which a new one takes right away, with no destination.
+    -- The game allows fuel again as the rocket gets one.
+    {
+      key = "refuel_disabled",
+      class = "UniversalRocketBase",
+      section = "customUniversalRocket",
+      row = M.RefuelRow,
+      broadcast = false,
+      toggle = "ToggleRefuel",
+      when = function(view)
+        return view:IsPlayerControlled()
+      end,
+      needs = {
+        "UIUpdateRefuelRow",
+        "IsPlayerControlled",
+        "IsRocketLanded",
+        "GetFuelResourceRequest",
+        "GetFuelResourceStored",
       },
     },
     {
@@ -1228,6 +1263,7 @@ local function Settings()
     {
       key = "user_include_in_lrt",
       class = { "StorageDepot", "MechanizedDepot", "Elevator" },
+      except = "UniversalRocketBase", -- A depot by its class, whose panel has no such button.
       strip = "ipBuilding",
       button = M.ToggleButton,
       set = "SetLRTService",

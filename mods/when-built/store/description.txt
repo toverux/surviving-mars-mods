@@ -21,7 +21,7 @@ Almost everything you can set on the finished building.
 - <style ModManagerDetailsBold>Work, housing and training:</style> shifts, worker, trainee and residence slots, Heavy Workload, specialists or tourists only, school and sanatorium traits, university specialization.
 - <style ModManagerDetailsBold>Domes and habitats:</style> traits filter, births, immigration, work and services in connected domes.
 - <style ModManagerDetailsBold>Production:</style> crops, ranch animals, vegetation, recipes, building ranges, Stirling generators.
-- <style ModManagerDetailsBold>Storage and transport:</style> depots and stations, drone hubs and their extenders, shuttles, trade pads.
+- <style ModManagerDetailsBold>Storage and transport:</style> depots and stations, drone hubs and their extenders, rockets, shuttles, trade pads.
 - <style ModManagerDetailsBold>Cables and pipes:</style> power switches and pipe valves.
 
 Something missing? Please report it!
