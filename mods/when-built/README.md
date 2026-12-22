@@ -29,7 +29,7 @@ I actually found that it reduces my stress! Being able to properly set up many b
 
 ## How it works
 
-Select a construction site. Its panel has a When Built section with the same rows as the finished building's panel. Change them like you would on the building. The default values are the game's.
+Select a construction site and change its settings under When Built, like you would on the finished building. The default values are the game's.
 
 Ctrl+click does what you expect: it sets the value on every construction site of the same building (not already built ones).
 
@@ -42,7 +42,7 @@ Ctrl+click does what you expect: it sets the value on every construction site of
 
 ## What you can set
 
-Almost everything you can set on the finished building. Each site shows only the rows its building has.
+Almost everything you can set on the finished building.
 
 - **Every building:** priority, on/off, upgrades to start once it's built.
 - **Work and housing:** shifts (Robots too, with Machine Utopia), worker slots, Heavy Workload, specialists or tourists only, residence slots.
@@ -60,9 +60,9 @@ These still have to wait for the finished building. They will be covered in futu
 
 ## Compatibility with other mods
 
-Modded buildings based on the game's building types get their rows too, upgrades included.
+Modded buildings based on the game's building types work too, upgrades included.
 
-For other cases, When Built might not show the mod's rows.
+In other cases, settings added by a mod might not show up.
 If you use a mod that When Built does not support properly, please make a feature request!
 In any case, When Built should never interfere with other mods.
 

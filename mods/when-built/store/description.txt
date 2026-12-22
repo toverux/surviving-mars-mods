@@ -5,7 +5,7 @@ Copy (Ctrl+C) carries those settings too, even when you copy a construction site
 I actually found that it reduces my stress! Being able to properly set up many buildings in advance and not having to constantly go back and forth and try to keep what’s being built in my working memory greatly increases my focus and peace of mind.
 
 <style ModManagerHeading2>How it works</style>
-Select a construction site. Its panel has a When Built section with the same rows as the finished building’s panel. Change them like you would on the building. The default values are the game’s.
+Select a construction site and change its settings under When Built, like you would on the finished building. The default values are the game’s.
 
 Ctrl+click does what you expect: it sets the value on every construction site of the same building (not already built ones).
 
@@ -16,7 +16,7 @@ Ctrl+click does what you expect: it sets the value on every construction site of
 - You can copy the construction site of a depot or a dumping site, which the game only allows once it’s built.
 
 <style ModManagerHeading2>What you can set</style>
-Almost everything you can set on the finished building. Each site shows only the rows its building has.
+Almost everything you can set on the finished building.
 
 - <style ModManagerDetailsBold>Every building:</style> priority, on/off, upgrades to start once it’s built.
 - <style ModManagerDetailsBold>Work and housing:</style> shifts (Robots too, with Machine Utopia), worker slots, Heavy Workload, specialists or tourists only, residence slots.
@@ -32,9 +32,9 @@ These still have to wait for the finished building. They will be covered in futu
 - <style ModManagerDetailsBold>Orders:</style> trade pads, drones, rovers.
 
 <style ModManagerHeading2>Compatibility with other mods</style>
-Modded buildings based on the game’s building types get their rows too, upgrades included.
+Modded buildings based on the game’s building types work too, upgrades included.
 
-For other cases, When Built might not show the mod’s rows.
+In other cases, settings added by a mod might not show up.
 If you use a mod that When Built does not support properly, please make a feature request!
 In any case, When Built should never interfere with other mods.
 

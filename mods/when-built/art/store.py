@@ -188,8 +188,9 @@ def preview():
 
 def steam_preview():
   """Square, for Steam Workshop, which fits the preview into a square tile a few hundred pixels
-    wide: a large title and tagline, and the When Built section's first rows at over twice their
-    size in game. dev/release.lua uploads it to Steam in place of the 16:9 preview."""
+    wide: a large title and tagline, and the When Built header, its strip, and the first row under
+    them at over twice their size in game. dev/release.lua uploads it to Steam in place of the 16:9
+    preview."""
   c = background('dome-night-2', (1080, 1080), .3)
   shade(c, (0, 0, 1080, 1080), 225, 60, horizontal=False)
 
@@ -202,9 +203,12 @@ def steam_preview():
   for i, l in enumerate(lines):
     text(c, (66, 300 + i * round(size * 1.15)), l, font(size))
 
-  # The cut's rows from the When Built header to Turn On/Off, in its own pixels.
+  # The cut's rows from the When Built header to the first row under its strip, in the cut's own
+  # pixels. The header's icon rises above its bar: right of the icon, what shows there belongs to
+  # the section above, and goes.
   p = cut('panel-site')
-  p = p.crop((0, 455, p.width, 778))
+  p = p.crop((0, 450, p.width, 771))
+  p.paste((0, 0, 0, 0), (118, 0, p.width, 4))
   p = p.crop(p.getbbox())
   p = p.resize((960, round(p.height * 960 / p.width)), Image.LANCZOS)
   place(c, p, (60, 1080 - 56 - p.height))
@@ -260,9 +264,11 @@ def four_panels():
   c = background('dome-night-1', (1920, 1080))
   shade(c, (0, 0, 1920, 1080), 120, 120)
 
-  panels = [ui(cut('panel-' + n))
-       for n in ('MartianUniversity', 'HydroponicFarm', 'SmartApartmentsCCP1',
-            'FreightStation')]
+  # All four at one size, as large as the tallest fits between y 70 and the caption's shade.
+  names = ('MartianUniversity', 'HydroponicFarm', 'SmartApartmentsCCP1', 'FreightStation')
+  tallest = max(ui(cut('panel-' + n)).height for n in names)
+  scale = min(1.08, (910 - 70 - 12) / tallest)
+  panels = [ui(cut('panel-' + n), scale) for n in names]
   gap = (1920 - sum(p.width for p in panels)) // 5
   x = gap
   for p in panels:

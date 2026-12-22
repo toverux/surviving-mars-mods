@@ -128,8 +128,6 @@ function A.Setup2()
   local unbuilt = dome_site(site)
   local params = WhenBuilt.Params(unbuilt)
   params.notify, params.priority = true, 3
-  params.traits_filter =
-    { Enthusiast = TraitFilterState.Positive, Coward = TraitFilterState.Negative }
   A.unbuilt = unbuilt.handle
   SetGameSpeed("pause")
 end
