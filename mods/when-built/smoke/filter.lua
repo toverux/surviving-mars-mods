@@ -1,6 +1,6 @@
--- The dome traits filter on a site (tools/game.sh smoke): its button opens the game's DomeTraits
--- dialog on the site. Three Dome sites, quarantined, a Micro-G Habitat site, which joins the Dome
--- sites' label, and a built Dome:
+-- The traits filter on a Dome's or a Habitat's site (tools/game.sh smoke): its button opens the
+-- game's DomeTraits dialog on the site. Three Dome sites and a Micro-G Habitat site, quarantined, a
+-- Passage Hub site, which has no filter but joins their label, and a built Dome:
 --   dialog    the button opens the dialog on the site, without PREVIOUS/NEXT DOME (a built Dome's
 --             has them), every colonist count at 0; while it is open the site carries traits_filter
 --             and labels and nothing else new; opening lifts the quarantine on the clicked site
@@ -23,8 +23,11 @@
 --             on the clicked site only; its APPLY is greyed with identical filters, enabled with
 --             differing ones (a trait's state alone included) and no edit, and greyed once
 --             applied; CLOSE asks only about an edit not applied; APPLY on the main page and on a
---             category page sets the filter it makes on every Dome site, never on the Micro-G
---             Habitat site or the built Dome. A plain dialog keeps the game's APPLY and its rule.
+--             category page sets the filter it makes on every Dome site and on the Micro-G Habitat
+--             site, never on the Passage Hub site or the built Dome. A plain dialog keeps the
+--             game's APPLY and its rule.
+--   habitat   the Micro-G Habitat site's button opens the same dialog on it, lifting its
+--             quarantine; set for all from there, APPLY reaches the Dome sites.
 
 local M = WhenBuilt
 local Positive, Negative = TraitFilterState.Positive, TraitFilterState.Negative
@@ -163,9 +166,7 @@ local function Stored(site)
   return M.Get(site, "traits_filter") or empty_table
 end
 
-local function Same(a, b)
-  return table.is_subset(a, b) and table.is_subset(b, a)
-end
+local Same = table.equal_values
 
 -- The header as the dialog draws it.
 local function Header(dlg)
@@ -200,12 +201,27 @@ local site = PlaceConstructionSite(UICity, "DomeMedium", point(200000, 760000), 
 local other = PlaceConstructionSite(UICity, "DomeMedium", point(350000, 760000), 0)
 local third = PlaceConstructionSite(UICity, "DomeBasic", point(350000, 860000), 0)
 local micro = PlaceConstructionSite(UICity, "MicroGHabitat", point(200000, 860000), 0)
-for _, obj in ipairs { site, other, third } do
+local hub = PlaceConstructionSite(UICity, "PassageHub", point(500000, 860000), 0)
+for _, obj in ipairs { site, other, third, micro } do
   M.Params(obj).accept_colonists = false
 end
 
 local dome = PlaceConstructionSite(UICity, "DomeBasic", point(500000, 760000), 0):Complete(true)
 Sleep(1000) -- Game time: the built Dome joins Community in its GameInit.
+
+-- Expects a set for all's APPLY to have left filter on every site it reaches, and nothing else.
+local function ExpectApplied(filter, what)
+  local reached = { ["Medium Dome"] = other, ["Basic Dome"] = third, Habitat = micro }
+
+  for name, obj in sorted_pairs(reached) do
+    Expect(
+      Same(Stored(obj), filter),
+      what .. " left the " .. name .. " site at " .. Show(Stored(obj))
+    )
+  end
+  Expect(next(Stored(hub)) == nil, what .. " reached the Passage Hub site")
+  Expect(next(dome.traits_filter) == nil, what .. " reached the built Dome")
+end
 
 -- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed: a keystroke elsewhere on the
 -- machine can hold the real one.
@@ -387,11 +403,12 @@ local ok, err = pcall(function()
   -- clear, on the other site: a right click, then on an empty filter.
   local label = M.LabelSites(other, "DomeBuildings")
   Expect(
-    #label == 3
+    #label == 4
       and table.find(label, other)
       and table.find(label, third)
-      and table.find(label, micro),
-    "all: the Dome sites' label is not the two Dome sites and the Micro-G Habitat site"
+      and table.find(label, micro)
+      and table.find(label, hub),
+    "all: the label is not the two Dome sites, the Micro-G Habitat site, and the Passage Hub site"
   )
 
   M.Params(other).traits_filter = { Coward = Negative }
@@ -458,6 +475,7 @@ local ok, err = pcall(function()
   -- all: identical filters grey APPLY TO ALL SITES, and the plain dialog keeps the game's APPLY.
   M.Params(other).traits_filter = { Enthusiast = Positive }
   M.Params(third).traits_filter = { Enthusiast = Positive }
+  M.Params(micro).traits_filter = { Enthusiast = Positive }
   before = Fields(other)
   WhenBuiltPanel.Click(button, { ctrl = true })
   dlg = Dialog()
@@ -478,7 +496,7 @@ local ok, err = pcall(function()
 
   Expect(
     WaitFor(function()
-      return Header(dlg):find("Set for all Dome sites", 1, true)
+      return Header(dlg):find("Set for all Dome/Habitat sites", 1, true)
     end),
     "all: the header reads " .. Header(dlg)
   )
@@ -487,12 +505,17 @@ local ok, err = pcall(function()
     "all: APPLY does not read APPLY TO ALL SITES"
   )
   Expect(
-    M.Get(other, "accept_colonists") == true and M.Get(third, "accept_colonists") == false,
+    M.Get(other, "accept_colonists") == true
+      and M.Get(third, "accept_colonists") == false
+      and M.Get(micro, "accept_colonists") == false,
     "all: the quarantine lift is not on the clicked site alone"
   )
   Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled with identical filters")
   M.Params(third).traits_filter = { Enthusiast = Negative }
   Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed with a trait's state differing")
+  M.Params(third).traits_filter = { Enthusiast = Positive }
+  M.Params(micro).traits_filter = nil
+  Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed with the Habitat site's filter differing")
   CloseDialog("DomeTraits")
 
   M.Params(third).traits_filter = nil
@@ -519,13 +542,7 @@ local ok, err = pcall(function()
   WhenBuiltPanel.Click(button, { button = "Y" })
   dlg = Dialog()
   Action(dlg, "apply")
-  Expect(
-    Same(Stored(other), { Enthusiast = Positive })
-      and Same(Stored(third), { Enthusiast = Positive }),
-    "all: APPLY did not set the filter on every Dome site: " .. Show(Stored(third))
-  )
-  Expect(M.Get(micro, "traits_filter") == nil, "all: APPLY reached the Micro-G Habitat site")
-  Expect(next(dome.traits_filter) == nil, "all: APPLY reached the built Dome")
+  ExpectApplied({ Enthusiast = Positive }, "all: APPLY")
   Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled once applied")
 
   -- APPLY on a category page: the site's filter with that page's traits, an edit on another page
@@ -551,17 +568,7 @@ local ok, err = pcall(function()
   Action(dlg, "apply")
 
   local want = { Enthusiast = Positive, Coward = Negative }
-  Expect(
-    Same(Stored(other), want) and Same(Stored(third), want),
-    "all: a category page's APPLY did not set the filter it makes on every Dome site: "
-      .. Show(Stored(other))
-      .. " / "
-      .. Show(Stored(third))
-  )
-  Expect(
-    M.Get(micro, "traits_filter") == nil and next(dome.traits_filter) == nil,
-    "all: a category page's APPLY reached the Micro-G Habitat site or the built Dome"
-  )
+  ExpectApplied(want, "all: a category page's APPLY")
   Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled on a category page once applied")
   for _, obj in ipairs { other, third } do
     notes[#notes + 1] = string.format(
@@ -577,13 +584,42 @@ local ok, err = pcall(function()
   Expect(asked and closed, "all: CLOSE with an edit not applied did not ask, or stayed open")
   Expect(not Holds(other), "all: the site keeps the dialog's fields after CLOSE")
   window:delete()
+
+  -- habitat: the plain dialog, then the one to set for all.
+  for _, obj in ipairs { other, third } do
+    M.Params(obj).traits_filter = nil
+  end
+  M.Params(other).accept_colonists = false
+  window, button = Open(micro)
+  Expect(button, "habitat: no Filter by Traits button on a Micro-G Habitat site")
+
+  WhenBuiltPanel.Click(button)
+  dlg = Dialog()
+  Expect(dlg and dlg.context.dome == micro, "habitat: a click did not open the dialog on the site")
+  Expect(M.Get(micro, "accept_colonists") == true, "habitat: the quarantine did not lift")
+  CloseDialog("DomeTraits")
+  Expect(not Holds(micro), "habitat: the site keeps the dialog's fields once closed")
+
+  WhenBuiltPanel.Click(button, { ctrl = true })
+  dlg = Dialog()
+  Expect(
+    WaitFor(function()
+      return Header(dlg):find("Set for all Dome/Habitat sites", 1, true)
+    end),
+    "habitat: the header reads " .. Header(dlg)
+  )
+  Action(dlg, "apply")
+  ExpectApplied(want, "habitat: APPLY")
+  Expect(M.Get(other, "accept_colonists") == false, "habitat: APPLY lifted a Dome's quarantine")
+  CloseDialog("DomeTraits")
+  window:delete()
 end)
 terminal.IsKeyPressed = pressed
 
 Expect(ok, "error: " .. tostring(err))
 CloseCommandCenter()
 CloseDialog("DomeTraits")
-for _, obj in pairs { site, other, third, micro, dome } do
+for _, obj in pairs { site, other, third, micro, hub, dome } do
   if IsValid(obj) then
     DoneObject(obj)
   end

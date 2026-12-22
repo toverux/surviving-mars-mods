@@ -100,10 +100,10 @@ local function GuardedText(context, fn)
   end
 end
 
--- A row drawn like the dome's own policy rows (sectionDome): setting.looks[value] = { icon, back,
--- title, color, text }, value being what setting.shows returns, or the setting's value;
--- setting.title and the look's text its rollover. A title or text may be a function of the View.
--- Under setting.overridden, the row has no hints.
+-- A row drawn like the policy rows of a Dome (sectionDome) or a Habitat (sectionMicroGHabitat):
+-- setting.looks[value] = { icon, back, title, color, text }, value being what setting.shows
+-- returns, or the setting's value; setting.title and the look's text its rollover. A title or text
+-- may be a function of the View and the class. Under setting.overridden, the row has no hints.
 local function PolicyRow(window, site, view, class, setting)
   local control = CycleControl(site, setting, {
     hint = function(view)
@@ -122,10 +122,10 @@ local function PolicyRow(window, site, view, class, setting)
       local look = setting.looks[value]
       self:SetIcon(SECTIONS .. look[1])
       self:SetIconBack(SECTIONS .. look[2])
-      self:SetTitle(Text(look[3], view))
+      self:SetTitle(Text(look[3], view, class))
       self:SetRolloverImageColor(look[4], true)
-      self:SetRolloverTitle(Text(setting.title, view))
-      self:SetRolloverText(Text(look[5], view))
+      self:SetRolloverTitle(Text(setting.title, view, class))
+      self:SetRolloverText(Text(look[5], view, class))
     end,
   })
 end

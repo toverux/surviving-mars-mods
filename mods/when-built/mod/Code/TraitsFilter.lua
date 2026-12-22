@@ -1,5 +1,5 @@
--- When Built: the dome's traits filter on its site: the game's own dialog (DomeTraits), opened with
--- the site as its dome, and the control that opens it.
+-- When Built: the traits filter of a Dome or a Habitat on its site: the game's own dialog
+-- (DomeTraits), opened with the site as its dome, and the control that opens it.
 
 local M = WhenBuilt
 local Matches, View, Params = M.Matches, M.View, M.Params
@@ -40,14 +40,14 @@ local function DropSelectHints(dlg)
 end
 
 -- Set for all: the dialog's object names its reach in the header, and its APPLY, which the site's
--- ApplyTraitsFilter makes on every Dome site (Hooks.lua), is enabled while it would change any Dome
--- site's filter, the clicked one's included, a trait's state included (the game's rule compares the
--- traits alone). CLOSE asks under the game's rule, an edit not applied.
+-- ApplyTraitsFilter makes on every Dome and Habitat site (Hooks.lua), is enabled while it would
+-- change any of their filters, the clicked site's included, a trait's state included (the game's
+-- rule compares the traits alone). CLOSE asks under the game's rule, an edit not applied.
 local function SetForAll(dlg, site)
   local context, setting = dlg.context, M.SETTINGS_BY_KEY.traits_filter
 
-  -- Whether a Dome site's filter differs from the one APPLY writes: on a category page, the site's
-  -- with that category's traits replaced (TraitsObject:ApplyDomeFilter).
+  -- Whether any site's filter differs from the one APPLY writes: on a category page, the clicked
+  -- site's with that category's traits replaced (TraitsObject:ApplyDomeFilter).
   local function Differs(self, category_id)
     local result = self.filter
     if category_id then
@@ -85,11 +85,11 @@ local function SetForAll(dlg, site)
   dlg:ActionsUpdated()
 
   context.WhenBuiltSetForAll = true
-  context.GetDomeName = function() -- As TraitsObject:GetDomeName, on the dome's display name.
+  context.GetDomeName = function() -- As TraitsObject:GetDomeName, on the name of what it reaches.
     return GetCargoSumTitle(T {
       594802000053,
       "Set for all <name> sites",
-      name = T(542298613180), -- Dome
+      name = setting.broadcast_name,
     })
   end
   context.CanApplyFilter = CanApplyToAll
@@ -105,7 +105,7 @@ end
 -- the site object, not in its settings. The site is the dialog's dome (DomeTraits:Open selects and
 -- frames it), holding for the dialog's life the dome fields the dialog reads: a copy of its filter
 -- and no colonists. The dialog's APPLY calls site:ApplyTraitsFilter (Hooks.lua); under broadcast,
--- it sets the filter on every Dome site (SetForAll).
+-- it sets the filter on every Dome and Habitat site (SetForAll).
 local function OpenTraitsFilter(site, broadcast)
   -- The camera the dialog's Close returns to: the one before any filter dialog opened.
   local camera = DomeTraitsCameraParams or { GetCamera() }
@@ -161,8 +161,8 @@ function OnMsg.DialogClose(dlg)
   end
 end
 
--- As the dome's Filter by Traits button (sectionDome): a click opens the game's dialog on the site,
--- a Ctrl+click opens it to set the filter on every Dome site. A right click, Ctrl held or not, and
+-- As the game's Filter by Traits button: a click opens the game's dialog on the site, a Ctrl+click
+-- opens it to set the filter on every Dome and Habitat site. A right click, Ctrl held or not, and
 -- the gamepad's X clear the clicked site's filter.
 local function TraitsFilterControl(site, setting)
   return M.NewControl(site, setting, {

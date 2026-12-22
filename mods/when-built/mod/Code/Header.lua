@@ -166,14 +166,15 @@ local function NotifyButton(strip, site, view, class, setting)
   end)
 end
 
--- As the dome's Filter by Traits button (sectionDome), its rollover ending with the count of traits
--- set, which the game's leaves to the dialog.
+-- As the Filter by Traits button of a Dome (sectionDome) or a Habitat (sectionMicroGHabitat), its
+-- rollover ending with the count of traits set, which the game's leaves to the dialog.
 local function TraitsFilterButton(strip, site, view, class, setting)
   AddButton(strip, M.TraitsFilterControl(site, setting), function(self, view)
     self:SetIcon(IPBUTTONS .. "colonists_accept.png")
     self:SetRolloverTitle(T(362)) -- Filter by Traits
     self:SetRolloverText(table.concat({
-      T(363), -- Filter by Traits rollover
+      -- Filter by Traits rollover, a Habitat's or a Dome's.
+      IsKindOf(class, "MicroGHabitatBase") and T(13561) or T(363),
       T {
         594802000056,
         "Traits set:<right><em><count></em>",

@@ -47,4 +47,4 @@ UILaunch: rocket action
 UIToggleAutoMode: rocket auto mode; rockets build without a site panel
 UIOpenTouristOverview: opens a dialog
 Switch: not covered yet: cable and pipe switch state (roadmap)
-OpenFilterTraits: covered on a Dome by the traits_filter setting; open on a Micro-G Habitat (#60)
+OpenFilterTraits: covered by the traits_filter setting, drawn by TraitsFilterButton (mod/Code/Header.lua)

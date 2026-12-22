@@ -2,7 +2,8 @@
 -- works as the game's own broadcast does: it edits each site of the building, without copying.
 -- Two Farm sites, a SecurityStation and a SecurityPostCCP1 site, two MachinePartsFactory sites, an
 -- ElectronicsFactory site, two School sites, two sites of each building whose strip has a button
--- the Farm's has not, and a MoholeMine and a MinistryEconomy site:
+-- the Farm's has not, a MoholeMine and a MinistryEconomy site, two Dome sites and a site of each
+-- Habitat:
 --   the strip  each button's click, right click, Ctrl+click, and the gamepad's A and Y step its
 --              setting on the clicked site, and on the other one too with Ctrl or Y held; its hints
 --              are the building's own and the mod's Set for all line, none on the two
@@ -27,6 +28,9 @@
 --              passenger station site; a plain click on the clicked site only; a copied removal
 --              (storage_modes) reads as Remove, and a Ctrl+click drops it on both train station
 --              sites.
+--   a policy   a Ctrl+click on a Dome site's Immigration, then on a Habitat site's, sets it on
+--              every Dome and Habitat site, its hint naming both; one on a Dome site's births sets
+--              the Dome sites alone, its hint naming them alone.
 
 local state = rawget(_G, "WhenBuiltBroadcast")
 if not state then
@@ -77,6 +81,10 @@ if not state then
     m2 = Place("MechanizedDepotConcrete", 220000, 720000),
     MoholeMine = Place("MoholeMine", 380000, 720000),
     MinistryEconomy = Place("MinistryEconomy", 300000, 720000),
+    dome1 = Place("DomeBasic", 150000, 800000),
+    dome2 = Place("DomeMicro", 250000, 800000),
+    micro = Place("MicroGHabitat", 330000, 800000),
+    naturalist = Place("NaturalistHabitat", 400000, 800000),
   })
   return "broadcast: placed"
 end
@@ -421,6 +429,49 @@ Expect(
   "Ctrl+click on a station site's Fuel did not drop the copied removal of Fuel alone"
 )
 
+local DOMES, HABITATS = { "dome1", "dome2" }, { "micro", "naturalist" }
+
+for i, clicked in ipairs { "dome1", "micro", "naturalist" } do
+  local accepts = i % 2 == 0
+
+  row, hint = Click(state[clicked], "accept_colonists", nil, { ctrl = true })
+  Expect(row, "no Immigration row on the " .. clicked .. " site")
+  Expect(
+    hint and hint:find("Set for all Dome/Habitat sites", 1, true),
+    "the " .. clicked .. " site's Immigration hint is " .. tostring(hint)
+  )
+  for _, names in ipairs { DOMES, HABITATS } do
+    for _, name in ipairs(names) do
+      Expect(
+        Get(state[name], "accept_colonists") == accepts,
+        "Ctrl+click on the " .. clicked .. " site's Immigration did not set the " .. name .. " site"
+      )
+    end
+  end
+end
+
+Click(state.micro, "accept_colonists")
+Expect(
+  Get(state.micro, "accept_colonists") ~= Get(state.naturalist, "accept_colonists"),
+  "a plain click on a Habitat site's Immigration reached another site"
+)
+
+row, hint = Click(state.dome1, "birth_policy", nil, { ctrl = true })
+Expect(
+  hint and hint:find("Set for all Dome sites", 1, true),
+  "the births row's hint is " .. tostring(hint)
+)
+
+local births = Get(state.dome1, "birth_policy")
+
+Expect(
+  births and Get(state.dome2, "birth_policy") == births,
+  "Ctrl+click on births did not set both Dome sites"
+)
+for _, name in ipairs(HABITATS) do
+  Expect(Get(state[name], "birth_policy") == nil, "Ctrl+click on births reached the " .. name)
+end
+
 local leader = freight.merge_leader
 
 leader:ReturnResources()
@@ -452,6 +503,10 @@ for _, key in ipairs {
   "m2",
   "MoholeMine",
   "MinistryEconomy",
+  "dome1",
+  "dome2",
+  "micro",
+  "naturalist",
 } do
   DoneObject(state[key])
 end

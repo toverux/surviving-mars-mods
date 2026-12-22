@@ -203,7 +203,7 @@ local SITE_METHODS = {
   -- The traits filter dialog's APPLY (TraitsObject:ApplyDomeFilter) calls this once it has written
   -- the site's traits_filter field (OpenTraitsFilter, TraitsFilter.lua): the whole filter on the
   -- main page, that category's traits on a category page. A dialog opened to set for all sets it on
-  -- every Dome site.
+  -- every Dome and Habitat site.
   ApplyTraitsFilter = function(site)
     local setting, dlg = M.SETTINGS_BY_KEY.traits_filter, GetDialog("DomeTraits")
     local filter = site.traits_filter

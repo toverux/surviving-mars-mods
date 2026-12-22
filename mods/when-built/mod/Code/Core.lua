@@ -153,7 +153,7 @@ end
 -- broadcast, on every other site of the building, as the game runs a setter on each.
 -- BroadcastAction keeps to the site's own building (other templates can share its label); a label
 -- (a SETTINGS broadcast) reaches every site in it instead, as Community:SetPolicyState reaches
--- every dome.
+-- every Dome and Habitat.
 -- Broadcast skips a construction group's leader, whose member sites are in the label already, and
 -- a line joining a built station, which becomes a part of that station and takes its settings.
 local function Broadcast(site, broadcast, edit, label)

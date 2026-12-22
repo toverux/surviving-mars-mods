@@ -69,12 +69,11 @@ local function NewControl(site, setting, def)
 
   local label = control.broadcast
 
-  -- The game drops these lines on a building built only once, but not on the dome rows.
+  -- The game drops these lines on a building built only once, but not on the policy rows.
   control.sets_for_all = label ~= false
     and not control.own_hints
     and (label or not BuiltOnlyOnce(site))
-  control.name = label and T(542298613180, "Dome")
-    or BuildingTemplates[site.building_class].display_name
+  control.name = setting.broadcast_name or BuildingTemplates[site.building_class].display_name
 
   return control
 end

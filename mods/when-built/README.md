@@ -48,6 +48,7 @@ Almost everything you can set on the finished building.
 - **Work and housing:** shifts (Robots too, with Machine Utopia), worker slots, Heavy Workload, specialists or tourists only, residence slots.
 - **Training:** school and sanatorium traits, university specialization and training mode, trainee slots.
 - **Domes:** traits filter, births, immigration, work and services in connected domes.
+- **Micro-G and Naturalist Habitats:** traits filter, immigration.
 - **Production:** crops, ranch animals, vegetation, recipes, building ranges, open or closed Stirling generators.
 - **Storage and transport:** storage modes in depots and stations, drone hub and Robotics Hub radius, drone hub extender uplink, shuttle access, shuttle hub mode.
 
@@ -55,7 +56,7 @@ Almost everything you can set on the finished building.
 
 These still have to wait for the finished building. They will be covered in future updates.
 
-- **Settings:** Micro-G Habitat immigration and traits filter, cable and pipe switches.
+- **Settings:** cable and pipe switches.
 - **Orders:** trade pads, drones, rovers.
 - Please report anything you think the mod is missing!
 

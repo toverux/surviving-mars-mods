@@ -59,6 +59,10 @@ local ORDERS = {
   DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
   Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
   ForestationPlant = "notify priority ui_working harvest_type UIRange",
+  MicroGHabitat = "notify traits_filter priority ui_working accept_colonists "
+    .. "closed_residence_slots",
+  NaturalistHabitat = "notify traits_filter priority ui_working accept_colonists "
+    .. "closed_residence_slots",
   Hotel = "notify priority ui_working filter_residents closed_residence_slots",
   InsidePasture = "notify priority ui_working specialist_enforce_mode harvest_type overtime "
     .. "closed_shifts",
@@ -118,9 +122,29 @@ for id in sorted_pairs(BuildingTemplates) do
     end
     walk(window)
 
-    -- A site with the dome's policies has its traits filter, and no other has.
-    local filter = WhenBuiltPanel.Control(window, "traits_filter") ~= nil
-    local immigration = WhenBuiltPanel.Control(window, "accept_colonists") ~= nil
+    -- The sites of a Dome that shelters colonists and of a Habitat have the traits filter and
+    -- Immigration, with the texts of their own building's section, and no other site has.
+    local button = WhenBuiltPanel.Control(window, "traits_filter")
+    local row = WhenBuiltPanel.Control(window, "accept_colonists")
+    local filter, immigration = button ~= nil, row ~= nil
+    local habitat = IsKindOf(class, "MicroGHabitatBase")
+    local shelters = (habitat or IsKindOf(class, "Dome") and class.life_support) and true or false
+
+    if habitat and button and row then
+      local text = TTranslate(button:GetRolloverText(), site)
+
+      if not text:find(TTranslate(T(13561), site), 1, true) then
+        failures[#failures + 1] = id .. ": Filter by Traits says " .. text
+      end
+      for accepts, text_id in pairs { [true] = 13568, [false] = 13571 } do
+        WhenBuilt.Params(site).accept_colonists = accepts
+        row:OnContextUpdate(site)
+        if TGetID(row:GetRolloverText()) ~= text_id then
+          failures[#failures + 1] = id .. ": Immigration does not show the Habitat's own rollover"
+        end
+      end
+    end
+
     local order = Order(window)
 
     -- The Work Shifts title shows where the game's own section, given the building's View, shows
@@ -150,7 +174,7 @@ for id in sorted_pairs(BuildingTemplates) do
       failures[#failures + 1] = id .. ": shows " .. order .. ", want " .. ORDERS[id]
     end
 
-    if filter ~= immigration or filter and not IsKindOf(class, "Dome") then
+    if filter ~= shelters or immigration ~= shelters then
       failures[#failures + 1] = id
         .. ": Filter by Traits is "
         .. (filter and "shown" or "missing")

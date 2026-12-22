@@ -7,7 +7,7 @@ Bare paths start from `mods/when-built/`, code files from its `mod/Code/`.
 1. **What the mod relies on.** Check each changed file defining a class, method, field, preset or text id the mod names against the code it reaches, and fix a break in this run; a copied rule the fix touches gets its pin in `checks/pins.ts`.
    - **Hooks** (`Hooks.lua`): each wrapped method keeps its signature and return, and the game code each hook's comment cites still does what it says; `ConstructionSite:Complete` still applies `copy_params`, `BaseBuilding:GetCopyParams` still gathers them.
    - **Settings** (`Settings.lua`): `Validate` catches a renamed name, never a changed meaning: values, effects, an `initial` whose `Init` or `GameInit` changed, a law or DLC that now moves the value.
-   - **Header** (`Header.lua`): `Infopanel:Init`, `InfopanelButton`, and the inline buttons of `ipBuilding:Init`, `sectionDome` and `customDroneHubExtender`.
+   - **Header** (`Header.lua`): `Infopanel:Init`, `InfopanelButton`, and the inline buttons of `ipBuilding:Init`, `sectionDome`, `sectionMicroGHabitat` and `customDroneHubExtender`.
    - **Rows** (`Rows.lua`, `Controls.lua`, `TraitsFilter.lua`): each section of `Lua/XDef/` a row mirrors keeps its title, rollover, conditions and looks.
    - **New in the game**: a building class, infopanel section or setting worth a control goes to the roadmap (`/ca-roadmap`); a new DLC is checked like a law, against every setting whose value it moves.
 2. **Looks.** The repo's `tools/game.sh shot update panel` with a site selected, beside the panel of `mod/Images/screenshot-1.jpg`: if the interface restyled, rebuild the images (`art/AGENTS.md`).

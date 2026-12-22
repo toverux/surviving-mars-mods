@@ -427,6 +427,28 @@ local cases = {
       ["closed_shifts.3"] = false,
     },
   },
+  {
+    "MicroGHabitat",
+    {
+      traits_filter = { Enthusiast = TraitFilterState.Positive },
+      accept_colonists = false,
+    },
+    {
+      ["traits_filter.Enthusiast"] = TraitFilterState.Positive,
+      accept_colonists = false,
+    },
+  },
+  {
+    "NaturalistHabitat",
+    {
+      traits_filter = { Enthusiast = TraitFilterState.Positive },
+      accept_colonists = false,
+    },
+    {
+      ["traits_filter.Enthusiast"] = TraitFilterState.Positive,
+      accept_colonists = false,
+    },
+  },
 }
 
 local pending = {}

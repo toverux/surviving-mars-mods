@@ -34,6 +34,8 @@
 --   broadcast the label a Ctrl+click reaches, with its _Construction suffix left out (default:
 --             the building's own); { class = name }: the sites of every building of that class;
 --             false where the game's control does not broadcast.
+--   broadcast_name the name the Set for all hints give what a broadcast label reaches (default: the
+--             building's).
 --   needs     other methods of the building its functions call, or the game calls on the site in
 --             the building's place, checked like get/set/toggle/shows.
 --   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
@@ -100,9 +102,21 @@ local function Settings()
     end
   end
 
-  local function LifeSupport(view)
-    return view.life_support
-  end -- sectionDome's condition (ipBuilding).
+  -- ipBuilding's condition on sectionDome, which it does not put on sectionMicroGHabitat.
+  local function Shelters(view, class)
+    return view.life_support or not IsKindOf(class, "Dome")
+  end
+
+  -- What a Ctrl+click on a policy reaches, by name: the Dome sites, or the Habitat sites too where
+  -- a Habitat has the policy, as the game's reaches every Community.
+  local DOMES, COMMUNITIES = T(542298613180), T(13926) -- Dome, Dome/Habitat
+
+  -- A text of sectionDome, or the one sectionMicroGHabitat has in its place.
+  local function PolicyText(dome, habitat)
+    return function(view, class)
+      return IsKindOf(class, "MicroGHabitatBase") and habitat or dome
+    end
+  end
 
   -- A check's reason for a class method a setting's code calls that is missing.
   local function MissingMethod(class, method)
@@ -311,18 +325,19 @@ local function Settings()
         return bld.work_radius
       end,
     }, -- UIWorkRadius is not saved.
-    -- The dome's Filter by Traits: the game's sparse map { trait_id = state }, a state among
-    -- TraitFilterState's but Neutral, which the game never stores. The dialog is the game's, with
-    -- the site as its dome (TraitsFilter.lua).
+    -- The Filter by Traits of a Dome or a Habitat: the game's sparse map { trait_id = state }, a
+    -- state among TraitFilterState's but Neutral, which the game never stores. The dialog is the
+    -- game's, with the site as its dome (TraitsFilter.lua).
     -- The game has no Ctrl+click on its filter: the broadcast is the user's decision, setting a
-    -- filter on every Dome site at once. Keep it.
+    -- filter on every Dome and Habitat site at once, as Immigration's does. Keep it.
     {
       key = "traits_filter",
-      class = "Dome",
-      strip = "sectionDome",
+      class = { "Dome", "MicroGHabitatBase" },
+      strip = { "sectionDome", "sectionMicroGHabitat" },
       button = M.TraitsFilterButton,
-      when = LifeSupport,
+      when = Shelters,
       broadcast = "DomeBuildings",
+      broadcast_name = COMMUNITIES,
       needs = { "ApplyTraitsFilter" },
       -- No site's dialog opens without the guard keeping it from the Command Center (Hooks.lua).
       check = function()
@@ -387,8 +402,9 @@ local function Settings()
       class = "Dome",
       section = "sectionDome",
       row = M.PolicyRow,
-      when = LifeSupport,
+      when = Shelters,
       broadcast = "DomeBuildings",
+      broadcast_name = DOMES,
       values = BIRTH_POLICIES,
       toggle = "CycleBirthPolicy",
       title = T(8728), -- Birth Control Policy
@@ -425,8 +441,9 @@ local function Settings()
       class = "Dome",
       section = "sectionDome",
       row = M.PolicyRow,
-      when = LifeSupport,
+      when = Shelters,
       broadcast = "DomeBuildings",
+      broadcast_name = DOMES,
       toggle = "ToggleWorkInConnected",
       needs = { "GetUIWorkInConnectedText", "GetUIWorkInConnected" },
       title = WorkInConnected,
@@ -452,8 +469,9 @@ local function Settings()
       class = "Dome",
       section = "sectionDome",
       row = M.PolicyRow,
-      when = LifeSupport,
+      when = Shelters,
       broadcast = "DomeBuildings",
+      broadcast_name = DOMES,
       toggle = "ToggleServiceInConnected",
       shows = "AllowsServiceFromConnected",
       -- sectionDome's hint, blank under the law that forbids services in connected Domes.
@@ -481,11 +499,12 @@ local function Settings()
     },
     {
       key = "accept_colonists",
-      class = "Dome",
-      section = "sectionDome",
+      class = { "Dome", "MicroGHabitatBase" },
+      section = { "sectionDome", "sectionMicroGHabitat" },
       row = M.PolicyRow,
-      when = LifeSupport,
+      when = Shelters,
       broadcast = "DomeBuildings",
+      broadcast_name = COMMUNITIES,
       toggle = "ToggleAcceptColonists",
       title = T(364), -- Immigration Policy
       looks = {
@@ -494,14 +513,14 @@ local function Settings()
           "ip_sections_on.png",
           T(8735), -- Accepts Colonists
           "green",
-          T(7660), -- Immigration Policy rollover, accepting Colonists
+          PolicyText(T(7660), T(13568)), -- Immigration Policy rollover, accepting Colonists
         },
         [false] = {
           "accept_colonists_off.png",
           "ip_sections_off.png",
           T(8736), -- Quarantined
           "red",
-          T(365), -- Immigration Policy rollover, quarantined
+          PolicyText(T(365), T(13571)), -- Immigration Policy rollover, quarantined
         },
       },
     },

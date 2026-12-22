@@ -245,6 +245,7 @@ const traits = file('Lua/Traits.lua');
 const domeTraits = file('Lua/XDef/DomeTraits.generated.lua');
 const propDomeFilter = file('Lua/XDef/PropDomeFilter.generated.lua');
 const sectionDome = file('Lua/XDef/sectionDome.generated.lua');
+const sectionHabitat = file('Lua/XDef/sectionMicroGHabitat.generated.lua');
 // Where TraitsObject:ApplyDomeFilter writes the dome's whole filter, then one category's, then
 // calls its ApplyTraitsFilter, in that order.
 const applySteps = [
@@ -528,8 +529,8 @@ const pins: [boolean, string][] = [
     body('Lua/Buildings/Community.lua', 'Community:SetPolicyState').includes(
       'self.city.labels.Community',
     ),
-    'Community:SetPolicyState no longer reaches every Community: check which domes the dome ' +
-      'policies reach (broadcast = "DomeBuildings" in mod/Code/Settings.lua)',
+    'Community:SetPolicyState no longer reaches every Community: check which sites the policies ' +
+      'reach (broadcast = "DomeBuildings" and broadcast_name in mod/Code/Settings.lua)',
   ],
   [
     file('Lua/Buildings/Workplace.lua').includes(
@@ -898,7 +899,38 @@ const pins: [boolean, string][] = [
       ),
     "the dome's Filter by Traits button changed its texts, icon or condition (sectionDome, " +
       'ipBuilding): check TraitsFilterButton, mod/Code/Header.lua, TraitsFilterControl, ' +
-      'mod/Code/TraitsFilter.lua, and when on traits_filter, mod/Code/Settings.lua',
+      'mod/Code/TraitsFilter.lua, and Shelters, mod/Code/Settings.lua',
+  ],
+  [
+    [
+      'RolloverText = T(13561,',
+      'RolloverTitle = T(362,',
+      'self:SetRolloverHint(T{10947, "<left_click><hint> Activate", hint = hint})',
+      'OnPressParam = "OpenFilterTraits",\n\t\t\t' +
+        'Icon = "UI/IconsRemaster/IPButtons/colonists_accept.png"',
+      'self:SetRolloverTitle(T(364,',
+      'self:SetTitle(T(8735,',
+      'self:SetTitle(T(8736,',
+      'self:SetRolloverText(T(13568,',
+      'self:SetRolloverText(T(13571,',
+    ].every(text => sectionHabitat.includes(text)) &&
+      file('Lua/XDef/ipBuilding.generated.lua').includes(
+        'if IsContextOfKind(context, "MicroGHabitatBase") then\n\t\t\tsectionMicroGHabitat:new',
+      ),
+    "a Habitat's Filter by Traits button or Immigration row changed its texts, icon or condition " +
+      '(sectionMicroGHabitat, ipBuilding): check TraitsFilterButton, mod/Code/Header.lua, and ' +
+      'Shelters, PolicyText and accept_colonists, mod/Code/Settings.lua',
+  ],
+  [
+    count(sectionHabitat, 'InfopanelButton:new(') === 1 &&
+      count(sectionHabitat, 'InfopanelActiveSection:new(') === 1,
+    "a Habitat's panel (sectionMicroGHabitat) has another control beside Filter by Traits and " +
+      'Immigration: check whether a policy a Dome has reaches it (class, mod/Code/Settings.lua)',
+  ],
+  [
+    traits.includes('T(13926, "Dome/Habitat")'),
+    "the game's text for a Dome or a Habitat, Dome/Habitat, is gone from Lua/Traits.lua: name " +
+      'what a policy reaches with another (broadcast_name, mod/Code/Settings.lua)',
   ],
   [
     copyParams.length > 0 && !copyParams.some(text => text.includes('traits_filter')),
