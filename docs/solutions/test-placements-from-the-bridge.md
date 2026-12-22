@@ -6,7 +6,9 @@ symptoms:
   - 'freight lines never join'
   - 'game crashes natively while force-completing every template'
   - 'the bridge stops replying for good after a placement'
+  - 'Destroy() leaves no ruin and Rebuild() has nothing to act on'
 tags: [smoke, bridge, placement, fixture, freight]
+updated: 2026-12-22
 ---
 
 # Buildings placed from the bridge fail, misbehave or crash
@@ -27,6 +29,7 @@ tags: [smoke, bridge, placement, fixture, freight]
 - `site:Complete(true)` updates labels on the next tick, and `site:SetUIWorking` updates `auto_connect` after the call returns: act in one bridge call, read the result in the next.
 - A placed site joins `labels.ConstructionSite` by itself, at its GameInit, a tick after placement: a bridge call that places a site finds it in no label until the next call. One added by hand stays in the label once deleted, and the dead entry breaks later label loops (`HexAxialDistance` returns nil).
 - A `StationSmall` completed on the spot where another stands freezes the game for good, even paused: no error in the log, no bridge reply, only a restart helps. Seen with When Built and Train Lights both unloaded but the test game's other mods loaded, so the game alone was not isolated. Place stations apart, and run `smoke/check.lua` twice before `smoke/place.lua` again: the second run deletes the copies the next round's would land on.
+- `Destroy()` on a building that leaves no ruin (`use_demolished_state = false`, every mechanized depot) returns at once with no error (`Building:Destroy`): check the building's `destroyed` before testing a ruin or its `Rebuild()`.
 
 ## Prevention
 
