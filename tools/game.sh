@@ -130,9 +130,11 @@ save_game() {
 }
 
 # Runs mods/$SMOKE_MOD/smoke/<step>.lua in the game; a step that does not run (a Lua error, no
-# reply) prints its error and a FAIL line, which smoke's FAIL test catches.
+# reply) prints its error and a FAIL line, which smoke's FAIL test catches. A step has 30 s to
+# reply, more than sm.ts gives, since a long one passes 10 s on a slow run.
 step() {
-  bun "$HERE/sm.ts" -f "$MODS/$SMOKE_MOD/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"
+  SM_TIMEOUT_MS="${SM_TIMEOUT_MS:-30000}" \
+    bun "$HERE/sm.ts" -f "$MODS/$SMOKE_MOD/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"
 }
 
 # The shared health step (dev/health.lua) on $SMOKE_MOD's namespace.
