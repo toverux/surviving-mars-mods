@@ -25,14 +25,30 @@ local function AfterInit(obj, fn)
   end)
 end
 
+-- Whether the developer menu's search box can take the keyboard focus. It does on a click or a "~",
+-- and when the focused window closes, if it is the last visible window that had the focus
+-- (XDesktop:NextFocusCandidate): a check that reads the focus, or sends a press to it, then fails.
+local function SetSearchFocus(allowed)
+  local box = XShortcutsTarget and XShortcutsTarget.idMenubarSearchbox
+  local edit = box and box.idEdit
+  if not edit then
+    return
+  end
+
+  edit:SetFocus(false)
+  edit.SetFocus = not allowed and empty_func or nil
+end
+
 -- Game time runs at speed (default 4, or "pause") with nothing to stop or disturb it: popups and
 -- story events take their first choice without pausing, as under the game's own tests
--- (config.NoUserInteraction), and no disaster starts (the NoDisasters game rule). End undoes both
--- before a save: a popup answered this way can leave the game unable to save.
+-- (config.NoUserInteraction), no disaster starts (the NoDisasters game rule), and the developer
+-- menu's search box takes no focus. End undoes all three before a save: a popup answered this way
+-- can leave the game unable to save.
 function P.Begin(speed)
   table.change(config, "SmrPlay", { NoUserInteraction = true })
   Game.game_rules = Game.game_rules or {}
   table.change(Game.game_rules, "SmrPlay", { NoDisasters = true })
+  SetSearchFocus(false)
 
   SetGameSpeed(speed or 4)
 end
@@ -40,6 +56,7 @@ end
 function P.End()
   table.restore(config, "SmrPlay", true)
   table.restore(Game.game_rules, "SmrPlay", true)
+  SetSearchFocus(true)
   SetGameSpeed("pause")
 end
 
