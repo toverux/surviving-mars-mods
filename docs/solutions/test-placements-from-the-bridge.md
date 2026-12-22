@@ -21,6 +21,7 @@ updated: 2026-12-22
 ## Root cause and fix
 
 - Buildings placed at y=760000 on the fixture map land off the object hex grid: freight lines there never join. `freight.lua` places its lines at y=300000.
+- A hex is `const.GridSpacing` map units (1,000, 10 m): a building goes N hexes from another at `N * const.GridSpacing` along x, the same distance along y spanning more hexes.
 - A site outside every drone controller's range shows "Outside Drone controller range": quick-build a `DroneHub` nearby.
 - Dome sites (`labels.ConstructionSiteWithHeightSurfaces`) and freight lines (`labels.FreightStationConstructionSite`) are absent from `labels.ConstructionSite`: keep the handle `PlaceConstructionSite` returns.
 - `instant_build` templates (depots, rockets, pods, dumps) complete on placement from the bridge, even paused; a player's placement keeps the site while rocks or stockpiles lie under its footprint (`ConstructionController:Place`). Test a site's panel and settings on a dev subclass with `instant_build = false` (`dev/DevBridge/Code/DevDepot.lua`), and build points where the template has none (a dump), whose site completes at once too. A dev subclass has no build menu preset, so `UIGetBuildingPrerequisites` and `CanCopy` fail on it: ask those of the game's own template's site, in the bridge call that places it, as `mods/when-built/smoke/panels.lua` does.

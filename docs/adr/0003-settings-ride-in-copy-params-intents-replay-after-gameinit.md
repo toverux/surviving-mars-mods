@@ -21,6 +21,7 @@ The mod writes every setting into `site.copy_params` and applies only the keys t
 - A save made with the mod still gets the settings the game copies once the mod is removed; `ApplyCopyParams` defines them, and the rest drop.
 - Copy and rebuild carry the mod's keys too, through a `GetCopyParams` wrapper; an intent is gathered from the built building's state (an upgrade built and on, or under construction and not canceled).
 - The game's `ApplyCopyParams` shapes what the mod writes: tables it iterates must exist, and keys it knows are applied by the game, not by the mod. An intent's key never takes a name the View reads from the template (`upgrades`).
+- A placer (a rocket's or a rover's building) deletes itself, and what the game copied onto it goes with it: the mod applies the priority to the rocket placed, and without the mod that rocket has the game's defaults.
 - A replay checks state first where the game's action toggles: `ConstructUpgrade` cancels an upgrade already under construction.
 - A copy placed with no site (an instant template on clear ground, `ConstructionController:Place`) gets its params before `GameInit` and never reaches the mod's apply: a key the mod applies is inert there unless a hook of its own applies it, as `storage_modes`' `PendingRemoval` hook does for a dump.
 - Build orders are not covered yet.
