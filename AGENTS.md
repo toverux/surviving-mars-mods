@@ -58,7 +58,7 @@ Outside the repo:
 - `mise images:optimize`: every mod's PNGs, after an art script rewrites an image.
 - `mise build [mod]`: a mod's generated payload, `mods/<mod>/art/payload.py` built from the game's packs into `mod/` and kept out of git; a no-op while current, and `mise check` fails until it is. Smoke checks it, `verify` builds it.
 
-Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit.
+Run `mise fix` and `game.sh smoke` after a change, `game.sh verify` before a commit; a change the game never loads (art, store texts, docs) needs `mise fix` and `mise check` only.
 A commit message is a Conventional Commit, scoped `<mod>/<area>` inside one mod, the areas listed in its `AGENTS.md`, and `<mod>` alone across several of its areas or outside them (its README). A shared thing takes a root scope: `tools`, `bridge`, `play`, `testmap` (the builder), `smoke` (the harness), `lib`, `art` (the game-pack scripts and capture tools), `agents` (the root agent files and docs, skills, loop config). A commit spanning mods, or a mod and the root, is scopeless; so is a root README, ADR or solution change, a `docs:`.
 A release (upload to the stores): `/smr-release <mod>`, which only the user can run.
 
