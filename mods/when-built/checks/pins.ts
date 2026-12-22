@@ -68,7 +68,7 @@ for (const path of [
   }
 }
 
-// The game's link mode on an extender's site (LinkControl, mod/Code/Controls.lua): the site stands
+// The game's link mode on an extender's site (LinkButton, mod/Code/Header.lua): the site stands
 // in for the mode dialog's controlled unit, so every member the unit-control code reads from its
 // unit (or its target, also named obj there), and the extender methods the site runs as its own
 // (its CanBeControlled, the Link button's toggle and update, and InteractionController's) read from
@@ -124,7 +124,7 @@ for (const where of SITE_RUNS) {
     if (!['interaction_mode', 'SetInteractionState'].includes(match[1]!)) {
       failures.push(
         `${where} now uses self.${match[1]}: check that an extender's site answers it ` +
-          '(LinkControl, mod/Code/Controls.lua, and SITE_METHODS, mod/Code/Hooks.lua)',
+          '(LinkButton, mod/Code/Header.lua, and SITE_METHODS, mod/Code/Hooks.lua)',
       );
     }
   }
@@ -132,6 +132,7 @@ for (const where of SITE_RUNS) {
 
 // Whitespace runs as one space, so a pin on a whole body ignores the layout.
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+const count = (text: string, part: string) => text.split(part).length - 1;
 
 // The link mode's target rule, its loop check, and its pick, which the site copies
 // (CanInteractWithObject and InteractWithObject in SITE_METHODS, mod/Code/Hooks.lua, the loop check
@@ -263,6 +264,35 @@ const sectionStorageRow = file('Lua/XDef/sectionStorageRow.generated.lua');
 const contextResourceAcceptToggles = file('Lua/XDef/contextResourceAcceptToggles.generated.lua');
 const station = file('Lua/Buildings/Station.lua');
 
+const linkButton = file('Lua/XDef/customDroneHubExtender.generated.lua');
+
+// The game's Uplink section, which an extender's site shows whole (UplinkSection,
+// mod/Code/Rows.lua) on a stand-in context holding its target: ADR 0005 says what a section must
+// hold to be spawned.
+const sectionUplink = file('Lua/XDef/sectionUplink.generated.lua');
+const uplinkInit = flat(body('Lua/XDef/sectionUplink.generated.lua', 'sectionUplink:Init'));
+// Its Init without the places it may name its context: its parameter, the target taken from it, the
+// context given to a window it creates or taken by a handler, and a window's own, the target.
+const uplinkReads = [
+  /^function sectionUplink:Init\(parent, context\)/,
+  /InfopanelSection\.__content\(self, context\)/,
+  /local context = context\.uplink\b/,
+  /\}, \w+, context\)/g,
+  /function \(self, context, \.\.\.\)/g,
+  /\bself\.context\b/g,
+].reduce((text: string, place) => text.replace(place, ''), uplinkInit);
+const UPLINK_TEXTS = [
+  '192470796479, "Drone Hub or Extender to which this one is linked."',
+  '932386690225, "Uplink"',
+  '957705978986, "Uplink"',
+  '836581396126, "No Uplink"',
+  '7604, "<left_click> Select"',
+  '14531, "Select <ButtonA>"',
+];
+const UPLINK_FALLBACK =
+  'check UplinkSection, mod/Code/Rows.lua, and if the section no longer fits a site, fall back ' +
+  'to one built from the generic controls (InfopanelSection), as RangeSection is there';
+
 const pins: [boolean, string][] = [
   [
     flat(body(extender, 'DroneHubExtenderBase:CanInteractWithObject')) === canInteract,
@@ -316,14 +346,38 @@ const pins: [boolean, string][] = [
       'extenders on a site gone',
   ],
   [
-    ['RolloverText = T(12867,', 'OnPressParam = "ToggleLinkInteractionMode",'].every(text =>
-      file('Lua/XDef/customDroneHubExtender.generated.lua').includes(text),
+    ['RolloverText = T(12867,', 'RolloverTitle = T(12868,'].every(text =>
+      linkButton.includes(text),
     ) &&
-      ['T(957705978986,', 'T(836581396126, "No Uplink")'].every(text =>
-        file('Lua/XDef/sectionUplink.generated.lua').includes(text),
+      linkButton.includes('OnPressParam = "ToggleLinkInteractionMode",') &&
+      !linkButton.includes('RolloverHint'),
+    "the extender's Link button (customDroneHubExtender) changed its texts, hints or action: " +
+      'check LinkButton, mod/Code/Header.lua',
+  ],
+  [
+    /^function sectionUplink:Init\(/.test(uplinkInit) &&
+      count(uplinkInit, 'local context = context.uplink') === 1 &&
+      count(uplinkInit, 'XTextButton:new(') === 1 &&
+      !/\bcontext\b|\b(?:GetContext|GetParentContext|SelectedObj)\b/.test(uplinkReads) &&
+      [...uplinkInit.matchAll(/\bself\.context\s*[.:]\s*(\w+)/g)].every(match =>
+        ['GetDisplayName', 'Select'].includes(match[1]!),
       ),
-    "the extender's Link button or Uplink section changed its texts or action: check UplinkRow, " +
-      'mod/Code/Rows.lua, and LinkControl, mod/Code/Controls.lua',
+    `the game's Uplink section (sectionUplink:Init) no longer only reads its target from its ` +
+      `context, for one button naming and selecting it: ${UPLINK_FALLBACK}`,
+  ],
+  [
+    [...sectionUplink.matchAll(/\bfunction sectionUplink[:.](\w+)/g)]
+      .map(match => match[1])
+      .join() === 'Init' &&
+      !/DefineClass\.sectionUplink = \{[^]*?\n\}/.exec(sectionUplink)?.[0].includes('function'),
+    "the game's Uplink section (sectionUplink) gained an update function, or another method, " +
+      `beside its Init: ${UPLINK_FALLBACK}`,
+  ],
+  [
+    [...sectionUplink.matchAll(/\bT\s*[({]\s*(\d+,[^"]*"[^"]*")/g)]
+      .map(match => match[1]!.replace(/\s*--\[\[.*?\]\]\s*/, ' '))
+      .join('\n') === UPLINK_TEXTS.join('\n'),
+    `the game's Uplink section (sectionUplink) changed the texts it shows: ${UPLINK_FALLBACK}`,
   ],
   [
     body('Lua/Buildings/Community.lua', 'Community:SetPolicyState').includes(
@@ -698,7 +752,7 @@ const pins: [boolean, string][] = [
         'local cond = context.life_support\n\t\t\tif cond then\n\t\t\t\tsectionDome:new',
       ),
     "the dome's Filter by Traits button changed its texts, icon or condition (sectionDome, " +
-      'ipBuilding): check TraitsFilterRow, mod/Code/Rows.lua, TraitsFilterControl, ' +
+      'ipBuilding): check TraitsFilterButton, mod/Code/Header.lua, TraitsFilterControl, ' +
       'mod/Code/TraitsFilter.lua, and when on traits_filter, mod/Code/Settings.lua',
   ],
   [

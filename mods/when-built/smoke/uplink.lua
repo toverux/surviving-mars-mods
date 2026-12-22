@@ -3,13 +3,14 @@
 -- once the targets' GameInit has set their radius and the waiting extenders' link has applied,
 -- phase 3 checks the extenders once the mod has linked them, phase 4 what phase 3 completed, then
 -- deletes everything.
---   pick     a click on the site's Uplink row runs the game's link mode with the site as the
---            controlled unit, the row's icon turning from the link to the cancel: a hub, an
---            extender, and a ruined hub in range take the game's hover texts, one out of range is
---            refused with its, a pick writes uplink_handle and ends the mode, the row then names
---            the hub, and a second click cancels the mode.
---   deleted  a target deleted before completion: the row reads No Uplink and the extender completes
---            unlinked.
+--   pick     a click on the site's Link button, whose hints hold no Set for all, runs the game's
+--            link mode with the site as the controlled unit, the button's icon turning from the
+--            link to the cancel: a hub, an extender, and a ruined hub in range take the game's
+--            hover texts, one out of range is refused with its, a pick writes uplink_handle and
+--            ends the mode, the open panel's Uplink section going from No Uplink to the hub's name,
+--            and a second click cancels the mode.
+--   deleted  a target deleted before completion: the section reads No Uplink and the extender
+--            completes unlinked.
 --   ruin     a target destroyed before completion: the extender links to the ruin.
 --   shrunk   a target whose radius shrank after the pick: the extender links and shows the game's
 --            out-of-range warning.
@@ -22,12 +23,13 @@
 --            links again.
 --   sites    a hub site and an extender site taken as targets through the link mode, the hub site's
 --            range the radius set on it, the site itself refused: once each target completes first,
---            every site that waited on it holds the new building's handle, and its extender links.
+--            every site that waited on it holds the new building's handle, which its open Uplink
+--            section follows, and its extender links.
 --   loop     a site linked to the picking site, directly or through another site, is refused.
 --   chain    a hub site and three extender sites linked in a chain, completed from the hub outward,
 --            end fully linked.
---   canceled a target site canceled: the row reads No Uplink and the extender completes unlinked,
---            and a built extender waiting on it ends its wait.
+--   canceled a target site canceled: the section reads No Uplink and the extender completes
+--            unlinked, and a built extender waiting on it ends its wait.
 --   waiting  an extender completing while its target is a site waits on it, in its uplink_handle
 --            field, which the gather reads; it links once the target completes, the wait ended.
 --   hand     a waiting extender the player links by hand keeps that link when its target completes.
@@ -85,22 +87,41 @@ local function WaitingOn(target, x, y)
   return site:Complete(true)
 end
 
--- The site's Uplink row, in a section built off screen.
-local function Row(site)
+-- The site's Link button and the one naming its target in the Uplink section, in a panel built off
+-- screen.
+local function Controls(site)
   local window = WhenBuiltPanel.Open(site)
 
-  return window, WhenBuiltPanel.Control(window, "uplink_handle")
+  return window, WhenBuiltPanel.Control(window, "uplink_handle"), WhenBuiltPanel.UplinkPill(window)
 end
 
--- The game's link mode run by the site's Uplink row: each case's target hovered, expected accepted
+local function Reads(pill, site)
+  return pill and WhenBuiltPanel.Plain(pill:GetText(), site)
+end
+
+-- Redraws the site's open controls as ObjModified does on the next frame: time passing within a
+-- phase would run what the next one reads, and end the link mode.
+local function Redraw(site)
+  XContextUpdate(site, "modified")
+end
+
+local function Names(pill, target)
+  return pill and pill.context == target and Reads(pill) == TTranslate(target:GetDisplayName())
+end
+
+local function NoUplink(pill)
+  return pill and not pill.context and Reads(pill) == TTranslate(T(NO_UPLINK))
+end
+
+-- The game's link mode run by the site's Link button: each case's target hovered, expected accepted
 -- or refused with the game's hint, then pick picked, if any, or the mode canceled.
 local function LinkMode(name, site, cases, pick)
   SelectObj(site)
 
-  local window, row = Row(site)
+  local window, link = Controls(site)
   local ok, err = pcall(function()
     local dlg = GetInGameInterfaceModeDlg()
-    row:OnActivate(site, false)
+    WhenBuiltPanel.Click(link)
 
     for _, case in ipairs(cases) do
       local target, accepted, hint, what = table.unpack(case)
@@ -123,7 +144,7 @@ local function LinkMode(name, site, cases, pick)
       dlg:UpdateInteractionObj(pick, pick:GetPos())
       dlg:InteractWithPos(pick:GetPos())
     else
-      row:OnActivate(site, false)
+      WhenBuiltPanel.Click(link)
     end
   end)
   Expect(ok, name .. ": error: " .. tostring(err))
@@ -224,34 +245,42 @@ if not state.acted then
 
   local windows = {}
   local function Drawn(site)
-    local window, row = Row(site)
+    local window, link, pill = Controls(site)
     windows[#windows + 1] = window
-    return row
+    return pill, link
   end
 
   local ok, err = pcall(function()
     SelectObj(site)
     local dlg = GetInGameInterfaceModeDlg()
-    local row = Drawn(site)
-    Expect(row, "pick: the site has no Uplink row")
+    local pill, link = Drawn(site)
+    Expect(link and pill, "pick: the site has no Link button or no Uplink section")
     Expect(
-      row.idIcon:GetImage():find("link_drone_hub_extender", 1, true),
-      "pick: the Uplink row shows " .. tostring(row.idIcon:GetImage())
+      link:GetIcon():find("link_drone_hub_extender", 1, true),
+      "pick: the Link button shows " .. tostring(link:GetIcon())
     )
+    for _, getter in ipairs { "GetRolloverHint", "GetRolloverHintGamepad" } do
+      local hint = TTranslate(link[getter](link), site)
+      Expect(
+        hint ~= "" and not hint:find("<newline>", 1, true),
+        "pick: the Link button's hint is " .. hint
+      )
+    end
+    Expect(NoUplink(pill), "pick: unlinked, the Uplink section reads " .. tostring(Reads(pill)))
 
     local hint_id = function()
       return dlg.interaction_hint and TGetID(dlg.interaction_hint)
     end
 
-    row:OnActivate(site, false)
+    WhenBuiltPanel.Click(link)
     Expect(
       dlg.unit == site and dlg.interaction_mode == "set_uplink",
-      "pick: the Uplink row did not run the game's link mode with the site as its unit"
+      "pick: the Link button did not run the game's link mode with the site as its unit"
     )
-    row:OnContextUpdate(site)
+    Redraw(site)
     Expect(
-      row.idIcon:GetImage():find("cancel", 1, true),
-      "pick: the Uplink row in the mode shows " .. tostring(row.idIcon:GetImage())
+      link:GetIcon():find("cancel", 1, true),
+      "pick: the Link button in the mode shows " .. tostring(link:GetIcon())
     )
 
     for _, case in ipairs {
@@ -280,14 +309,18 @@ if not state.acted then
     )
     Expect(not dlg.interaction_mode, "pick: the mode still runs after the pick")
 
-    row = Drawn(site)
+    Redraw(site)
     Expect(
-      row and TTranslate(row:GetTitleRight(), site) == TTranslate(hub:GetDisplayName()),
-      "pick: the Uplink row does not name the hub"
+      Names(pill, hub),
+      "pick: the Uplink section open at the pick reads " .. tostring(Reads(pill))
+    )
+    Expect(
+      link:GetIcon():find("link_drone_hub_extender", 1, true),
+      "pick: the Link button still shows the mode after the pick"
     )
 
-    row:OnActivate(site, false)
-    row:OnActivate(site, false)
+    WhenBuiltPanel.Click(link)
+    WhenBuiltPanel.Click(link)
     Expect(
       not dlg.interaction_mode and not site.interaction_mode,
       "pick: a second click did not cancel the mode"
@@ -302,11 +335,7 @@ if not state.acted then
   M.Params(site).uplink_handle = state.gone.handle
   Done(state.gone)
 
-  local row = Drawn(site)
-  Expect(
-    row and TGetID(row:GetTitleRight()) == NO_UPLINK,
-    "deleted: the Uplink row does not read No Uplink"
-  )
+  Expect(NoUplink(Drawn(site)), "deleted: the Uplink section does not read No Uplink")
   state.deleted = site:Complete(true)
 
   -- ruin
@@ -377,14 +406,14 @@ if not state.acted then
   LinkMode("sites", to_ext, { { ext_site, true, CONNECT_EXTENDER, "the extender site" } }, ext_site)
   M.Params(waiter).uplink_handle = hub_site.handle
 
-  row = Drawn(to_hub)
-  Expect(
-    row and TTranslate(row:GetTitleRight(), to_hub) == TTranslate(hub_site:GetDisplayName()),
-    "sites: the Uplink row does not name the hub site"
-  )
+  local pill = Drawn(to_hub)
+  Expect(Names(pill, hub_site), "sites: the Uplink section does not name the hub site")
 
   local site_handles = { hub = hub_site.handle, ext = ext_site.handle }
   state.site_hub, state.site_ext = hub_site:Complete(true), ext_site:Complete(true)
+
+  Redraw(to_hub)
+  Expect(Names(pill, state.site_hub), "sites: the open Uplink section lost its completed target")
 
   for _, case in ipairs {
     { to_hub, state.site_hub, site_handles.hub, "the site linked to the hub site" },
@@ -434,11 +463,7 @@ if not state.acted then
   canceled:Cancel()
   Expect(not IsValid(canceled), "canceled: the target site is still there")
 
-  row = Drawn(site)
-  Expect(
-    row and TGetID(row:GetTitleRight()) == NO_UPLINK,
-    "canceled: the Uplink row does not read No Uplink"
-  )
+  Expect(NoUplink(Drawn(site)), "canceled: the Uplink section does not read No Uplink")
   state.canceled = site:Complete(true)
 
   for _, window in ipairs(windows) do

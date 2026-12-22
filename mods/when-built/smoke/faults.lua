@@ -7,6 +7,9 @@
 --   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
 --            place, with one failure and one log line.
 --   empty    with every strip setting disabled, the section has no strip.
+--   uplink   the game's Uplink section class gone, or raising an error as it builds, costs an
+--            extender's site that section alone, its Link button and the other controls in place,
+--            with one log line.
 --   refused  validation disables a setting whose site method the mod could not add (another mod's
 --            stands there): the uplink, one log line.
 --   carried  with robot_shifts disabled, a site placed by Copy still carries its key: its Robots
@@ -205,6 +208,82 @@ Expect(not shown.strip, "empty: the strip is still there")
 Expect(shown.note and shown.closed_shifts, "empty: the note or the rows are missing")
 Expect(#M.disabled == 0, "empty: still disabled after restoring")
 Expect(not next(M.failures), "empty: recorded a failure")
+
+-- uplink
+local function ShownOnExtender()
+  local site = PlaceConstructionSite(UICity, "DroneHubExtender", point(100000, 470000), 0)
+
+  config.DisableErrorReporting = true
+  local window = WhenBuiltPanel.Open(site)
+  config.DisableErrorReporting = reporting
+
+  local shown = {
+    count = #window,
+    section = WhenBuiltPanel.UplinkPill(window) ~= nil,
+  }
+  for _, control in ipairs(WhenBuiltPanel.Controls(window)) do
+    shown[control.WhenBuiltSetting] = true
+  end
+
+  local link = WhenBuiltPanel.Control(window, "uplink_handle")
+  if link then
+    SelectObj(site)
+    WhenBuiltPanel.Click(link)
+    shown.mode = site.interaction_mode
+    WhenBuiltPanel.Click(link)
+    SelectObj()
+  end
+  window:delete()
+  DoneObject(site)
+
+  return shown
+end
+
+local uplink = g_Classes.sectionUplink
+local whole = ShownOnExtender()
+
+Expect(whole.section, "uplink: no section in the working game")
+
+g_Classes.sectionUplink = nil
+M.Validate()
+local gone_ok, gone = pcall(ShownOnExtender)
+g_Classes.sectionUplink = uplink
+config.DisableErrorReporting = reporting
+M.Validate()
+
+local init = uplink.Init
+uplink.Init = function(...)
+  init(...)
+  error("injected")
+end
+local raising_ok, raising = pcall(ShownOnExtender)
+uplink.Init = init
+config.DisableErrorReporting = reporting
+
+Expect(gone_ok, "uplink: with the section's class gone: " .. tostring(gone))
+Expect(raising_ok, "uplink: with the section's class raising: " .. tostring(raising))
+
+broken = { gone = gone_ok and gone or nil, raising = raising_ok and raising or nil }
+for how, shown in sorted_pairs(broken) do
+  local name = "uplink: with the section's class " .. how
+
+  Expect(not shown.section and shown.count == whole.count - 1, name .. ", a part of it is there")
+  Expect(shown.mode == "set_uplink", name .. ", the Link button does not start the link mode")
+  Expect(
+    shown.notify and shown.priority and shown.ui_working,
+    name .. ", other controls went with it"
+  )
+end
+
+local context = "build uplink_handle (DroneHubExtender)"
+Expect(
+  SmrPlay.Logged("disabled section of uplink_handle: no class sectionUplink") == 1,
+  "uplink: not one log line for the class gone"
+)
+Expect(M.failures[context] == 1, "uplink: raising, not recorded once")
+Expect(SmrPlay.Logged(context .. " failed") == 1, "uplink: raising, not one log line")
+M.failures[context] = nil
+Expect(#M.disabled == 0, "uplink: still disabled after restoring")
 
 -- refused
 local refused = M.site_refused
@@ -448,7 +527,7 @@ Expect(
   disabled and disabled.why == "no guard on a trait's double-click",
   "guard: the traits filter is not disabled without its guard"
 )
-Expect(not shown.traits_filter, "guard: its row is still there")
+Expect(not shown.traits_filter, "guard: its button is still there")
 Expect(#M.disabled == 0, "guard: still disabled after restoring")
 
 -- shared

@@ -1,12 +1,12 @@
--- The dome traits filter on a site (tools/game.sh smoke): its row opens the game's DomeTraits
+-- The dome traits filter on a site (tools/game.sh smoke): its button opens the game's DomeTraits
 -- dialog on the site. Three Dome sites, quarantined, a Micro-G Habitat site, which joins the Dome
 -- sites' label, and a built Dome:
---   dialog    the row opens the dialog on the site, without PREVIOUS/NEXT DOME (a built Dome's has
---             them), every colonist count at 0; while it is open the site carries traits_filter and
---             labels and nothing else new; opening lifts the quarantine on the clicked site only,
---             and its Immigration row shows it once the dialog closes.
---   apply     APPLY on a category page stores that category's edits only, and the row reads
---             "1 set"; CLOSE with an unapplied edit asks: Discard leaves the stored filter, Apply
+--   dialog    the button opens the dialog on the site, without PREVIOUS/NEXT DOME (a built Dome's
+--             has them), every colonist count at 0; while it is open the site carries traits_filter
+--             and labels and nothing else new; opening lifts the quarantine on the clicked site
+--             only, and its Immigration row shows it once the dialog closes.
+--   apply     APPLY on a category page stores that category's edits only, and the button tells 1
+--             trait set; CLOSE with an unapplied edit asks: Discard leaves the stored filter, Apply
 --             stores it whole. The site completes into a Dome holding that filter.
 --   rollover  a trait's rollover has no "select colonists" line on a site's dialog, and has it on a
 --             built Dome's.
@@ -16,7 +16,8 @@
 --             category page), and a CloseDialog from outside.
 --   clear     a right click, a Ctrl+right click and the gamepad's X clear the clicked site's filter
 --             alone, never touching its Immigration, and do nothing on an empty filter; the clear
---             hint lines show only while a filter is set.
+--             hint lines show only while a filter is set. X goes through the button's own shortcut
+--             handler, where a bare Y never clears.
 --   all       Ctrl+click and the gamepad's Y open the dialog to set for all, its header and APPLY
 --             naming it, the site carrying only the plain dialog's fields, the quarantine lifting
 --             on the clicked site only; its APPLY is greyed with identical filters, enabled with
@@ -69,8 +70,8 @@ local function Holds(site)
   return rawget(site, "traits_filter") ~= nil or rawget(site, "labels") ~= nil
 end
 
--- The site's Filter by Traits and Immigration rows, in a section built off screen.
-local function Rows(site)
+-- The site's Filter by Traits button and Immigration row, in a section built off screen.
+local function Open(site)
   local window = WhenBuiltPanel.Open(site)
 
   return window,
@@ -187,8 +188,8 @@ local function Enabled(dlg)
   return apply and apply:ActionState(dlg) ~= "disabled"
 end
 
-local function Hints(row, obj)
-  return TTranslate(row:GetRolloverHint(), obj), TTranslate(row:GetRolloverHintGamepad(), obj)
+local function Hints(button, obj)
+  return TTranslate(button:GetRolloverHint(), obj), TTranslate(button:GetRolloverHintGamepad(), obj)
 end
 
 local function Show(filter)
@@ -218,15 +219,20 @@ end
 
 local ok, err = pcall(function()
   -- dialog
-  local window, row, immigration = Rows(site)
+  local window, button, immigration = Open(site)
 
-  Expect(row, "dialog: no Filter by Traits row")
+  Expect(button, "dialog: no Filter by Traits button")
+  Expect(
+    WhenBuiltPanel.TraitsSet(button) == "0",
+    "dialog: with no filter, the button's rollover does not tell 0 traits set"
+  )
+
   local before = Fields(site)
 
-  row:OnActivate(site, false)
+  WhenBuiltPanel.Click(button)
   local dlg = Dialog()
 
-  Expect(dlg and dlg.context.dome == site, "dialog: the row did not open the dialog on the site")
+  Expect(dlg and dlg.context.dome == site, "dialog: the button did not open the dialog on the site")
 
   local added = {}
   for key in pairs(Fields(site)) do
@@ -286,10 +292,10 @@ local ok, err = pcall(function()
   )
   window:delete()
 
-  window, row, immigration = Rows(site)
+  window, button, immigration = Open(site)
   Expect(
-    row and TGetID(row:GetTitleRight()) == 594802000049,
-    "apply: the row does not read <count> set"
+    button and WhenBuiltPanel.TraitsSet(button) == "1",
+    "apply: the button's rollover does not tell 1 trait set"
   )
 
   Back(dlg)
@@ -307,8 +313,8 @@ local ok, err = pcall(function()
   window:delete()
 
   -- CLOSE answering Apply stores the whole filter.
-  window, row = Rows(site)
-  row:OnActivate(site, false)
+  window, button = Open(site)
+  WhenBuiltPanel.Click(button)
   dlg = Dialog()
   Page(dlg, "Negative")
   Press(dlg, "Coward", "DPadRight")
@@ -322,14 +328,14 @@ local ok, err = pcall(function()
   )
 
   -- The close from outside.
-  row:OnActivate(site, false)
+  WhenBuiltPanel.Click(button)
   CloseDialog("DomeTraits")
   Expect(not Holds(site), "closes: the site keeps the dialog's fields after a CloseDialog")
   window:delete()
 
   -- Escape twice from a category page: BACK, then CLOSE.
-  window, row = Rows(site)
-  row:OnActivate(site, false)
+  window, button = Open(site)
+  WhenBuiltPanel.Click(button)
   dlg = Dialog()
   Page(dlg, "Positive")
   Back(dlg)
@@ -390,24 +396,24 @@ local ok, err = pcall(function()
 
   M.Params(other).traits_filter = { Coward = Negative }
   M.Params(third).traits_filter = { Coward = Negative }
-  window, row = Rows(other)
+  window, button = Open(other)
 
-  local hint, hint_gamepad = Hints(row, other)
+  local hint, hint_gamepad = Hints(button, other)
   Expect(
     hint:find("Clear filter", 1, true) and hint_gamepad:find("Clear filter", 1, true),
     "clear: no clear line with a filter set: " .. hint .. " / " .. hint_gamepad
   )
   notes[#notes + 1] = "hints, a filter set: " .. hint .. " / " .. hint_gamepad
 
-  row:OnAltActivate(other, false)
+  WhenBuiltPanel.Click(button, { right = true })
   Expect(
     next(Stored(other)) == nil and Same(Stored(third), { Coward = Negative }),
     "clear: a right click did not clear the clicked site's filter alone"
   )
   window:delete()
 
-  window, row = Rows(other)
-  hint, hint_gamepad = Hints(row, other)
+  window, button = Open(other)
+  hint, hint_gamepad = Hints(button, other)
   Expect(
     not hint:find("Clear filter", 1, true) and not hint_gamepad:find("Clear filter", 1, true),
     "clear: a clear line with no filter set: " .. hint .. " / " .. hint_gamepad
@@ -417,28 +423,43 @@ local ok, err = pcall(function()
   -- An edit writes a new copy_params (M.Params).
   M.Params(other).traits_filter = {}
   local params = other.copy_params
-  row:OnAltActivate(other, false)
-  row:OnShortcut("ButtonX", "gamepad")
+  WhenBuiltPanel.Click(button, { right = true })
+  WhenBuiltPanel.Click(button, { button = "X" })
   Expect(other.copy_params == params, "clear: a clear acted on an empty filter")
 
   -- A Ctrl+right click, then the gamepad's X.
   M.Params(other).traits_filter = { Coward = Negative }
-  WhenBuiltPanel.Click(row, { ctrl = true, right = true })
+  WhenBuiltPanel.Click(button, { ctrl = true, right = true })
   Expect(
     next(Stored(other)) == nil and Same(Stored(third), { Coward = Negative }),
     "clear: a Ctrl+right click cleared more than the clicked site's filter"
   )
 
+  -- X by the button's own shortcut handler, as the game gives a strip button only Y.
   M.Params(other).traits_filter = { Coward = Negative }
-  row:OnShortcut("ButtonX", "gamepad")
-  Expect(next(Stored(other)) == nil, "clear: the gamepad's X did not clear the filter")
+  Expect(
+    button:OnShortcut("ButtonX", "gamepad") == "break" and next(Stored(other)) == nil,
+    "clear: the button's shortcut handler did not take the gamepad's X to clear the filter"
+  )
   Expect(M.Get(other, "accept_colonists") == false, "clear: a clear touched the site's Immigration")
+
+  -- A Y sent with no press before it, which XButton would take for a right click.
+  M.Params(other).traits_filter = { Coward = Negative }
+  Expect(
+    button:OnShortcut("ButtonY", "gamepad") == "break"
+      and Same(Stored(other), { Coward = Negative })
+      and Dialog()
+      and Dialog().context.WhenBuiltSetForAll,
+    "clear: the gamepad's Y did not open the dialog to set for all, or cleared the filter"
+  )
+  CloseDialog("DomeTraits")
+  M.Params(other).accept_colonists = false
 
   -- all: identical filters grey APPLY TO ALL SITES, and the plain dialog keeps the game's APPLY.
   M.Params(other).traits_filter = { Enthusiast = Positive }
   M.Params(third).traits_filter = { Enthusiast = Positive }
   before = Fields(other)
-  WhenBuiltPanel.Click(row, { ctrl = true })
+  WhenBuiltPanel.Click(button, { ctrl = true })
   dlg = Dialog()
   Expect(dlg and dlg.context.dome == other, "all: Ctrl+click did not open the dialog on the site")
 
@@ -475,7 +496,7 @@ local ok, err = pcall(function()
   CloseDialog("DomeTraits")
 
   M.Params(third).traits_filter = nil
-  row:OnActivate(other, false)
+  WhenBuiltPanel.Click(button)
   dlg = Dialog()
   Expect(
     TGetID(dlg:ActionById("apply").ActionName) == 5447 and not Enabled(dlg),
@@ -484,7 +505,7 @@ local ok, err = pcall(function()
   CloseDialog("DomeTraits")
 
   -- The gamepad's Y: enabled with differing filters and no edit, CLOSE not asking.
-  row:OnAltActivate(other, true)
+  WhenBuiltPanel.Click(button, { button = "Y" })
   dlg = Dialog()
   Expect(
     dlg and TGetID(dlg:ActionById("apply").ActionName) == 594802000054,
@@ -495,7 +516,7 @@ local ok, err = pcall(function()
   Expect(not asked and closed, "all: CLOSE asked with no edit, or stayed open")
 
   -- APPLY on the main page.
-  row:OnAltActivate(other, true)
+  WhenBuiltPanel.Click(button, { button = "Y" })
   dlg = Dialog()
   Action(dlg, "apply")
   Expect(

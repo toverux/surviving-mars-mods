@@ -51,12 +51,12 @@ local function UnfilledTags(id, win)
 end
 
 -- What the finished building's panel shows, read off the game: Notify first, the buttons of its
--- strip from the left, those the mod shows as rows, then the sections under it from the top.
+-- strip from the left, then the sections under it from the top.
 -- checks/order.ts pins the order for every building.
 local ORDERS = {
-  DomeBasic = "notify priority ui_working traits_filter birth_policy allow_work_in_connected "
+  DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
     .. "allow_service_in_connected accept_colonists",
-  DroneHubExtender = "notify priority ui_working uplink_handle",
+  DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
   Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
   Hotel = "notify priority ui_working filter_residents closed_residence_slots",
   MachinePartsFactory = "notify priority ui_working specialist_enforce_mode queued_upgrades "

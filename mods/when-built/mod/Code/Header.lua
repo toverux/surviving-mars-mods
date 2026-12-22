@@ -4,7 +4,8 @@
 -- as the building's own button, named beside each.
 
 local M = WhenBuilt
-local Text, WithTags, CycleControl = M.Text, M.WithTags, M.CycleControl
+local View, WithTags, Text = M.View, M.WithTags, M.Text
+local NewControl, CycleControl = M.NewControl, M.CycleControl
 
 local COMMON = "UI/CommonRemaster/"
 local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
@@ -165,6 +166,54 @@ local function NotifyButton(strip, site, view, class, setting)
   end)
 end
 
+-- As the dome's Filter by Traits button (sectionDome), its rollover ending with the count of traits
+-- set, which the game's leaves to the dialog.
+local function TraitsFilterButton(strip, site, view, class, setting)
+  AddButton(strip, M.TraitsFilterControl(site, setting), function(self, view)
+    self:SetIcon(IPBUTTONS .. "colonists_accept.png")
+    self:SetRolloverTitle(T(362)) -- Filter by Traits
+    self:SetRolloverText(table.concat({
+      T(363), -- Filter by Traits rollover
+      T {
+        594802000056,
+        "Traits set:<right><em><count></em>",
+        count = table.count(view.traits_filter),
+      },
+    }, "<newline><newline>"))
+  end)
+end
+
+-- Clears the site's interaction_mode where no link mode runs on it: a save keeps the field and
+-- drops the mode, and so does a change to another interface mode (Salvage), which the game's link
+-- mode would then read as running.
+local function DropStaleLinkMode(site)
+  if site.interaction_mode and not GetUnitControlDlg(site) then
+    site.interaction_mode = false
+  end
+end
+
+-- As the extender's Link button (customDroneHubExtender): its click runs the game's link mode with
+-- the site as its controlled unit, which answers it as a built extender does (the link methods,
+-- Hooks.lua). It takes no Ctrl+click, as the game's does not.
+local function LinkButton(strip, site, view, class, setting)
+  local control = NewControl(site, setting, {
+    hint = InfopanelButton.RolloverHint,
+    hint_gamepad = InfopanelButton.RolloverHintGamepad,
+    change = function()
+      DropStaleLinkMode(site)
+      View(site)[setting.toggle](site)
+    end,
+  })
+
+  AddButton(strip, control, function(self, view)
+    self:SetRolloverTitle(T(12868)) -- Link extender
+    self:SetRolloverText(T(12867)) -- Link extender rollover
+
+    DropStaleLinkMode(site)
+    view[setting.toggle .. "_Update"](site, self)
+  end)
+end
+
 local PRIORITY_ICONS = { "normal_priority.png", "high_priority.png" }
 
 -- As the building's priority button (ipBuilding).
@@ -234,4 +283,5 @@ local function ToggleButton(strip, site, view, class, setting)
 end
 
 M.AddHeader, M.AddStrip = AddHeader, AddStrip
-M.NotifyButton, M.PriorityButton, M.ToggleButton = NotifyButton, PriorityButton, ToggleButton
+M.NotifyButton, M.TraitsFilterButton, M.LinkButton = NotifyButton, TraitsFilterButton, LinkButton
+M.PriorityButton, M.ToggleButton = PriorityButton, ToggleButton

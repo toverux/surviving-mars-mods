@@ -176,10 +176,10 @@ local function TraitsFilterControl(site, setting)
         or activate
     end,
     hint_gamepad = function(view)
-      local open = T { 827604137453, hint = T(362) } -- <ButtonA> <hint>, Filter by Traits
+      local activate = InfopanelButton.RolloverHintGamepad
       return next(view.traits_filter)
-          and T { 594802000052, "<hint><newline><ButtonX> Clear filter", hint = open }
-        or open
+          and T { 594802000052, "<hint><newline><ButtonX> Clear filter", hint = activate }
+        or activate
     end,
     change = function(step, broadcast)
       if step > 0 then

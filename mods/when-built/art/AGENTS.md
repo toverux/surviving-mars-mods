@@ -8,7 +8,6 @@ When Built's icons and its store images, each written to its `mod/Images/` by a 
 2. The script that owns what changed:
    - `python3 mods/when-built/art/icons.py`: the mod's section and notification icons, the preview's logo glyph and screenshot 4's glyphs. Styles and motifs sit at its top; each style copies one family of the game's glyphs.
    - `python3 mods/when-built/art/strip.py`: the Notify button, `mod/Images/notify.png` and `notify_on.png`, on the game's strip hexes. The bell's shading, and what hovering does to a glyph, sit at its top; `--check` holds the latter, and the hexes, to the game's sprites (`checks/strip.ts`).
-   - `python3 mods/when-built/art/buttons.py`: `mod/Images/Buttons/`, the row icons cut from the game's button sprites. A new name goes in its lists and in `BUTTON_BACKS` (`mod/Code/Rows.lua`).
    - `python3 mods/when-built/art/store.py`: the preview, its square Steam version and the four screenshots, from `texts.txt`, `backgrounds/` and `work/`. A fresh clone has no `work/`: run `icons.py`, then capture, first.
 3. `mise images:optimize`, then open every image rewritten. For an icon, also look at it in game: `tools/game.sh reload when-built`, then a construction site's panel; the notification icon shows once its notification is removed for a few seconds and raised again, greyed: only its light and shade count.
 

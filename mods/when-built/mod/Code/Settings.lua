@@ -15,6 +15,8 @@
 --             panel class, or the title, text, hint and hint_gamepad the game gives it inline,
 --             the title a function of the View and the class where buildings differ.
 --   row       the row builder (Rows.lua). A key another row edits has neither a button nor a row.
+--   spawns    its row spawns the game's own class, the one section names. That class gone, the row
+--             alone is left out.
 --   values    the cycle of values a click steps through (default: booleans).
 --   valid     valid(value): whether a stored value is one it takes, when values does not say.
 --   get, set  the building's own getter and setter method names, when the value is not a field.
@@ -315,7 +317,7 @@ local function Settings()
       key = "traits_filter",
       class = "Dome",
       strip = "sectionDome",
-      row = M.TraitsFilterRow,
+      button = M.TraitsFilterButton,
       when = LifeSupport,
       broadcast = "DomeBuildings",
       needs = { "ApplyTraitsFilter" },
@@ -948,7 +950,12 @@ local function Settings()
       class = "DroneHubExtenderBase",
       strip = "customDroneHubExtender",
       section = "sectionUplink",
-      row = M.UplinkRow,
+      button = M.LinkButton,
+      row = M.UplinkSection,
+      -- Validate looks for the class at load: were it gone, the log would say so there and the
+      -- panel count it among the features that are off, where a row failing as it builds shows no
+      -- note. Not in check, which would take the Link button too.
+      spawns = true,
       broadcast = false,
       toggle = "ToggleLinkInteractionMode",
       -- What the game's link mode asks of its controlled unit, which the site answers with
@@ -966,7 +973,6 @@ local function Settings()
       },
       check = function()
         return MissingGlobal { "GetUnitControlDlg", "SelectionArrowAdd", "HandleToObject" }
-          or not g_Classes.sectionUplink and "no sectionUplink"
           or g_Classes.DroneHubExtenderBase.uplink_handle ~= nil
             and "DroneHubExtenderBase:uplink_handle is taken"
       end,

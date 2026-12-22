@@ -55,7 +55,6 @@ Control.__index = Control
 --                   have written. Blank, the control shows no hint at all.
 --   hint_gamepad    the same for the gamepad (default: Change).
 --   own_hints       its hints are the game's own, Set for all lines included.
---   before_draw     runs on the site ahead of each draw.
 --   item            which of the setting's controls it is, where it has several: a resource, an
 --                   upgrade, a shift, a slot.
 local function NewControl(site, setting, def)
@@ -120,10 +119,6 @@ function Control:Shortcut(shortcut, win)
 end
 
 local function Draw(self, win, update)
-  if self.before_draw then
-    self.before_draw(self.site)
-  end
-
   local view = View(self.site)
 
   update(win, view)
@@ -184,28 +179,5 @@ local function CycleControl(site, setting, def)
   return control
 end
 
--- Clears the site's interaction_mode where no link mode runs on it: a save keeps the field and
--- drops the mode, which the game's link mode would then read as running.
-local function DropStaleLinkMode(site)
-  if site.interaction_mode and not GetUnitControlDlg(site) then
-    site.interaction_mode = false
-  end
-end
-
--- The extender's Link button (customDroneHubExtender): its click runs the game's link mode with the
--- site as its controlled unit, which answers it as a built extender does (the link methods,
--- Hooks.lua). It takes no Ctrl+click, as the button does not.
-local function LinkControl(site, setting)
-  return NewControl(site, setting, {
-    hint = InfopanelButton.RolloverHint,
-    hint_gamepad = InfopanelButton.RolloverHintGamepad,
-    before_draw = DropStaleLinkMode,
-    change = function()
-      DropStaleLinkMode(site)
-      View(site)[setting.toggle](site)
-    end,
-  })
-end
-
 M.GuardContext, M.Text = GuardContext, Text
-M.NewControl, M.CycleControl, M.LinkControl = NewControl, CycleControl, LinkControl
+M.NewControl, M.CycleControl = NewControl, CycleControl

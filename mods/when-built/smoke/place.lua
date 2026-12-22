@@ -245,7 +245,7 @@ local cases = {
       allow_work_in_connected = false,
       allow_service_in_connected = false,
     },
-    -- The copy's site, and a site placed from its own GetCopyParams, read "2 set".
+    -- The copy's site, and a site placed from its own GetCopyParams, tell 2 traits set.
     site = function(site)
       local again = PlaceConstructionSite(UICity, "DomeBasic", point(100000, 520000), 0)
 
@@ -254,13 +254,13 @@ local cases = {
       local bad = {}
       for name, target in sorted_pairs { copy = site, ["copy of the copy"] = again } do
         local window = WhenBuiltPanel.Open(target)
-        local row = WhenBuiltPanel.Control(window, "traits_filter")
-        local right = row and TTranslate(row:GetTitleRight(), target)
+        local button = WhenBuiltPanel.Control(window, "traits_filter")
+        local count = button and WhenBuiltPanel.TraitsSet(button)
 
         window:delete()
 
-        if right ~= "2 set" then
-          bad[#bad + 1] = name .. "'s site's Filter by Traits reads " .. tostring(right)
+        if count ~= "2" then
+          bad[#bad + 1] = name .. "'s site's Filter by Traits counts " .. tostring(count)
         end
       end
       DoneObject(again)

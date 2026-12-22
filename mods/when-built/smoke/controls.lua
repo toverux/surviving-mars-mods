@@ -1,7 +1,8 @@
 -- The lookup every other step finds a setting's control by, whatever its form on the panel, run
 -- first by sequence.sh: the global WhenBuiltPanel. The mod marks each window it adds for a setting
 -- with the setting's key (WhenBuiltSetting), and with which of the setting's controls it is where
--- it has several (WhenBuiltItem: a resource or its group, an upgrade, a shift, a slot).
+-- it has several (WhenBuiltItem: a resource or its group, an upgrade, a shift, a slot, the uplink's
+-- "target" beside its Link button).
 
 local Panel = {}
 
@@ -10,7 +11,25 @@ function Panel.Open(site)
   local window = XWindow:new({}, terminal.desktop)
 
   sectionConstructionSite.WhenBuiltAddSections(window, site)
+  window:Open() -- As a panel's sections are, some of the game's controls drawing only then.
   return window
+end
+
+-- The text as a player reads it on obj, its tags left out.
+function Panel.Plain(text, obj)
+  return (TTranslate(text or "", obj):gsub("<[^>]*>", ""))
+end
+
+-- The count of traits set that the site's Filter by Traits button tells, as text, or nil.
+function Panel.TraitsSet(button)
+  return Panel.Plain(button:GetRolloverText(), button.context):match("Traits set:%s*(%d+)$")
+end
+
+-- The button naming the target in the site's Uplink section, or nil.
+function Panel.UplinkPill(window)
+  local section = Panel.Control(window, "uplink_handle", "target")
+
+  return section and GetFirstChildOfKind(section, "XTextButton", true)
 end
 
 -- The settings' controls in window (an Open one, or a site's infopanel), in the panel's order.

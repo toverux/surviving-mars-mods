@@ -1,5 +1,6 @@
--- The When Built strip under a gamepad, on a dome site's own infopanel, each press sent as the game
--- receives a controller's (terminal.Shortcut), its focus read after each:
+-- The When Built strip under a gamepad, on a dome site's own infopanel, then on an extender site's,
+-- each press sent as the game receives a controller's (terminal.Shortcut), its focus read after
+-- each:
 --   the way in    Down from the site's own strip reaches the When Built header, whose Right enters
 --                 the strip and follows it to its last button, whose Left goes back to the header,
 --                 and whose buttons' Down leaves for the next section.
@@ -8,6 +9,13 @@
 --   the site      Right on the map still enters the site's own strip and follows it; RT with the
 --                 D-pad and with B still act on the site's construction, whatever button has the
 --                 focus.
+--   the filter    X on a dome site's Filter by Traits button clears the filter, and Y opens the
+--                 dialog to set for all, the filter kept.
+--   the uplink    on an extender's site, a link pick names its target on the open panel's pill.
+--                 Down from the strip reaches the Uplink section, whose Right enters the pill,
+--                 which follows the target once built, and whose Left goes back; a mouse click on
+--                 the pill, given to the game's desktop at its place on the screen, selects the
+--                 target, the strip and the link mode untouched.
 
 local failures = {}
 local function Expect(ok, text)
@@ -17,6 +25,8 @@ local function Expect(ok, text)
 end
 
 local site = PlaceConstructionSite(UICity, "DomeBasic", point(200000, 760000), 0)
+local target = PlaceConstructionSite(UICity, "DroneHub", point(300000, 760000), 0)
+local extender = PlaceConstructionSite(UICity, "DroneHubExtender", point(306000, 760000), 0)
 
 -- With the game's window in the background, the desktop drops every focus's effects.
 local desktop = terminal.desktop
@@ -26,24 +36,31 @@ if background then
 end
 
 GetInGameInterface():SetMode("selection")
-SelectObj(site)
-Sleep(500)
 
-local panel = GetDialog("Infopanel")
-local section
+local panel, section
 
-local function walk(win)
-  if IsKindOf(win, "InfopanelSection") and rawget(win, "idStrip") then
-    section = win
+-- Selects obj: panel is then its infopanel, and section the When Built one in it, if any.
+local function Show(obj)
+  SelectObj(obj)
+  Sleep(500)
+
+  panel, section = GetDialog("Infopanel"), nil
+
+  local function walk(win)
+    if IsKindOf(win, "InfopanelSection") and rawget(win, "idStrip") then
+      section = win
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
   end
-  for _, child in ipairs(win) do
-    walk(child)
+
+  if panel then
+    walk(panel)
   end
 end
 
-if panel then
-  walk(panel)
-end
+Show(site)
 
 local function Focus()
   return desktop:GetKeyboardFocus()
@@ -91,16 +108,21 @@ local function Lit(button)
 end
 
 local function Close()
+  CloseDialog("DomeTraits")
   SelectObj(false)
-  DoneObject(site)
+  for _, obj in ipairs { site, target, extender } do
+    DoneObject(obj)
+  end
   if background then
     desktop:OnSystemInactivate()
   end
 end
 
-if not section then
+local filter = section and WhenBuiltPanel.Control(panel, "traits_filter")
+
+if not filter then
   Close()
-  return "FAIL gamepad\nno When Built strip on a dome site's infopanel"
+  return "FAIL gamepad\nno When Built strip, or Filter by Traits button, on a dome site's infopanel"
 end
 
 local function Expected(press, want)
@@ -168,6 +190,91 @@ Expect(
     and next_section.box:miny() >= section.box:maxy(),
   "Down from the strip focused " .. Name(next_section) .. ", not the section under it"
 )
+
+local set_filter = { Coward = TraitFilterState.Negative }
+
+WhenBuilt.Params(site).traits_filter = set_filter
+filter:SetFocus()
+Press("ButtonY")
+
+local dlg = GetDialog("DomeTraits")
+Expect(
+  dlg and dlg.context.WhenBuiltSetForAll,
+  "Y on the Filter by Traits button did not open the dialog to set for all"
+)
+Expect(
+  next(WhenBuilt.View(site).traits_filter),
+  "Y on the Filter by Traits button cleared the filter"
+)
+CloseDialog("DomeTraits")
+Sleep(300)
+
+Expect(filter.window_state ~= "destroying", "the panel did not outlive the traits dialog")
+filter:SetFocus()
+Expect(Press("ButtonX") == filter, "X on the Filter by Traits button took its focus away")
+Expect(
+  not next(WhenBuilt.View(site).traits_filter),
+  "X on the Filter by Traits button did not clear the filter"
+)
+
+-- The extender's site.
+Show(extender)
+
+local link = section and WhenBuiltPanel.Control(panel, "uplink_handle")
+local uplink = section and WhenBuiltPanel.Control(panel, "uplink_handle", "target")
+local pill = section and WhenBuiltPanel.UplinkPill(panel)
+
+if not (section and link and pill) then
+  Expect(false, "no strip, Link button or Uplink section on an extender site's infopanel")
+else
+  Expect(not pill.context, "the pill of an unlinked extender's site has a target")
+
+  -- An open panel redraws itself every second: stopped, only what the mod announces redraws it.
+  panel:DeleteThread("update")
+  extender:InteractWithObject(target)
+  Sleep(300)
+  Expect(pill.context == target, "the target picked, the open panel's pill does not name it")
+
+  section:SetFocus()
+  Expected("DPadRight", section.idStrip[1])
+  Expected("DPadRight", link)
+  Expect(Lit(link), "the Link button: focused, it is not lit, or has no rollover on its left")
+  Expected("DPadDown", uplink)
+  Expected("DPadRight", pill)
+
+  -- The target completing under the focused pill.
+  local hub = target:Complete(true)
+  Sleep(300)
+  Expect(
+    pill.context == hub and Focus() == pill,
+    "the target completing, the pill lost it, or lost the focus"
+  )
+  target = hub
+
+  Expected("DPadLeft", uplink)
+  Expected("DPadUp", section)
+
+  Press("ButtonA") -- On the header: nothing to act on.
+  Expect(not extender.interaction_mode, "A on the header started the link mode")
+
+  local reached = false
+  for _, button in ipairs(section.idStrip) do
+    local press = button.OnPress
+    button.OnPress = function(...)
+      reached = true
+      return press(...)
+    end
+  end
+
+  local centre = pill.box:Center()
+  desktop:MouseEvent("OnMouseButtonDown", centre, "L", "gamepad")
+  desktop:MouseEvent("OnMouseButtonUp", centre, "L", "gamepad")
+  Expect(SelectedObj == target, "a click on the pill did not select the target")
+  Expect(
+    not reached and not extender.interaction_mode,
+    "a click on the pill reached the strip, or started the link mode"
+  )
+end
 
 Close()
 

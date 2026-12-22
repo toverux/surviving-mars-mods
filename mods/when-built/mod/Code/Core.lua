@@ -721,6 +721,10 @@ function M.Validate()
       for name in pairs(setting.answers or empty_table) do
         M.SETTINGS_BY_GETTER[name] = setting
       end
+      if setting.spawns and not g_Classes[setting.section] then
+        M.disabled[#M.disabled + 1] =
+          { what = "section of " .. setting.key, why = "no class " .. setting.section }
+      end
     end
   end
 

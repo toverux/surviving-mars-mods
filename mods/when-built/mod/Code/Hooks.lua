@@ -14,21 +14,26 @@ local function AddSections(window, site)
   end
 
   -- Adds the setting's controls to parent by build, its button or row builder, where the site's
-  -- building has it, on their own: one setting failing leaves the others. Each window it adds holds
-  -- the setting's key, by which smoke/controls.lua finds it.
+  -- building has it, on their own: a build failing leaves the setting's controls out of parent and
+  -- every other one in place. Each window it adds holds the setting's key, by which
+  -- smoke/controls.lua finds it.
   local function AddControls(parent, setting, build)
     local first = #parent + 1
 
     M.control_context = setting.key .. " (" .. class.class .. ")"
-    M.Guard("build " .. M.control_context, function()
+    local ok = M.Guard("build " .. M.control_context, function()
       if Matches(setting, view, class) then
         build(parent, site, view, class, setting)
       end
     end)
     M.control_context = nil
 
-    for i = first, #parent do
-      parent[i].WhenBuiltSetting = setting.key
+    for i = #parent, first, -1 do
+      if ok then
+        parent[i].WhenBuiltSetting = setting.key
+      else
+        parent[i]:delete()
+      end
     end
   end
 
@@ -81,9 +86,9 @@ local function Extender(site)
   return setting and view and Matches(setting, view, class) and class or nil
 end
 
--- The game's link mode, run on an extender's site by its control (LinkControl, Controls.lua), makes
--- the site its controlled unit (UnitDirectionModeDialog), which it asks what it asks of a built
--- extender: the extender class's own answer, run on the site.
+-- The game's link mode, run on an extender's site by its Link button (LinkButton, Header.lua),
+-- makes the site its controlled unit (UnitDirectionModeDialog), which it asks what it asks of a
+-- built extender: the extender class's own answer, run on the site.
 local function LinkMethod(name)
   return function(site, ...)
     local class = Extender(site)

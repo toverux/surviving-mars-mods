@@ -9,7 +9,6 @@ local Text, GuardContext = M.Text, M.GuardContext
 local NewControl, CycleControl = M.NewControl, M.CycleControl
 
 local SECTIONS = "UI/IconsRemaster/Sections/"
-local IPBUTTONS = "UI/IconsRemaster/IPButtons/"
 
 -- Vanilla slot rollovers (OpenSlot/ClosedSlot in Workplace.lua, sectionResidenceList).
 local OPEN_SLOT = {
@@ -52,33 +51,6 @@ local CLOSED_HOME = {
   "RolloverHint",
   T(8990), -- <right_click> Open this residential slot
 }
-
--- The game's button icons are two-column sprites (idle, rollover) with an upright hex baked in,
--- unlike a row's icon. Images/Buttons holds the glyph of each, cut out of its sprite, to draw on
--- the section hex named here, the one of its sprite's colour.
-local BUTTON_BACKS = {
-  colonists_accept = "base",
-  link_drone_hub_extender = "base",
-  cancel = "on",
-}
-
--- Shows a button's icon (the game's sprite path) as a row icon; a sprite without a glyph draws as
--- it is, with its own hex.
-local function SetButtonIcon(row, icon)
-  local name = icon:match("([%w_]+)%.%a+$")
-  local back = BUTTON_BACKS[name]
-
-  if back then
-    row:SetIcon(M.IMAGES .. "Buttons/" .. name .. ".png")
-    row:SetIconBack(SECTIONS .. "ip_sections_" .. back .. ".png")
-    row.idIcon:SetColumns(1)
-    return
-  end
-  row:SetIconBack("")
-  row:SetIcon(icon)
-  row.idIcon:SetColumns(2)
-  row.idIcon:SetColumn(1)
-end
 
 local function YesNo(value)
   return value and T(1138) or T(1139) -- Yes, No
@@ -754,40 +726,35 @@ local function RangeSection(window, site, view, class, setting)
   slider:SetScroll(view[setting.key])
 end
 
--- The extender's Uplink section (sectionUplink) and its Link button (customDroneHubExtender) as one
--- row: the section's title and target, the button's icon, text, and action (LinkControl).
-local function UplinkRow(window, site, view, class, setting)
-  AddRow(window, M.LinkControl(site, setting), {
-    title_align = "left",
-    update = function(self, view)
-      local target = M.UplinkTarget(view[setting.key])
+-- The extender's Uplink section: the game's own (sectionUplink), the one section class the mod
+-- spawns, as it reads nothing but its target from its context. That context is a stand-in for the
+-- extender, holding the site's target. The section draws once, so its pill, the button naming the
+-- target and selecting it, is handed the current one on each of the site's changes.
+local function UplinkSection(window, site, view, class, setting)
+  local game = g_Classes[setting.section]
+  if not game then
+    return
+  end
 
-      view[setting.toggle .. "_Update"](site, self)
-      SetButtonIcon(self, self.idIcon:GetImage())
-      self:SetTitle(sectionUplink.Title)
-      self:SetTitleRight(target and target:GetDisplayName() or T(836581396126)) -- No Uplink
-      self:SetRolloverTitle(T(957705978986)) -- Uplink
-      self:SetRolloverText(T(12867)) -- Link extender rollover
-    end,
-  })
-end
+  local function Target()
+    return M.UplinkTarget(View(site)[setting.key]) or false
+  end
 
--- As the dome's Filter by Traits button (sectionDome), with the count of traits set.
-local function TraitsFilterRow(window, site, view, class, setting)
-  AddRow(window, M.TraitsFilterControl(site, setting), {
-    title_align = "left",
-    update = function(self, view)
-      local count = table.count(view.traits_filter)
+  local section = game:new({ WhenBuiltItem = "target" }, window, { uplink = Target() })
+  local pill = GetFirstChildOfKind(section, "XTextButton", true)
 
-      SetButtonIcon(self, IPBUTTONS .. "colonists_accept.png")
-      self:SetTitle(T(362)) -- Filter by Traits
-      self:SetTitleRight(
-        count > 0 and T { 594802000049, "<count> set", count = count } or T(6761) -- None
-      )
-      self:SetRolloverTitle(T(362))
-      self:SetRolloverText(T(363)) -- Filter by Traits rollover
-    end,
-  })
+  -- Raised as the section builds, which leaves it out whole.
+  if not pill then
+    error("no target button in " .. setting.section)
+  end
+
+  -- A window of the mod's own hears the site, so the section keeps every handler it has.
+  XContextWindow:new({
+    Dock = "ignore",
+    OnContextUpdate = Guarded("draw", function()
+      pill:SetContext(Target())
+    end),
+  }, section, site)
 end
 
 -- Adds a row whose click opens the game's items dialog beside it, on the building's list idx, with
@@ -1015,9 +982,8 @@ M.OvertimeRow = OvertimeRow
 M.ShiftRows = ShiftRows
 M.ResidenceSection = ResidenceSection
 M.RangeSection = RangeSection
-M.UplinkRow = UplinkRow
+M.UplinkSection = UplinkSection
 M.TraitRows = TraitRows
-M.TraitsFilterRow = TraitsFilterRow
 M.CropRows = CropRows
 M.RecipeRows = RecipeRows
 M.SpecializationRow = SpecializationRow
