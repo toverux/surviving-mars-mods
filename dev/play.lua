@@ -39,16 +39,43 @@ local function SetSearchFocus(allowed)
   edit.SetFocus = not allowed and empty_func or nil
 end
 
+-- Whether the desktop stays active with the game's window in the background. The window losing the
+-- system's focus takes the focused control's effects away, and presses sent after it miss: a check
+-- that reads the focus then fails. P.background is whether the window is there while held.
+local function HoldActive(held)
+  local desktop = terminal.desktop
+  desktop.OnSystemActivate, desktop.OnSystemInactivate = nil, nil
+
+  if held then
+    P.background = P.background or desktop.inactive
+    desktop:OnSystemActivate()
+
+    desktop.OnSystemActivate = function()
+      P.background = false
+    end
+    desktop.OnSystemInactivate = function()
+      P.background = true
+    end
+    return
+  end
+
+  if P.background then
+    desktop:OnSystemInactivate()
+  end
+  P.background = nil
+end
+
 -- Game time runs at speed (default 4, or "pause") with nothing to stop or disturb it: popups and
 -- story events take their first choice without pausing, as under the game's own tests
--- (config.NoUserInteraction), no disaster starts (the NoDisasters game rule), and the developer
--- menu's search box takes no focus. End undoes all three before a save: a popup answered this way
--- can leave the game unable to save.
+-- (config.NoUserInteraction), no disaster starts (the NoDisasters game rule), the developer menu's
+-- search box takes no focus, and the game keeps its own with its window in the background. End
+-- undoes all four before a save: a popup answered this way can leave the game unable to save.
 function P.Begin(speed)
   table.change(config, "SmrPlay", { NoUserInteraction = true })
   Game.game_rules = Game.game_rules or {}
   table.change(Game.game_rules, "SmrPlay", { NoDisasters = true })
   SetSearchFocus(false)
+  HoldActive(true)
 
   SetGameSpeed(speed or 4)
 end
@@ -57,6 +84,7 @@ function P.End()
   table.restore(config, "SmrPlay", true)
   table.restore(Game.game_rules, "SmrPlay", true)
   SetSearchFocus(true)
+  HoldActive(false)
   SetGameSpeed("pause")
 end
 

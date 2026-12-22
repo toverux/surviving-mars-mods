@@ -34,12 +34,7 @@ local factory_built =
 local target = PlaceConstructionSite(UICity, "DroneHub", point(300000, 760000), 0)
 local extender = PlaceConstructionSite(UICity, "DroneHubExtender", point(306000, 760000), 0)
 
--- With the game's window in the background, the desktop drops every focus's effects.
 local desktop = terminal.desktop
-local background = desktop.inactive
-if background then
-  desktop:OnSystemActivate()
-end
 
 GetInGameInterface():SetMode("selection")
 
@@ -118,9 +113,6 @@ local function Close()
   SelectObj(false)
   for _, obj in ipairs { site, target, extender, factory, factory_built } do
     DoneObject(obj)
-  end
-  if background then
-    desktop:OnSystemInactivate()
   end
 end
 
