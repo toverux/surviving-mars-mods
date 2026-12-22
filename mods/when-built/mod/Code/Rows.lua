@@ -394,37 +394,6 @@ local function OvertimeRow(window, site, view, class, setting)
   })
 end
 
--- Worker, trainee or Robot slot icons in a sectionWorkshiftsRow's idWorkers strip
--- (UIWorkshiftUpdate): the first open ones, then closed ones, closed counted in view[key][shift].
-local function UpdateSlots(row, site, view, shift, slots)
-  local strip = row.idWorkers
-
-  if #strip ~= slots.max then
-    strip:DeleteChildren()
-    for i = 1, slots.max do
-      local person = XTemplateSpawn("InfopanelPerson", strip)
-      person.OnPress = empty_func
-      person.OnAltPress = Guarded("click slot", function()
-        local key = rawget(person, "slots_key")
-        local closed = table.copy(View(site)[key] or empty_table)
-
-        closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, slots.max)
-        Params(site)[key] = closed
-        ObjModified(site)
-      end)
-    end
-    strip:ResolveRelativeFocusOrder()
-  end
-
-  strip:SetVisible(slots.max > 0 and not slots.hidden)
-
-  local open = slots.max - ((view[slots.key] or empty_table)[shift] or 0)
-  for i, person in ipairs(strip) do
-    rawset(person, "slots_key", slots.key)
-    SetObjPropertyList(person, slots.props(i <= open))
-  end
-end
-
 -- A shift's state, "open", "closed", or "robots" (DLC alan): the building's GetWorkshiftState,
 -- which the game's Ctrl+click compares, where the robot_shifts setting is on. Off, a copy can still
 -- carry robot_shifts, which the View returns and the row could not draw nor leave.
@@ -513,8 +482,9 @@ end
 
 -- Writes the shift states, with each changed shift's slots as the building's OpenShift, CloseShift
 -- and SetShiftRobots leave them: a closed or Robots shift closes all its colonist slots, an open
--- one none, and a new Robots shift opens all its Robot slots. As they do, closing the last open
--- shift turns the building off, and opening one while all are closed turns it on.
+-- one none, and a new Robots shift opens all its Robot slots. A shift no longer Robots drops its
+-- count of closed Robot slots, as a building's copy does. As they do, closing the last open shift
+-- turns the building off, and opening one while all are closed turns it on.
 local function SetShiftState(site, shift, state)
   local view, class = View(site)
   local slots_key, max = ShiftSlots(view, class)
@@ -535,13 +505,11 @@ local function SetShiftState(site, shift, state)
   for i = 1, view.max_shifts do
     closed[i] = states[i] == "closed"
     robots[i] = states[i] == "robots"
-    if states[i] ~= before[i] then
-      if slots then
-        slots[i] = states[i] ~= "open" and max or 0
-      end
-      if robots[i] then
-        robot_slots[i] = 0
-      end
+    if slots and (robots[i] or states[i] ~= before[i]) then
+      slots[i] = states[i] ~= "open" and max or 0
+    end
+    if not robots[i] or before[i] ~= "robots" then
+      robot_slots[i] = 0
     end
   end
 
@@ -562,20 +530,58 @@ local function SetShiftState(site, shift, state)
   end
 end
 
+-- Worker, trainee or Robot slot icons in a sectionWorkshiftsRow's idWorkers strip
+-- (UIWorkshiftUpdate): the first open ones, then closed ones, closed counted in view[key][shift].
+local function UpdateSlots(row, site, view, shift, slots)
+  local strip = row.idWorkers
+
+  if #strip ~= slots.max then
+    strip:DeleteChildren()
+    for i = 1, slots.max do
+      local person = XTemplateSpawn("InfopanelPerson", strip)
+      person.OnPress = empty_func
+      person.OnAltPress = Guarded("click slot", function()
+        local key = rawget(person, "slots_key")
+
+        -- The game copies a Robots shift's slots only with its state, which a site where only
+        -- Robots work shows before any click.
+        if key == "closed_robot_slots" then
+          SetShiftState(site, shift, "robots")
+        end
+
+        local closed = table.copy(View(site)[key] or empty_table)
+
+        closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, slots.max)
+        Params(site)[key] = closed
+        ObjModified(site)
+      end)
+    end
+    strip:ResolveRelativeFocusOrder()
+  end
+
+  strip:SetVisible(slots.max > 0 and not slots.hidden)
+
+  local open = slots.max - ((view[slots.key] or empty_table)[shift] or 0)
+  for i, person in ipairs(strip) do
+    rawset(person, "slots_key", slots.key)
+    SetObjPropertyList(person, slots.props(i <= open))
+  end
+end
+
 -- Turned on with every shift closed, a building opens its second one (ShiftsBuilding's
 -- OnSetUIWorking): the site does the same. Where only Robots work, that shift is theirs, or closes
 -- again and turns the building off (EnforceMachineDomeShifts, read in the game's source). The
 -- second needs a cheat or another mod: the game lets no workplace be placed there before its Robots
 -- are unlocked (MachineDome.lua), so the shift rows do not handle it.
--- A built training building opens none, but one completing with every shift closed is turned off,
--- so its site opens the shift too.
+-- A training building's own button opens none (TrainingBuilding's OnSetUIWorking), nor does its
+-- site's.
 local function PowerShifts(site, on)
   if not on or not M.SETTINGS_BY_KEY.closed_shifts then
     return
   end
 
   local view, class = View(site)
-  if not IsKindOf(class, "ShiftsBuilding") then
+  if not IsKindOf(class, "ShiftsBuilding") or IsKindOf(class, "TrainingBuilding") then
     return
   end
 

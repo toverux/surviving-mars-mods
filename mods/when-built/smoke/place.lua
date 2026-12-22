@@ -455,6 +455,13 @@ local cases = {
       return not off and "on with every shift closed" or nil
     end,
   },
+  -- A School turned on with every shift closed stays on, and so does its copy.
+  {
+    "School",
+    { closed_shifts = { true, true, true }, ui_working = true },
+    { ui_working = true, ["closed_shifts.1"] = true, ["closed_shifts.2"] = true },
+    label = "School on, closed",
+  },
   -- No shuttle serves it, and its copy keeps the flag as it was.
   { "SpaceElevator", {}, { user_include_in_lrt = true } },
   {

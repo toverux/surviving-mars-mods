@@ -18,7 +18,7 @@
 --   a shift    a Ctrl+click on a factory's shift 1 closes it on the other factory too, whose other
 --              shifts and closed slots stay.
 --   the power  closing a factory's last open shift turns it off; turning it on opens the second
---              shift, a School's too; opening a shift while all are closed turns it on. Where
+--              shift, a School's none; opening a shift while all are closed turns it on. Where
 --              only Robots work, that second shift is theirs, or without them the site stays off.
 --   an upgrade a Ctrl+click on a factory's Factory AI row queues it on both factories and not on an
 --              ElectronicsFactory site, with a hint that toggles and never starts construction; a
@@ -330,7 +330,9 @@ local function TurnOnClosed(site)
   return robots and "robots" or view.closed_shifts[2] and "closed" or "open", view.ui_working
 end
 
-Expect(TurnOnClosed(s1) == "open", "turning on a closed School site did not open its second shift")
+-- A School's own button opens no shift.
+local shift, on = TurnOnClosed(s1)
+Expect(shift == "closed" and on, "turning on a closed School site opened a shift, or left it off")
 
 if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
   local class = g_Classes.MachinePartsFactory

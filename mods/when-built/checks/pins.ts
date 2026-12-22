@@ -348,6 +348,10 @@ const UPLINK_FALLBACK =
 // run on the View: what it reads of the building and of the title.
 const workplace = file('Lua/Buildings/Workplace.lua');
 const shifts = 'Lua/Buildings/ShiftsBuilding.lua';
+const trainingPower = body(
+  'Lua/Buildings/TrainingBuilding.lua',
+  'TrainingBuilding:OnSetUIWorking',
+);
 const workshiftsInit = uncommented(
   body('Lua/XDef/sectionWorkshifts.generated.lua', 'sectionWorkshifts:Init'),
 );
@@ -1254,6 +1258,8 @@ const pins: [boolean, string][] = [
       flat(body(shifts, 'ShiftsBuilding:OnSetUIWorking')).includes(
         'if work and self:AreAllShiftsClosed() then self:OpenShift(2) end',
       ) &&
+      trainingPower.includes('Building.OnSetUIWorking(self, work)') &&
+      !/ShiftsBuilding\.OnSetUIWorking|OpenShift/.test(trainingPower) &&
       flat(
         body('DLC/alan/Code/RobotWorkplace.lua', 'RobotWorkplace:EnforceMachineDomeShifts'),
       ).includes(
@@ -1262,7 +1268,7 @@ const pins: [boolean, string][] = [
       ),
     'closing the last shift, opening one while all are closed, or turning a building on then ' +
       'changes its shifts or power in another way: SetShiftState and PowerShifts, ' +
-      'mod/Code/Rows.lua',
+      "mod/Code/Rows.lua, and robot_shifts and ui_working's apply, mod/Code/Settings.lua",
   ],
 ];
 

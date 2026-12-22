@@ -62,6 +62,13 @@ local M = WhenBuilt
 -- all, in an order of its own. checks/order.ts pins it.
 M.ROCKET_ROWS = { "refuel_disabled", "UIWorkRadius", "queued_upgrades" }
 
+-- The View with no Robots shift set yet, as the building is when it picks its shifts. The defaults
+-- of closed_shifts and robot_shifts read each other through CanUseRobots: asked on this, neither
+-- loops.
+local function WithoutRobots(view)
+  return setmetatable({ class = view.class, robot_shifts = {} }, { __index = view })
+end
+
 local function Settings()
   local PRIORITIES, BIRTH_POLICIES = {}, {}
   for priority = 1, const.MaxBuildingPriority do
@@ -1111,9 +1118,10 @@ local function Settings()
         return MissingGlobal { "ShiftNames", "StatsImpacts" }
       end,
       initial = function(view) -- ShiftsBuilding:GameInit.
+        local unset = WithoutRobots(view)
         local closed = {}
         for shift = 1, view.max_shifts do
-          closed[shift] = not view:IsShiftEnabledByDefault(shift)
+          closed[shift] = not unset:IsShiftEnabledByDefault(shift)
             or view.active_shift > 0 and view.active_shift ~= shift
         end
         return closed
@@ -1122,6 +1130,9 @@ local function Settings()
     -- Robots shifts (DLC alan); ShiftRows draws them. The game keeps them with no Robotics Hub in
     -- range, warning on the building, and under the Full Automation law closes those of a building
     -- that has a colonist shift too, as it does for a vanilla copy.
+    -- Where only Robots work (a Machine Dome, a sponsor without colonists), the building makes
+    -- every shift left open a Robots one (EnforceMachineDomeShifts): a value leaving colonists one,
+    -- such as a copy from another dome's, does not count there.
     {
       key = "robot_shifts",
       class = "Workplace",
@@ -1136,8 +1147,32 @@ local function Settings()
         "GetEmptyRobotSlotProps",
         "GetWorkshiftUIRow",
       },
+      valid = function(value, view)
+        if type(value) ~= "table" then
+          return false
+        end
+
+        if not view:IsRobotsOnly() then
+          return true
+        end
+
+        local closed = view.closed_shifts or empty_table
+        for shift = 1, view.max_shifts do
+          if not value[shift] and not closed[shift] then
+            return false
+          end
+        end
+        return true
+      end,
       initial = function(view)
-        return {}
+        local unset, robots = WithoutRobots(view), {}
+        if unset:IsRobotsOnly() and unset:CanUseRobots() then
+          local closed = view.closed_shifts or empty_table
+          for shift = 1, view.max_shifts do
+            robots[shift] = not closed[shift]
+          end
+        end
+        return robots
       end,
     },
     {
@@ -1147,6 +1182,15 @@ local function Settings()
       apply = false,
       initial = function(view)
         return {}
+      end,
+      -- A shift back to colonists keeps its count in the building (SetShiftRobots), which a site
+      -- where only Robots work would show and its building drop: a copy leaves it behind.
+      gather = function(bld)
+        local closed = {}
+        for shift, count in pairs(bld.closed_robot_slots or empty_table) do
+          closed[shift] = bld.robot_shifts and bld.robot_shifts[shift] and count or 0
+        end
+        return closed
       end,
     },
     {
@@ -1238,14 +1282,21 @@ local function Settings()
       key = "ui_working",
       class = "Building",
       strip = "ipBuilding",
-      apply = false,
+      -- The game applies it, then turns a building with every shift closed off in GameInit. A
+      -- training building's own button turns it on without opening one, so its site can be on too.
+      apply = function(bld, value)
+        if IsKindOf(bld, "TrainingBuilding") then
+          bld:SetUIWorking(value)
+        end
+      end,
+      gather = false,
       button = M.ToggleButton,
       when = function(view)
         return view.on_off_button
       end,
       toggle = "ToggleWorking",
       follow = M.PowerShifts,
-      needs = { "ToggleWorking_Update", "GetUIWorkingStatus" },
+      needs = { "ToggleWorking_Update", "GetUIWorkingStatus", "SetUIWorking" },
       game_button = {
         title = T(627191661712), -- Turn On/Off
         text = T(382329017655), -- Turn On/Off rollover, with its status

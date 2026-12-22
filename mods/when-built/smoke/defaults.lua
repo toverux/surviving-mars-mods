@@ -9,6 +9,8 @@
 -- read. The sites of placers are rocket.lua's: the building they complete into deletes itself.
 -- A setting's per-resource getters (answers) are compared on every resource the building has a
 -- request for, which a station's desired amount, read from them, proves too.
+-- Factories stand where only Robots work too: untouched, with a Robot slot closed, and copied from
+-- where colonists work.
 
 local M = WhenBuilt
 
@@ -126,6 +128,24 @@ local function OpenInfopanel(bld)
   return panel
 end
 
+-- fn's result with every workplace read as one only Robots can work, its Robots unlocked: the
+-- fixture has no Machine Dome.
+local function RobotsOnly(fn)
+  local locked, unlocked = IsSponsorColonistLocked, RobotWorkCategoryUnlocked
+  local function yes()
+    return true
+  end
+
+  _G.IsSponsorColonistLocked, _G.RobotWorkCategoryUnlocked = yes, yes
+  local ok, result = pcall(fn)
+  _G.IsSponsorColonistLocked, _G.RobotWorkCategoryUnlocked = locked, unlocked
+
+  if not ok then
+    error(result, 0)
+  end
+  return result
+end
+
 local pending = rawget(_G, "WhenBuiltDefaults")
 if not pending then
   pending = {}
@@ -200,6 +220,129 @@ if not pending then
     }
   end
 
+  -- Sites where only Robots work. A case's copy(x) returns the copy to place its site from, its
+  -- setup(site) readies the site placed; closed counts the closed Robot slots each shift then has.
+  local function Factory(pos_x, params)
+    return PlaceConstructionSite(UICity, "MachinePartsFactory", point(pos_x, 470000), 0, params)
+  end
+
+  -- Clicks the site's second shift until it is in state.
+  local function ClickShift(site, state)
+    for _ = 1, 3 do
+      if M.View(site):GetWorkshiftState(2) == state then
+        return
+      end
+
+      local window = WhenBuiltPanel.Open(site)
+      WhenBuiltPanel.Click(WhenBuiltPanel.Control(window, "closed_shifts", 2))
+      window:delete()
+    end
+    error("clicks never made the shift " .. state, 0)
+  end
+
+  local function CloseRobotSlot(site)
+    local window = WhenBuiltPanel.Open(site)
+    local slots = WhenBuiltPanel.Control(window, "closed_shifts", 2).idWorkers
+
+    slots[#slots]:OnAltPress()
+    window:delete()
+  end
+
+  local robots_only = {
+    { "untouched", closed = { 0, 0, 0 } },
+    { "a slot closed", closed = { 0, 1, 0 }, setup = CloseRobotSlot },
+    {
+      "copied from a building's colonist shift, a Robot slot closed before",
+      closed = { 0, 0, 0 },
+      copy = function(x)
+        local bld = Factory(x):Complete(true)
+
+        bld:SetShiftRobots(2, true)
+        bld.closed_robot_slots[2] = 1
+        bld:SetShiftRobots(2, false)
+        local params = bld:GetCopyParams()
+        DoneObject(bld)
+        return params
+      end,
+    },
+    {
+      "copied from a site's colonist shift, a Robot slot closed before",
+      closed = { 0, 0 }, -- None for a shift never a Robots one.
+      closed_shift = 3, -- Colonists' default, stored by the clicks.
+      copy = function(x)
+        local site = Factory(x)
+        local unlocked = RobotWorkCategoryUnlocked
+
+        _G.RobotWorkCategoryUnlocked = function()
+          return true
+        end
+        local ok, problem = pcall(function()
+          ClickShift(site, "robots")
+          CloseRobotSlot(site)
+          ClickShift(site, "open")
+        end)
+        _G.RobotWorkCategoryUnlocked = unlocked
+        if not ok then
+          error(problem, 0)
+        end
+
+        local params = site:GetCopyParams()
+        DoneObject(site)
+        return params
+      end,
+    },
+  }
+
+  for i, case in ipairs(M.SETTINGS_BY_KEY.robot_shifts and robots_only or empty_table) do
+    local x = 100000 + i * 45000
+    local copy = case.copy and case.copy(x)
+
+    pending[#pending + 1] = RobotsOnly(function()
+      local site = Factory(x, copy and { copy_params = copy })
+      if case.setup then
+        case.setup(site)
+      end
+
+      local view = M.View(site)
+      local expected = {
+        robot_shifts = Copy(view.robot_shifts),
+        closed_shifts = Copy(view.closed_shifts),
+        closed_robot_slots = case.closed,
+        ui_working = view.ui_working,
+      }
+      for shift = 1, 3 do
+        if (expected.robot_shifts[shift] or false) ~= (shift ~= case.closed_shift) then
+          error(case[1] .. ": a Robots-only site shows the wrong state on shift " .. shift, 0)
+        end
+
+        local closed = view.closed_robot_slots[shift] or 0
+        if closed ~= (case.closed[shift] or 0) then
+          error(case[1] .. ": shift " .. shift .. " shows " .. closed .. " Robot slots closed", 0)
+        end
+      end
+
+      local shifts = Shifts(function()
+        return WhenBuiltPanel.Open(site)
+      end)
+
+      local bld = site:Complete(true)
+      -- For its GameInit, which runs once RobotsOnly has returned.
+      bld.IsRobotsOnly = function()
+        return true
+      end
+      bld.CanUseRobots = bld.IsRobotsOnly
+
+      return {
+        id = "MachinePartsFactory for Robots only, " .. case[1],
+        handle = bld.handle,
+        expected = expected,
+        answers = {},
+        shifts = shifts,
+        robots_only = true,
+      }
+    end)
+  end
+
   rawset(_G, "WhenBuiltDefaults", pending)
 
   return "placed " .. #pending
@@ -250,9 +393,12 @@ for _, case in ipairs(pending) do
   end
 
   if case.shifts then
-    local want = (case.laws and ShiftsUnderLaws or Shifts)(function()
-      return OpenInfopanel(bld)
-    end)
+    local function BuiltShifts()
+      return (case.laws and ShiftsUnderLaws or Shifts)(function()
+        return OpenInfopanel(bld)
+      end)
+    end
+    local want = case.robots_only and RobotsOnly(BuiltShifts) or BuiltShifts()
 
     for i = 1, Max(#want, #case.shifts) do
       if case.shifts[i] ~= want[i] then
