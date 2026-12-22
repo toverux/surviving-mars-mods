@@ -5,6 +5,7 @@ symptoms:
   - 'Outside Drone controller range'
   - 'freight lines never join'
   - 'game crashes natively while force-completing every template'
+  - 'the bridge stops replying for good after a placement'
 tags: [smoke, bridge, placement, fixture, freight]
 ---
 
@@ -25,6 +26,7 @@ tags: [smoke, bridge, placement, fixture, freight]
 - A probe building freight lines can leave `FreightStationPart` objects with no parent, which break later placements (`FreightStation.lua:134`): delete them with `ResolveMap(UICity):MapGet("map", "FreightStationPart")`.
 - `site:Complete(true)` updates labels on the next tick, and `site:SetUIWorking` updates `auto_connect` after the call returns: act in one bridge call, read the result in the next.
 - A placed site joins `labels.ConstructionSite` by itself, at its GameInit, a tick after placement: a bridge call that places a site finds it in no label until the next call. One added by hand stays in the label once deleted, and the dead entry breaks later label loops (`HexAxialDistance` returns nil).
+- A `StationSmall` completed on the spot where another stands freezes the game for good, even paused: no error in the log, no bridge reply, only a restart helps. Seen with When Built and Train Lights both unloaded but the test game's other mods loaded, so the game alone was not isolated. Place stations apart, and run `smoke/check.lua` twice before `smoke/place.lua` again: the second run deletes the copies the next round's would land on.
 
 ## Prevention
 
