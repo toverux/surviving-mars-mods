@@ -10,7 +10,7 @@ ID,Text,Translation,VoiceActor,Context
 594802000009,Show a notification when construction completes. Click it to view the building.,"Показывать уведомление по завершении строительства. Нажмите на него, чтобы перейти к постройке.",,
 594802000056,Traits set:<right><em><count></em>,Выбрано черт:<right><em><count></em>,,
 594802000011,Priority When Built,Приоритет после постройки,,
-594802000042,<count> features are off: this game version changed what they use. The game log lists them.,"Отключено функций: <count>. В этой версии игры изменилось то, на чём они основаны. Их список записан в лог-файл игры.",,
+594802000042,Features off: <count>. This game version changed what they use. The game log lists them.,"Отключено функций: <count>. В этой версии игры изменилось то, на чём они основаны. Их список записан в лог-файл игры.",,
 594802000014,<left_click> Change,<left_click> Изменить,,
 594802000015,<left_click> Select next storage mode <right_click> Select previous storage mode,<left_click> Выбрать следующий режим хранения <right_click> Выбрать предыдущий режим хранения,,
 594802000016,<left_click> Toggle Heavy Workload,<left_click> Вкл./выкл. перегрузку,,

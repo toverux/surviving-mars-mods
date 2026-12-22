@@ -92,7 +92,7 @@ Expect(
 Expect(not shown.overtime, "gone: its row is still there")
 Expect(shown.priority and shown.closed_shifts, "gone: the other rows are missing")
 Expect(
-  shown.note == 594802000042, -- <count> features are off
+  shown.note == 594802000042, -- Features off: <count>
   "gone: the section does not say features are off"
 )
 Expect(shown.note_first, "gone: the note is not between the title and the strip")
