@@ -71,6 +71,7 @@ local ORDERS = {
   MartianUniversity = "notify priority ui_working training_policy specialization closed_shifts",
   MechanizedDepotConcrete = "notify priority ui_working user_include_in_lrt storage_mode",
   ShuttleHub = "notify transport_mode priority ui_working",
+  TradePad = "notify export_resource import_resource TradeAmount",
 }
 
 -- The settings a When Built section shows, top to bottom, each once.
@@ -96,7 +97,7 @@ for id in sorted_pairs(BuildingTemplates) do
     local window = WhenBuiltPanel.Open(site)
 
     -- A range slider sits where its title says (a range outside its bounds gets no slider), and
-    -- every text fills its tags.
+    -- every text fills its tags. A trade pad's amount is no range (trade.lua).
     local function walk(win, section)
       if IsKindOf(win, "InfopanelSection") then
         section = win
@@ -108,6 +109,7 @@ for id in sorted_pairs(BuildingTemplates) do
       if
         IsKindOf(win, "InfopanelSlider")
         and section
+        and rawget(section, "WhenBuiltSetting") ~= "TradeAmount"
         and tostring(win.Scroll) ~= TTranslate(section:GetTitleRight())
       then
         failures[#failures + 1] = id

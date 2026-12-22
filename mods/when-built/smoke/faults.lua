@@ -10,6 +10,8 @@
 --            with one failure and one log line; one whose game class is gone is disabled.
 --   picker   a harvest row whose draw raises an error past the game's own click handler keeps the
 --            mod's: a click opens the picker on the site, the failure recorded, with one log line.
+--   prices   the Black Market's prices raising an error leave a trade pad site's rows, with one
+--            failure and one log line.
 --   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
 --            place, with one failure and one log line.
 --   empty    with every strip setting disabled, the section has no strip.
@@ -28,6 +30,8 @@
 --            failure and one log line.
 --   bad      a stored value the setting does not take reads as unset and is not applied: a dome's
 --            policies, a traits filter of another shape.
+--   valid    a setting's check of its value raising an error costs a finished building that value
+--            alone, the ones after it applied, with one failure and one log line.
 --   stale    a traits filter's trait the game no longer has is dropped on completion, named in the
 --            log line, the rest applied.
 --   guard    the traits double-click guard failing does nothing, with one failure and one log line,
@@ -319,6 +323,43 @@ Expect(M.failures[context], "picker: not recorded") -- Twice: a row draws as it 
 Expect(SmrPlay.Logged(context .. " failed") == 1, "picker: not one log line")
 M.failures[context] = nil
 
+-- prices
+local law, sponsor = "Policy_BlackMarketTrading", MissionSponsors[next(RivalAIs)]
+local context, bought = "build Black Market", sponsor.black_market_resource
+local site = PlaceConstructionSite(UICity, "TradePad", point(100000, 470000), 0)
+local active = ActiveLaws[law]
+
+ActiveLaws[law] = LawDefs[law]
+sponsor.black_market_resource = setmetatable({}, {
+  __concat = function()
+    error("injected")
+  end,
+})
+config.DisableErrorReporting = true
+local built, window = pcall(WhenBuiltPanel.Open, site)
+config.DisableErrorReporting = reporting
+sponsor.black_market_resource = bought
+ActiveLaws[law] = active
+
+Expect(built, "prices: the section did not build: " .. tostring(window))
+if built then
+  Expect(
+    not WhenBuiltPanel.Control(window, "export_resource", "prices"),
+    "prices: failing, they are still there"
+  )
+  Expect(
+    WhenBuiltPanel.Control(window, "export_resource", 1)
+      and WhenBuiltPanel.Control(window, "import_resource")
+      and WhenBuiltPanel.Control(window, "TradeAmount"),
+    "prices: failing, they took a row with them"
+  )
+  window:delete()
+end
+DoneObject(site)
+Expect(M.failures[context] == 1, "prices: not one failure recorded")
+Expect(SmrPlay.Logged(context .. " failed") == 1, "prices: not one log line")
+M.failures[context] = nil
+
 -- bar
 local class = InfopanelTitle
 local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
@@ -597,6 +638,44 @@ Expect(
 )
 DoneObject(built)
 Expect(not next(M.failures), "bad: recorded a failure")
+
+-- valid
+local import = M.SETTINGS_BY_KEY.import_resource
+local valid = import.valid
+local site = PlaceConstructionSite(UICity, "TradePad", point(100000, 470000), 0)
+
+site.copy_params = {
+  export_resource = "Metals",
+  import_resource = "Concrete",
+  TradeAmount = 15000,
+  closed_workplaces = {},
+  forbidden_resources = {},
+}
+import.valid = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+
+local pad = site:Complete(true)
+Sleep(1000)
+
+import.valid = valid
+config.DisableErrorReporting = reporting
+
+local context = "valid import_resource (TradePad)"
+Expect(
+  pad.export_resource == "Metals" and not pad.import_resource and pad.TradeAmount == 15000,
+  string.format(
+    "valid: the pad holds %s > %s, %d",
+    tostring(pad.export_resource),
+    tostring(pad.import_resource),
+    pad.TradeAmount
+  )
+)
+Expect(M.failures[context] == 1, "valid: not recorded once")
+Expect(SmrPlay.Logged(context .. " failed") == 1, "valid: not one log line")
+M.failures[context] = nil
+DoneObject(pad)
 
 -- stale
 local Positive, Negative = TraitFilterState.Positive, TraitFilterState.Negative

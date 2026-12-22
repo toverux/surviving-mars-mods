@@ -24,13 +24,13 @@ Almost everything you can set on the finished building.
 - <style ModManagerDetailsBold>Domes:</style> traits filter, births, immigration, work and services in connected domes.
 - <style ModManagerDetailsBold>Micro-G and Naturalist Habitats:</style> traits filter, immigration.
 - <style ModManagerDetailsBold>Production:</style> crops, ranch animals, vegetation, recipes, building ranges, open or closed Stirling generators.
-- <style ModManagerDetailsBold>Storage and transport:</style> storage modes in depots and stations, drone hub and Robotics Hub radius, drone hub extender uplink, shuttle access, shuttle hub mode.
+- <style ModManagerDetailsBold>Storage and transport:</style> storage modes in depots and stations, drone hub and Robotics Hub radius, drone hub extender uplink, shuttle access, shuttle hub mode, trade pad export and import.
 
 <style ModManagerHeading2>Not covered yet</style>
 These still have to wait for the finished building. They will be covered in future updates.
 
 - <style ModManagerDetailsBold>Settings:</style> cable and pipe switches.
-- <style ModManagerDetailsBold>Orders:</style> trade pads, drones, rovers.
+- <style ModManagerDetailsBold>Orders:</style> drones, rovers.
 - Please report anything you think the mod is missing!
 
 <style ModManagerHeading2>Compatibility with other mods</style>

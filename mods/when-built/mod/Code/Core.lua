@@ -186,14 +186,20 @@ end
 
 -- A stored value a setting can take: what its valid() accepts, one of its values, a boolean for a
 -- toggled flag. Saved games and other mods are input; anything else reads as unset.
-local function Valid(key, value, class)
+-- view: the site's View, or the building the value applies to.
+local function Valid(key, value, view, class)
   local setting = M.SETTINGS_BY_KEY[key]
   if not setting then
     return true
   end
 
+  -- One that raises an error costs its own value alone. The game's list of a trade pad's imports
+  -- does, under the Black Market Trading law with no rival left (TradePadBase:GetTradeResources).
   if setting.valid then
-    return setting.valid(value, class)
+    local ok, valid =
+      M.Guard("valid " .. key .. " (" .. class.class .. ")", setting.valid, value, view, class)
+
+    return ok and valid
   end
 
   if setting.values then
@@ -346,7 +352,7 @@ local function View(site)
   setmetatable(view, {
     __index = function(view, key)
       local value = Get(site, key)
-      if value ~= nil and Valid(key, value, class) then
+      if value ~= nil and Valid(key, value, view, class) then
         return value
       end
 
@@ -506,7 +512,7 @@ end
 -- building holds could not be read back), then the apply's note.
 local function Outcome(bld, setting, value)
   local key = setting.key
-  if not Valid(key, value, bld) then
+  if not Valid(key, value, bld, bld) then
     return "ignored, not a value it takes"
   end
 

@@ -80,6 +80,16 @@ end
 
 local SetHarvest = SetListEntry("harvest_type")
 
+-- Keeps on the site what a building's own setter, run on view, a View made for that call, wrote to
+-- key.
+local function Keep(site, view, key)
+  local value = rawget(view, key)
+
+  if value ~= nil then
+    Params(site)[key] = value
+  end
+end
+
 -- The building class of an extender's site, while the uplink setting is on, else nil.
 local function Extender(site)
   local setting = M.SETTINGS_BY_KEY.uplink_handle
@@ -171,20 +181,35 @@ local SITE_METHODS = {
   SetTrait = function(site, idx, trait, broadcast)
     M.Broadcast(site, broadcast, function(target)
       local view, class = View(target)
-      local key = "trait" .. idx
 
-      -- The building's own SetTrait decides, refusing a trait another slot holds. It writes to the
-      -- View, a stand-in made for this call, and the site keeps what it wrote.
+      -- The building's own SetTrait decides, refusing a trait another slot holds.
       class.SetTrait(view, idx, trait)
-
-      if rawget(view, key) ~= nil then
-        Params(target)[key] = rawget(view, key)
-      end
+      Keep(target, view, "trait" .. idx)
     end)
   end,
   SetTrainedSpecialization = function(site, specialization, broadcast)
     M.Broadcast(site, broadcast, function(target)
       Params(target).specialization = specialization
+    end)
+  end,
+  -- A trade pad's export (idx 1) or import (2), false for none. A Ctrl+click skips a site whose
+  -- picker does not offer the resource, as the game's does a pad. The pad's own setter decides, as
+  -- for a trait: a resource picked on one side is cleared from the other. None keeps the other side
+  -- as stored: a choice a repealed law hides reads as none, which the setter would write over it.
+  SetTradeOfferResource = function(site, idx, resource, broadcast)
+    M.Broadcast(site, broadcast, function(target)
+      local view, class = View(target)
+      if resource and not table.find(view:GetTradeResources(idx), resource) then
+        return
+      end
+
+      class.SetTradeOfferResource(view, idx, resource)
+      if resource or idx == 1 then
+        Keep(target, view, "export_resource")
+      end
+      if resource or idx == 2 then
+        Keep(target, view, "import_resource")
+      end
     end)
   end,
   SetCrop = SetListEntry("selected_crop"),

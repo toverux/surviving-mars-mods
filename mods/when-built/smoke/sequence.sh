@@ -23,6 +23,13 @@ step uplink
 step harvest
 sleep 2
 step harvest
+step trade
+sleep 2
+step trade
+sleep 2
+step trade
+sleep 2
+step trade
 step panels
 step gamepad
 step broadcast

@@ -390,7 +390,100 @@ const robotCenter = uncommented(
   file('DLC/alan/Code/XDef/customRobotCenterBase.generated.lua'),
 );
 
+// The trade pad's panel, whose Black Market section, export and import rows and Export Amount
+// section the mod builds again (ExportRows, ImportRow and TradeAmountSection, mod/Code/Rows.lua).
+const tradePad = uncommented(file('Lua/XDef/customTradePad.generated.lua'));
+const tradePadLua = 'Lua/Buildings/TradePad.lua';
+const blackMarket = [
+  `local cond = ActiveLaws["Policy_BlackMarketTrading"]
+	if cond then
+		-- black market
+		local idBlackMarket = InfopanelSection:new({
+			RolloverText = T(771072658397,`,
+  `Title = T(741973700326, "Black Market"),
+	Icon = "UI/IconsRemaster/Sections/facility.png",`,
+  'local array, first, last, step = table.keys(RivalAIs)',
+  `local price = MulDivRound(ai_sponsor.black_market_price, context.TradeAmount, const.ResourceScale)
+	self:SetValueText(T{415300404357, "<funding(price)>", price = price})`,
+  `local resource = ai_sponsor.black_market_resource
+	child:SetNameText(T{820485519205, "<icon> <resource(resource)>", resource = resource, icon = TLookupTag("<icon_" .. resource .. ">")})`,
+].map(flat);
+const tradeRows = [
+  `InfopanelActiveSection:new({
+		RolloverText = T(170747035825, "Select a resource that's offered for export from this building."),
+		RolloverHint = T(7604, "<left_click> Select"),
+		RolloverHintGamepad = T(3545, "<ButtonA> Select"),`,
+  `if resource then
+		self:SetIcon("UI/IconsRemaster/Sections/"..resource .. "_6.tga")
+		self:SetTitle(T{11503, "Offering: <resource(res)>", res = resource})
+	else
+		self:SetIcon("UI/IconsRemaster/Sections/resource_no_accept.png")
+		self:SetTitle(T(11504, "Choose export resource"))
+	end`,
+  'OpenInfopanelItems(context, self, 1)',
+  `InfopanelActiveSection:new({
+		RolloverText = T(604691162884, "Select a resource that is asked for import in this building."),
+		RolloverHint = T(7604, "<left_click> Select"),
+		RolloverHintGamepad = T(3545, "<ButtonA> Select"),`,
+  `if resource then
+		if resource == "Funding" then
+			self:SetIcon(string.format("UI/IconsRemaster/Sections/Funding.png"))
+		else
+			self:SetIcon("UI/IconsRemaster/Sections/"..resource .. "_5.tga")
+		end
+		self:SetTitle(T{11505, "Requesting: <resource(res)>", res = resource})
+	else
+		self:SetIcon("UI/IconsRemaster/Sections/resource_no_accept.png")
+		self:SetTitle(T(11506, "Choose import resource"))
+	end`,
+  'OpenInfopanelItems(context, self, 2)',
+].map(flat);
+const tradeAmount = [
+  `InfopanelSection:new({
+		RolloverText = T(988022647874, "Determines the amount of tradable resource to load."),
+		RolloverHintGamepad = T(11553, "<LB> / <RB> change export amount"),`,
+  `Title = T(701791429323, "Export Amount"),
+		TitleRight = T(475305973923, "<resource(TradeAmount)>"),
+		Icon = "UI/IconsRemaster/Sections/facility.png",`,
+  'InfopanelSlider:new({ BindTo = "TradeAmount",',
+].map(flat);
+
 const pins: [boolean, string][] = [
+  [
+    blackMarket.every(text => tradePad.includes(text)),
+    "the trade pad's Black Market section (customTradePad) changed its condition, texts, icon or " +
+      'prices: check AddBlackMarket, mod/Code/Rows.lua',
+  ],
+  [
+    tradeRows.every(text => tradePad.includes(text)),
+    "the trade pad's export or import row (customTradePad) changed its texts, icons or picker: " +
+      'check TradeRow, ExportRows and ImportRow, mod/Code/Rows.lua',
+  ],
+  [
+    tradeAmount.every(text => tradePad.includes(text)),
+    "the trade pad's Export Amount section (customTradePad) changed its texts, icon or slider: " +
+      'check TradeAmountSection, mod/Code/Rows.lua',
+  ],
+  [
+    body(tradePadLua, 'TradePadBase:SetTradeOfferResource').includes(
+      'table.find(pad:GetTradeResources(idx), resource)',
+    ),
+    "the trade pad's Ctrl+click no longer keeps to the pads whose picker offers the resource: " +
+      'check SetTradeOfferResource in SITE_METHODS, mod/Code/Hooks.lua',
+  ],
+  [
+    flat(body(tradePadLua, 'ResetBlackMarketTradeOffers')).includes(
+      flat(`local stale_import = pad.import_resource == "Funding"
+		local stale_export = pad.export_resource and not table.find(pad.trade_resources, pad.export_resource)`),
+    ),
+    'the repealed Black Market Trading law clears other choices from a built trade pad: check ' +
+      'valid on export_resource and import_resource, mod/Code/Settings.lua',
+  ],
+  [
+    !copyParams.some(text => /\b(?:export_resource|import_resource|TradeAmount)\b/.test(text)),
+    "the game now copies a trade pad's export, import or amount itself: check their apply and " +
+      'gather, mod/Code/Settings.lua',
+  ],
   [
     [
       'RolloverText = T(366908776814, "The radius around the Hub in which its Robots can staff ' +

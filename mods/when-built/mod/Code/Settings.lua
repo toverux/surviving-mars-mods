@@ -18,8 +18,8 @@
 --   spawns    its row spawns the game's own class, the one section names. That class gone, the row
 --             alone is left out.
 --   values    the cycle of values a click steps through (default: booleans).
---   valid     valid(value, class): whether a stored value is one it takes, when values does not
---             say.
+--   valid     valid(value, view, class): whether a stored value is one it takes, when values does
+--             not say; view is the site's View, or the building it applies to.
 --   get, set  the building's own getter and setter method names, when the value is not a field.
 --   toggle    the building's own method stepping the value, used to apply it.
 --   apply     apply(bld, value) when no single setter does, returning a note for the log line or
@@ -215,6 +215,20 @@ local function Settings()
 
     return Clamp(view.desired_amount, 0, station:GetMaxStorageForAnyOneResource())
   end
+
+  -- What a trade pad's picker offers as its export (idx 1) or its import (2), beside the resource
+  -- its other side holds, or false.
+  local function TradeOffers(view, class, idx, other)
+    local pad = setmetatable({
+      export_resource = idx == 2 and other,
+      import_resource = idx == 1 and other,
+    }, { __index = view })
+
+    return class.GetTradeResources(pad, idx)
+  end
+
+  local TRADE_METHODS =
+    { "GetTradeResources", "SetTradeOfferResource", "GetInfopanelSelectorItems" }
 
   return {
     {
@@ -619,7 +633,7 @@ local function Settings()
           or MissingMethod("Pasture", "ApplyOutputModifier")
       end,
       -- A plant or breed gone with its DLC or mod would break the building's panel.
-      valid = function(value, class)
+      valid = function(value, view, class)
         if type(value) ~= "table" then
           return false
         end
@@ -748,6 +762,68 @@ local function Settings()
       row = M.SpecializationRow,
       set = "SetTrainedSpecialization",
       needs = { "GetInfopanelSelectorItems", "GetSpecialization" },
+    },
+    -- A trade pad's export and import, a resource or false, and "Funding" as an import. A repealed
+    -- Black Market Trading law clears from a built pad what it alone allows
+    -- (ResetBlackMarketTradeOffers). A site keeps such a choice, which reads as unset, and is not
+    -- applied, while the game's picker would not offer it.
+    {
+      key = "export_resource",
+      class = "TradePadBase",
+      section = "customTradePad",
+      row = M.ExportRows,
+      needs = TRADE_METHODS,
+      valid = function(value, view, class)
+        return value == false or table.find(TradeOffers(view, class, 1, false), value) ~= nil
+      end,
+      apply = function(bld, value)
+        bld:SetTradeOfferResource(1, value)
+      end,
+    },
+    -- Applied after the export, which it is checked against. The two pickers differ under the law:
+    -- beside Concrete as an import, Rare Metals are offered as an export, but not the reverse. A
+    -- pair either one offers stands. Else the import is unset: Funding beside an export the black
+    -- market does not buy, which would trade for nothing.
+    {
+      key = "import_resource",
+      class = "TradePadBase",
+      section = "customTradePad",
+      row = M.ImportRow,
+      needs = TRADE_METHODS,
+      valid = function(value, view, class)
+        if value == false then
+          return true
+        end
+
+        local export = view.export_resource
+
+        return table.find(TradeOffers(view, class, 2, false), value) ~= nil
+          and (
+            not export
+            or table.find(TradeOffers(view, class, 2, export), value) ~= nil
+            or table.find(TradeOffers(view, class, 1, value), export) ~= nil
+          )
+      end,
+      apply = function(bld, value)
+        bld:SetTradeOfferResource(2, value)
+      end,
+    },
+    {
+      key = "TradeAmount",
+      class = "TradePadBase",
+      section = "customTradePad",
+      row = M.TradeAmountSection,
+      set = "SetTradeAmount",
+      check = function()
+        local meta = g_Classes.TradePadBase:GetPropertyMetadata("TradeAmount")
+
+        return not (meta and meta.min and meta.max and meta.step) and "no bounds on TradeAmount"
+      end,
+      valid = function(value, view, class)
+        local meta = class:GetPropertyMetadata("TradeAmount")
+
+        return type(value) == "number" and value >= meta.min and value <= meta.max
+      end,
     },
     {
       key = "trait1",

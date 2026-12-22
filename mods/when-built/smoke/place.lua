@@ -300,6 +300,11 @@ local cases = {
   },
   { "TriboelectricScrubber", { UIRange = 7 }, { UIRange = 7 } },
   { "DroneHub", { UIWorkRadius = 20 }, { work_radius = 20 } },
+  {
+    "TradePad",
+    { export_resource = "Concrete", import_resource = "Metals", TradeAmount = 20000 },
+    { export_resource = "Concrete", import_resource = "Metals", TradeAmount = 20000 },
+  },
   { "RobotCenter", { work_radius = 12 }, { work_radius = 12 }, dlc = "alan" },
   { "RobotCenter_Large", { work_radius = 30 }, { work_radius = 30 }, dlc = "alan" },
   {

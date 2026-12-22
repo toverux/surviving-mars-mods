@@ -778,6 +778,29 @@ local RANGE_SECTIONS = {
   },
 }
 
+-- Adds a slider to section. def: its bounds min and max, its step, its value, and change(value),
+-- which runs on each move.
+local function AddSlider(section, site, def)
+  local slider = InfopanelSlider:new({
+    OnScroll = Guarded("scroll", function(self, scroll)
+      def.change(scroll)
+    end),
+    -- The game's handler steps the property named by BindTo, which this slider has none of.
+    OnShortcut = Guarded("shortcut", function(self, shortcut, source)
+      local steps = shortcut == "RightShoulder" and 1 or shortcut == "LeftShoulder" and -1
+      if not steps then
+        return XScrollThumb.OnShortcut(self, shortcut, source)
+      end
+      self:ScrollTo(Clamp(self.Scroll + steps * def.step, def.min, def.max))
+      return "break"
+    end),
+  }, InfopanelSection.__content(section, site), site)
+
+  slider:SetStepSize(def.step)
+  slider:SetScrollRange(def.min, def.max)
+  slider:SetScroll(def.value)
+end
+
 -- As the building's range section (RANGE_SECTIONS); setting.range(view, class) gives min, max.
 local function RangeSection(window, site, view, class, setting)
   local min, max = setting.range(view, class)
@@ -811,26 +834,17 @@ local function RangeSection(window, site, view, class, setting)
     end),
   }, window, site)
 
-  local slider = InfopanelSlider:new({
-    OnScroll = Guarded("scroll", function(self, scroll)
-      Params(site)[setting.key] = scroll
-      section:SetTitleRight(Untranslated(tostring(scroll)))
+  AddSlider(section, site, {
+    min = min,
+    max = max,
+    step = 1,
+    value = view[setting.key],
+    change = function(range)
+      Params(site)[setting.key] = range
+      section:SetTitleRight(Untranslated(tostring(range)))
       XUpdateRolloverWindow(section)
-    end),
-    -- The game's handler steps the property named by BindTo, which this slider has none of.
-
-    OnShortcut = Guarded("shortcut", function(self, shortcut, source)
-      local step = shortcut == "RightShoulder" and 1 or shortcut == "LeftShoulder" and -1
-      if not step then
-        return XScrollThumb.OnShortcut(self, shortcut, source)
-      end
-      self:ScrollTo(Clamp(self.Scroll + step, min, max))
-      return "break"
-    end),
-  }, InfopanelSection.__content(section, site), site)
-
-  slider:SetScrollRange(min, max)
-  slider:SetScroll(view[setting.key])
+    end,
+  })
 end
 
 -- The extender's Uplink section: the game's own (sectionUplink), the one section class the mod
@@ -1076,6 +1090,132 @@ local function SpecializationRow(window, site, view, class, setting)
   })
 end
 
+-- What each rival pays in Funding for its black market resource, at the site's Export Amount: the
+-- section customTradePad lists it in, over the export row, under the Black Market Trading law. It
+-- sets nothing: a failure costs it alone, not the row under it.
+local function AddBlackMarket(window, site)
+  local first = #window + 1
+
+  local ok = M.Guard("build Black Market", function()
+    if not ActiveLaws.Policy_BlackMarketTrading then
+      return
+    end
+
+    local section = InfopanelSection:new({
+      WhenBuiltItem = "prices",
+      Title = T(741973700326), -- Black Market
+      RolloverText = T(771072658397), -- Black Market rollover
+      Icon = SECTIONS .. "facility.png",
+    }, window, site)
+
+    local content, lines = InfopanelSection.__content(section, site), {}
+    for _, rival in ipairs(table.keys(RivalAIs)) do
+      local sponsor = MissionSponsors[rival]
+      local res = sponsor.black_market_resource
+      local line = InfopanelTextValue:new({}, content, site)
+
+      line:SetNameText(T {
+        820485519205, -- <icon> <resource(resource)>
+        resource = res,
+        icon = TLookupTag("<icon_" .. res .. ">"),
+      })
+      lines[#lines + 1] = { window = line, price = sponsor.black_market_price }
+    end
+
+    section.OnContextUpdate = M.Guarded("draw Black Market", function()
+      local amount = View(site).TradeAmount
+
+      for _, line in ipairs(lines) do
+        line.window:SetValueText(T {
+          415300404357, -- <funding(price)>
+          price = MulDivRound(line.price, amount, const.ResourceScale),
+        })
+      end
+    end)
+    section:OnContextUpdate(site)
+  end)
+
+  if not ok then
+    for i = #window, first, -1 do
+      window[i]:delete()
+    end
+  end
+end
+
+-- A resource row of the pad's (customTradePad), on its picker idx. look: chosen(res) its icon and
+-- title with a resource chosen, none its title without, text its rollover.
+local function TradeRow(window, site, setting, idx, look)
+  AddPickerRow(window, site, setting, idx, {
+    hint = T(7604), -- <left_click> Select
+    hint_gamepad = T(3545), -- <ButtonA> Select
+    update = function(self, view)
+      local res = view[setting.key]
+      local icon, title = "resource_no_accept.png", look.none
+
+      if res then
+        icon, title = look.chosen(res)
+      end
+
+      self:SetIcon(SECTIONS .. icon)
+      self:SetTitle(title)
+      self:SetRolloverText(look.text)
+    end,
+  })
+end
+
+-- As the pad's Black Market section and its export row (customTradePad).
+local function ExportRows(window, site, view, class, setting)
+  AddBlackMarket(window, site)
+
+  TradeRow(window, site, setting, 1, {
+    none = T(11504), -- Choose export resource
+    text = T(170747035825), -- Export rollover
+    chosen = function(res)
+      return res .. "_6.tga", T { 11503, res = res } -- Offering: <resource(res)>
+    end,
+  })
+end
+
+-- As the pad's import row (customTradePad).
+local function ImportRow(window, site, view, class, setting)
+  TradeRow(window, site, setting, 2, {
+    none = T(11506), -- Choose import resource
+    text = T(604691162884), -- Import rollover
+    chosen = function(res)
+      local icon = res == "Funding" and "Funding.png" or res .. "_5.tga"
+
+      return icon, T { 11505, res = res } -- Requesting: <resource(res)>
+    end,
+  })
+end
+
+-- As the pad's Export Amount section (customTradePad).
+local function TradeAmountSection(window, site, view, class, setting)
+  local meta = class:GetPropertyMetadata(setting.key)
+
+  local section = InfopanelSection:new({
+    Title = T(701791429323), -- Export Amount
+    RolloverText = T(988022647874), -- Export Amount rollover
+    RolloverHintGamepad = T(11553), -- LB / RB: change export amount
+    Icon = SECTIONS .. "facility.png",
+    OnContextUpdate = Guarded("draw", function(self)
+      self:SetTitleRight(WithTags(T(475305973923), View(site))) -- <resource(TradeAmount)>
+    end),
+  }, window, site)
+
+  AddSlider(section, site, {
+    min = meta.min,
+    max = meta.max,
+    step = meta.step,
+    value = view[setting.key],
+    change = function(amount)
+      Params(site)[setting.key] = amount
+      ObjModified(site) -- The Black Market's prices follow.
+    end,
+  })
+  section:OnContextUpdate(site)
+end
+
 local function Queued(view, id)
   local queued = view.queued_upgrades
   return queued and queued[id] or false
@@ -1161,4 +1301,7 @@ M.CropRows = CropRows
 M.HarvestRows = HarvestRows
 M.RecipeRows = RecipeRows
 M.SpecializationRow = SpecializationRow
+M.ExportRows = ExportRows
+M.ImportRow = ImportRow
+M.TradeAmountSection = TradeAmountSection
 M.UpgradeRows = UpgradeRows
