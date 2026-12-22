@@ -78,6 +78,8 @@ local function SetListEntry(key)
   end
 end
 
+local SetHarvest = SetListEntry("harvest_type")
+
 -- The building class of an extender's site, while the uplink setting is on, else nil.
 local function Extender(site)
   local setting = M.SETTINGS_BY_KEY.uplink_handle
@@ -187,6 +189,9 @@ local SITE_METHODS = {
   end,
   SetCrop = SetListEntry("selected_crop"),
   SetRecipeAtSlot = SetListEntry("selected_recipes"),
+  SetHarvestType = function(site, id, slot, broadcast)
+    SetHarvest(site, slot, id, broadcast)
+  end,
   -- The recipe picker's rollover (RolloverRecipeItem) reads these; a site stores nothing.
   GetRecipeOutputAmount = function(site, amount)
     local view, class = View(site)

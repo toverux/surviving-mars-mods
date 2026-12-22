@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Włącz/wyłącz zmianę,,
 594802000022,"Range the building gets when construction completes, in hexes.","Zasięg w heksach, który budynek otrzyma po ukończeniu budowy.",,
 594802000024,Trait When Built,Cecha po zbudowaniu,,
-594802000026,Crop When Built,Uprawa po zbudowaniu,,
-594802000028,Recipe When Built,Przepis po zbudowaniu,,
 594802000048,Upgrade construction starts when the building is complete.,Budowa ulepszenia rozpocznie się po ukończeniu budynku.,,
 594802000054,APPLY TO ALL SITES,ZASTOSUJ DO WSZYSTKICH PLACÓW BUDOWY,,
 594802000053,Set for all <name> sites,Ustaw dla wszystkich placów budowy (<name>),,

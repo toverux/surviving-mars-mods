@@ -18,7 +18,8 @@
 --   spawns    its row spawns the game's own class, the one section names. That class gone, the row
 --             alone is left out.
 --   values    the cycle of values a click steps through (default: booleans).
---   valid     valid(value): whether a stored value is one it takes, when values does not say.
+--   valid     valid(value, class): whether a stored value is one it takes, when values does not
+--             say.
 --   get, set  the building's own getter and setter method names, when the value is not a field.
 --   toggle    the building's own method stepping the value, used to apply it.
 --   apply     apply(bld, value) when no single setter does, returning a note for the log line or
@@ -519,8 +520,16 @@ local function Settings()
         "GetTextSelectNewCropRolloverHint",
         "GetTextSelectNewCropRolloverHintGamepad",
         "GetTextNoCropRollover",
+        "GetCropOutputs",
+        "GetUICropProductionText",
+        "GetCropWaterDemand",
+        "ApplyProductionBonus",
+        "GetGrowthDuration",
         "SetCrop",
       },
+      check = function()
+        return MissingGlobal { "UICropUpdate" }
+      end,
       initial = function(view) -- FarmBase:GameInit plants the first available crop.
         for _, crop_id in ipairs(view:GetCropsAvailable()) do
           if IsCropAvailable(crop_id) then
@@ -530,7 +539,7 @@ local function Settings()
         return {}
       end,
       apply = function(bld, value)
-        for slot = 1, M.CROP_SLOTS do
+        for slot = 1, M.HARVEST_SLOTS do
           bld:SetCrop(slot, value[slot] or false)
         end
       end,
@@ -559,6 +568,60 @@ local function Settings()
       apply = function(bld, value)
         for slot = 1, #bld.RecipeSlots do
           bld:SetRecipeAtSlot(slot, value[slot] or false)
+        end
+      end,
+    },
+    {
+      key = "harvest_type",
+      class = { "VegetationPlant", "Pasture" },
+      section = { "sectionVegetationPlant", "sectionPasture" },
+      row = M.HarvestRows,
+      needs = {
+        "GetHarvestType",
+        "GetHarvestTypesTable",
+        "GetHarvestTypeInfo",
+        "GetDefaultHarvestTypeId",
+        "GetInfopanelSelectorItems",
+        "GetNextHarvestIndex",
+        "SetHarvestType",
+      },
+      check = function()
+        return MissingGlobal { "UIVegCropUpdate", "UIBreedUpdate", "HexToWorld" }
+          or MissingMethod("VegetationPlant", "GetCropDisplayName")
+          or MissingMethod("VegetationPlant", "GetUICropProductionText")
+          or MissingMethod("VegetationPlant", "GetUIPlantCount")
+          or MissingMethod("ForestationPlantBase", "GetDefaultPlantShape")
+          or MissingMethod("OpenFarmBase", "GetDefaultPlantShape")
+          or MissingMethod("Pasture", "GetBreedOutputResources")
+          or MissingMethod("Pasture", "GetUIBreedProductionText")
+          or MissingMethod("Pasture", "IsResourceProductionAllowed")
+          or MissingMethod("Pasture", "ApplyOutputModifier")
+      end,
+      -- A plant or breed gone with its DLC or mod would break the building's panel.
+      valid = function(value, class)
+        if type(value) ~= "table" then
+          return false
+        end
+
+        local types = class:GetHarvestTypesTable()
+        for slot = 1, M.HARVEST_SLOTS do
+          local id = value[slot]
+          if type(id) ~= "string" or id ~= class.no_harvest_type_id and not types[id] then
+            return false
+          end
+        end
+
+        return true
+      end,
+      initial = function(view) -- ThreeHarvestTypesBuilding:Init.
+        local none = view.no_harvest_type_id
+        return { view:GetDefaultHarvestTypeId(), none, none }
+      end,
+      apply = function(bld, value)
+        for slot = 1, M.HARVEST_SLOTS do
+          if bld.harvest_type[slot] ~= value[slot] then
+            bld:SetHarvestType(value[slot], slot)
+          end
         end
       end,
     },

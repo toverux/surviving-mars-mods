@@ -20,6 +20,9 @@ sleep 2
 step uplink
 sleep 2
 step uplink
+step harvest
+sleep 2
+step harvest
 step panels
 step gamepad
 step broadcast

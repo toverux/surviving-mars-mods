@@ -383,6 +383,8 @@ const shiftRollover = flat(`self.GetRolloverText = function (self)
 	end
 	items[#items + 1] = T{7364, "Status:<right><status>", status = status}`);
 
+const plants = 'Lua/Buildings/TerraformingBuilding.lua';
+
 const pins: [boolean, string][] = [
   [
     workshiftsInit.includes(shiftsTitle),
@@ -909,6 +911,57 @@ const pins: [boolean, string][] = [
       ),
     "CanCopy no longer refuses a depot's site, or no longer resolves a class's template from its " +
       'name: if a depot site copies without the mod, drop the CanCopy hook, mod/Code/Hooks.lua',
+  ],
+  [
+    flat(body(plants, 'OpenFarmBase:GetPlantHexes')).includes(
+      'if map:IsPassable(HexToWorld(cur_pos:x(), cur_pos:y())) then',
+    ) &&
+      flat(body(plants, 'ForestationPlantBase:GetPlantHexes')).includes(
+        'self.plant_hexes = GetHexesInCircle(self, self:GetForestationRange())',
+      ),
+    'a plant building picks the hexes it plants another way (GetPlantHexes): check PlantHexes, ' +
+      'mod/Code/Core.lua',
+  ],
+  [
+    flat(
+      body('Lua/Buildings/ThreeHarvestTypesBuilding.lua', 'ThreeHarvestTypesBuilding:Init'),
+    ).replace(/^[^)]*\) /, '') ===
+      'self.harvest_type = {} self.harvest_type[1] = self:GetDefaultHarvestTypeId() ' +
+        'self.harvest_type[2] = self.no_harvest_type_id ' +
+        'self.harvest_type[3] = self.no_harvest_type_id',
+    'a plant building or a ranch starts with other harvests, or with another count of slots ' +
+      '(ThreeHarvestTypesBuilding:Init): check initial on harvest_type, mod/Code/Settings.lua, ' +
+      'and HARVEST_SLOTS, mod/Code/Rows.lua',
+  ],
+  [
+    ['sectionCrop', 'sectionVegetationPlant', 'sectionPasture'].every(name =>
+      flat(file(`Lua/XDef/${name}.generated.lua`)).includes(
+        'Id = "idCropProduction", Dock = "right", VAlign = "center", FoldWhenHidden = true, ' +
+          'TextStyle = "FarmCropLine", Translate = true, Text = T(',
+      ),
+    ),
+    "a harvest slot's output text looks another way (idCropProduction in sectionCrop, " +
+      'sectionVegetationPlant or sectionPasture): check AddHarvestParts, mod/Code/Rows.lua',
+  ],
+  [
+    body('Lua/SupplyGrid.lua', 'SupplyGridObject:SupplyGridConnectElement').includes(
+      'dome:AddToLabel("SupplyGridBuildings", self)',
+    ) &&
+      file('Lua/Buildings/WaterReclamation.lua').includes(
+        'SetLabelModifier("SupplyGridBuildings", WaterReclamationSpireModifierId, mod',
+      ),
+    'the Water Reclamation Spire lowers water use by another label than SupplyGridBuildings: ' +
+      'check Labels, mod/Code/Core.lua',
+  ],
+  [
+    ['T(12633,', 'T(484355656658,'].every(id =>
+      file('Lua/XDef/sectionVegetationPlant.generated.lua').includes(id),
+    ) &&
+      ['T(12639,', 'T(12640,', 'T(12641,', 'T(12642,'].every(id =>
+        file('Lua/XDef/sectionPasture.generated.lua').includes(id),
+      ),
+    'the plant or breed slots have other hints (sectionVegetationPlant, sectionPasture): check ' +
+      'the ids in HarvestRows, mod/Code/Rows.lua',
   ],
   [
     !sectionStorageRow.includes('OnAltActivate'),

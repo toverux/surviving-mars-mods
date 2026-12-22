@@ -8,6 +8,8 @@
 --            row, with one failure and one log line.
 --   button   a strip button whose builder or whose first draw raises an error is left out alone,
 --            with one failure and one log line; one whose game class is gone is disabled.
+--   picker   a harvest row whose draw raises an error past the game's own click handler keeps the
+--            mod's: a click opens the picker on the site, the failure recorded, with one log line.
 --   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
 --            place, with one failure and one log line.
 --   empty    with every strip setting disabled, the section has no strip.
@@ -277,6 +279,45 @@ Expect(
   SmrPlay.Logged("disabled setting specialist_enforce_mode: ") == 1,
   "button: not one log line for a class gone"
 )
+
+-- picker
+local farm = g_Classes.Farm
+local production = rawget(farm, "GetUICropProductionText")
+local site = PlaceConstructionSite(UICity, "Farm", point(100000, 470000), 0)
+site:SetCrop(1, "Wheat")
+
+farm.GetUICropProductionText = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+local built, window = pcall(WhenBuiltPanel.Open, site)
+farm.GetUICropProductionText = production
+config.DisableErrorReporting = reporting
+
+Expect(built, "picker: the section did not build: " .. tostring(window))
+if built then
+  local row = WhenBuiltPanel.Control(window, "selected_crop", 1)
+  local open, opened = OpenInfopanelItems, nil
+
+  OpenInfopanelItems = function(object, _, slot)
+    opened = object == site and slot
+  end
+  local ok, err = pcall(WhenBuiltPanel.Click, row)
+  OpenInfopanelItems = open
+
+  Expect(ok, "picker: " .. tostring(err))
+  Expect(
+    opened == 1,
+    "picker: a click on a row that failed to draw does not open the site's picker"
+  )
+  window:delete()
+end
+DoneObject(site)
+
+local context = "draw selected_crop (Farm)"
+Expect(M.failures[context], "picker: not recorded") -- Twice: a row draws as it is built and opened.
+Expect(SmrPlay.Logged(context .. " failed") == 1, "picker: not one log line")
+M.failures[context] = nil
 
 -- bar
 local class = InfopanelTitle

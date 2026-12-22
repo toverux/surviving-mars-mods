@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> 切换工作轮班,,
 594802000022,"Range the building gets when construction completes, in hexes.",建筑建成后将采用的范围，单位为格。,,
 594802000024,Trait When Built,建成后特性,,
-594802000026,Crop When Built,建成后作物,,
-594802000028,Recipe When Built,建成后配方,,
 594802000048,Upgrade construction starts when the building is complete.,建筑建成后开始进行升级。,,
 594802000054,APPLY TO ALL SITES,应用于所有施工点,,
 594802000053,Set for all <name> sites,应用于所有<name>的施工点,,

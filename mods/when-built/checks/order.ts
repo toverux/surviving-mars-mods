@@ -39,6 +39,8 @@ const MARKS: Record<string, string> = {
   priority: ':TogglePriority(',
   specialization: 'OpenInfopanelItems(',
   traits_filter: '"OpenFilterTraits"',
+  harvest_type: 'Update(self, ResolvePropObj(',
+  UIRange: '"<SelectionRadiusScale>"',
 };
 
 const failures: string[] = [];
@@ -120,8 +122,8 @@ const settings: Setting[] = entries.map(({ key, toggle, text }) => ({
   own: /\bstrip = true\b/.test(text),
 }));
 
-/** Where the game creates a setting's controls of a kind, as indices in controls. */
-function positions(setting: Setting, kind: Kind): number[] {
+/** Where the game creates a setting's controls of a kind: indices in controls, and the class. */
+function positions(setting: Setting, kind: Kind): { at: number; place: string }[] {
   // A setting the game shows in both places has its toggle on the strip button.
   const mark =
     kind === 'section' && setting.strip.length > 0
@@ -159,7 +161,7 @@ function positions(setting: Setting, kind: Kind): number[] {
       return [];
     }
 
-    return [at];
+    return [{ at, place: name }];
   });
 }
 
@@ -189,31 +191,34 @@ const counts: string[] = [];
 
 for (const kind of ['strip', 'section'] as const) {
   const placed = settings.flatMap(setting =>
-    positions(setting, kind).map(at => ({
+    positions(setting, kind).map(({ at, place }) => ({
       key: setting.key,
       at,
+      place,
+      places: setting[kind],
       custom: controls[at]!.custom,
     })),
   );
 
-  // The game's order, the table's own among the classes of different buildings, which never meet:
-  // the panel creates them all at one place.
-  const customs = [...new Set(placed.map(({ custom }) => custom))];
-  const sorted = placed.toSorted((a, b) =>
-    a.custom && b.custom && a.custom !== b.custom
-      ? customs.indexOf(a.custom) - customs.indexOf(b.custom)
-      : a.at - b.at,
-  );
+  // Two controls no building shows together have no order: those of two buildings' own classes, and
+  // a setting's in one of its sections against another's in a section it names too, where the
+  // buildings showing that other one show it.
+  const together = (a: (typeof placed)[number], b: (typeof placed)[number]) =>
+    !(a.custom && b.custom && a.custom !== b.custom) &&
+    !(a.place !== b.place && (a.places.includes(b.place) || b.places.includes(a.place)));
 
-  if (sorted.some((control, i) => control !== placed[i])) {
-    const list = (from: typeof placed) => [...new Set(from.map(({ key }) => key))].join(', ');
-    const what = kind === 'strip' ? 'strip buttons' : 'sections';
+  const what = kind === 'strip' ? 'strip buttons' : 'sections';
 
-    failures.push(
-      `the game's panel creates its ${what} in another order than SETTINGS lists them: reorder ` +
-        `the entries of ${SETTINGS_FILE}.\n` +
-        `  the game: ${list(sorted)}\n  SETTINGS: ${list(placed)}`,
-    );
+  for (const [i, a] of placed.entries()) {
+    for (const b of placed.slice(i + 1)) {
+      if (a.at > b.at && together(a, b)) {
+        failures.push(
+          `the game's panel creates its ${what} in another order than SETTINGS lists them: ` +
+            `${a.key} (${a.place}) comes after ${b.key} (${b.place}): reorder the entries of ` +
+            SETTINGS_FILE,
+        );
+      }
+    }
   }
 
   counts.push(`${new Set(placed.map(({ key }) => key)).size} ${kind} settings`);

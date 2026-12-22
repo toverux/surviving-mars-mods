@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Modifier la plage horaire,,
 594802000022,"Range the building gets when construction completes, in hexes.","Portée que le bâtiment reçoit à la fin de la construction, en hexagones.",,
 594802000024,Trait When Built,Trait après construction,,
-594802000026,Crop When Built,Culture après construction,,
-594802000028,Recipe When Built,Recette après construction,,
 594802000048,Upgrade construction starts when the building is complete.,La construction de l’amélioration commence une fois le bâtiment terminé.,,
 594802000054,APPLY TO ALL SITES,APPLIQUER À TOUS LES SITES,,
 594802000053,Set for all <name> sites,Définir pour tous les sites : <name>,,

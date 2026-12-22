@@ -186,14 +186,14 @@ end
 
 -- A stored value a setting can take: what its valid() accepts, one of its values, a boolean for a
 -- toggled flag. Saved games and other mods are input; anything else reads as unset.
-local function Valid(key, value)
+local function Valid(key, value, class)
   local setting = M.SETTINGS_BY_KEY[key]
   if not setting then
     return true
   end
 
   if setting.valid then
-    return setting.valid(value)
+    return setting.valid(value, class)
   end
 
   if setting.values then
@@ -244,6 +244,12 @@ local function Labels(view, class)
 
   class.SetCustomLabels(view, recorder, true)
 
+  -- A dome's supply grid adds what it feeds to this label, which the Water Reclamation Spire
+  -- modifies: seen in the game, a built farm's water halved under such a modifier.
+  if IsValid(view.parent_dome) then
+    labels[#labels + 1] = "SupplyGridBuildings"
+  end
+
   return labels
 end
 
@@ -292,6 +298,20 @@ local function ResolveValue(view, id)
   return value
 end
 
+-- The hexes a plant building will plant, which its GetPlantHexes works out from its position: the
+-- shape the construction cursor reads, an Open Farm leaving out the hexes no unit can walk on.
+local function PlantHexes(site, view, class)
+  local shape = view:GetDefaultPlantShape(site:GetPos())
+  if not IsKindOf(class, "OpenFarmBase") then
+    return shape
+  end
+
+  local map = site:GetMap()
+  return table.ifilter(shape, function(hex)
+    return map:IsPassable(HexToWorld(hex:x(), hex:y()))
+  end)
+end
+
 -- Read-only stand-in for the future building: its settings, then the value it sets itself (a
 -- setting's initial), then template, then class, with modifiers on modifiable properties.
 -- The building class's own methods run on it (item lists, button looks, shift defaults); a
@@ -305,18 +325,28 @@ local function View(site)
   end
 
   local labels
+  local function Modify(view, value, key)
+    labels = labels or Labels(view, class)
+    return Modified(site, labels, view, key, value)
+  end
+
   local view = {
     city = site.city,
     player = site.player,
     class = class.class,
     parent_dome = site.parent_dome,
     ResolveValue = ResolveValue,
+    -- The building's reads the modifiers applied to it, which the View has none of.
+    ModifyValue = Modify,
+    GetPlantHexes = class.GetPlantHexes and function(view)
+      return PlantHexes(site, view, class)
+    end,
   }
 
   setmetatable(view, {
     __index = function(view, key)
       local value = Get(site, key)
-      if value ~= nil and Valid(key, value) then
+      if value ~= nil and Valid(key, value, class) then
         return value
       end
 
@@ -348,8 +378,7 @@ local function View(site)
       if type(value) == "number" then
         local meta = class:GetPropertyMetadata(key)
         if meta and meta.modifiable then
-          labels = labels or Labels(view, class)
-          value = Modified(site, labels, view, key, value)
+          value = Modify(view, value, key)
         end
       end
 
@@ -477,7 +506,7 @@ end
 -- building holds could not be read back), then the apply's note.
 local function Outcome(bld, setting, value)
   local key = setting.key
-  if not Valid(key, value) then
+  if not Valid(key, value, bld) then
     return "ignored, not a value it takes"
   end
 

@@ -58,7 +58,10 @@ local ORDERS = {
     .. "allow_service_in_connected accept_colonists",
   DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
   Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
+  ForestationPlant = "notify priority ui_working harvest_type UIRange",
   Hotel = "notify priority ui_working filter_residents closed_residence_slots",
+  InsidePasture = "notify priority ui_working specialist_enforce_mode harvest_type overtime "
+    .. "closed_shifts",
   MachinePartsFactory = "notify priority ui_working specialist_enforce_mode queued_upgrades "
     .. "overtime closed_shifts",
   MartianUniversity = "notify priority ui_working training_policy specialization closed_shifts",

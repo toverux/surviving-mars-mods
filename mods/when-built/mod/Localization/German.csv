@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Arbeitsschicht umschalten,,
 594802000022,"Range the building gets when construction completes, in hexes.","Reichweite, die das Gebäude bei Fertigstellung erhält, gemessen in Feldern.",,
 594802000024,Trait When Built,Eigenschaft nach dem Bau,,
-594802000026,Crop When Built,Nutzpflanze nach dem Bau,,
-594802000028,Recipe When Built,Herstellungsanleitung nach dem Bau,,
 594802000048,Upgrade construction starts when the building is complete.,"Der Bau des Upgrades beginnt, sobald das Gebäude fertiggestellt ist.",,
 594802000054,APPLY TO ALL SITES,AUF ALLE BAUSTELLEN ANWENDEN,,
 594802000053,Set for all <name> sites,Für alle Baustellen festlegen: <name>,,

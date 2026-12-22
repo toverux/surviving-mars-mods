@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Vardiyayı aç/kapat,,
 594802000022,"Range the building gets when construction completes, in hexes.",Binanın inşaat tamamlandığında alacağı menzil (altıgen cinsinden).,,
 594802000024,Trait When Built,İnşa sonrası bireysel özellik,,
-594802000026,Crop When Built,İnşa sonrası mahsul,,
-594802000028,Recipe When Built,İnşa sonrası tarif,,
 594802000048,Upgrade construction starts when the building is complete.,"Yükseltme inşası, bina tamamlandığında başlar.",,
 594802000054,APPLY TO ALL SITES,TÜM İNŞAAT SAHALARINA UYGULA,,
 594802000053,Set for all <name> sites,Tüm <name> inşaat sahalarına uygula,,

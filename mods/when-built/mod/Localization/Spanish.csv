@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Alternar turno de trabajo,,
 594802000022,"Range the building gets when construction completes, in hexes.","Alcance que tendrá el edificio cuando se complete la construcción, en hexágonos.",,
 594802000024,Trait When Built,Carácter al construirse,,
-594802000026,Crop When Built,Cultivo al construirse,,
-594802000028,Recipe When Built,Receta al construirse,,
 594802000048,Upgrade construction starts when the building is complete.,La mejora comenzará a construirse cuando se complete el edificio.,,
 594802000054,APPLY TO ALL SITES,APLICAR A TODAS LAS OBRAS,,
 594802000053,Set for all <name> sites,Aplicar a cada <name> en construcción,,

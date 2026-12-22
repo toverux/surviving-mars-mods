@@ -62,7 +62,7 @@ end
 
 -- Adds a clickable row showing control. look.update(self, view) draws all but the hints from the
 -- View; look.class is the window class (default: the game's active section), look.title_align the
--- title's (default: center). Returns the row.
+-- title's (default: center), look.build(row) adds what update draws on. Returns the row.
 local function AddRow(parent, control, look)
   local class = g_Classes[look.class or "InfopanelActiveSection"]
 
@@ -83,6 +83,10 @@ local function AddRow(parent, control, look)
         or class.OnShortcut(self, shortcut, ...)
     end,
   }, parent, control.site)
+
+  if look.build then
+    look.build(row)
+  end
 
   row:OnContextUpdate(control.site)
   return row
@@ -892,26 +896,92 @@ local function TraitRows(window, site, view, class, setting)
   end
 end
 
-local CROP_SLOTS = 3 -- sectionCrop's slot count.
+-- The slot count of the farm's crops (sectionCrop) and of ThreeHarvestTypesBuilding.
+local HARVEST_SLOTS = 3
 
--- As the farm's crop slots (sectionCrop, UICropUpdate).
-local function CropRows(window, site, view, class, setting)
-  for n = 1, CROP_SLOTS do
+-- What the game's harvest sections add to a slot's row, which the functions drawing it write to:
+-- the output at its right, and the growth bar, which a site never shows.
+local function AddHarvestParts(row)
+  row:SetRolloverTemplate("RolloverCropItem")
+
+  XText:new({
+    Id = "idCropProduction",
+    Dock = "right",
+    VAlign = "center",
+    FoldWhenHidden = true,
+    TextStyle = "FarmCropLine",
+    Translate = true,
+    Text = Untranslated("<production_text>"),
+  }, row.idContent, {})
+
+  XWindow:new({ Id = "idProgress", Dock = "ignore", Visible = false }, row.idContent)
+end
+
+-- A row per harvest slot, drawn by the game's own function for the building's: draw(row, view, n).
+-- The View answers as a working building with nothing growing yet, so the row shows no growth and
+-- no "not working" line.
+local function AddHarvestRows(window, site, setting, picker)
+  local draw, rollover = GuardContext("draw"), GuardContext("rollover")
+
+  for n = 1, HARVEST_SLOTS do
     AddPickerRow(window, site, setting, n, {
       title_align = "left",
-      hint = WithTags(view:GetTextSelectNewCropRolloverHint(), view),
-      hint_gamepad = WithTags(view:GetTextSelectNewCropRolloverHintGamepad(), view),
+      hint = picker.hint,
+      hint_gamepad = picker.hint_gamepad,
+      build = AddHarvestParts,
       update = function(self, view)
-        local crop = view:GetCrop(n)
+        local activate = self.OnActivate
 
-        self:SetIcon(crop and crop.icon or "UI/IconsRemaster/Buildings/crops_empty.tga")
-        self.idIcon:SetColumns(2)
-        self:SetTitle(crop and crop.DisplayName or view:GetTextSelectNewCrop())
-        self:SetRolloverTitle(T(594802000026, "Crop When Built"))
-        self:SetRolloverText(crop and crop.Desc or view:GetTextNoCropRollover())
+        view.working, view.GetNextHarvestIndex = true, empty_func
+        self.GetRolloverText = nil -- The last draw's, which a draw that raises would wrap again.
+        M.Guard(draw, picker.draw, self, view, n)
+
+        -- The game's opens the items dialog on the building it drew.
+        self.OnActivate = activate
+
+        local game = self.GetRolloverText
+        self.GetRolloverText = GuardedText(rollover, function()
+          return game { context = view } -- UICropUpdate's reads the farm from its row's context.
+        end)
       end,
     })
   end
+end
+
+-- As the farm's crop slots (sectionCrop).
+local function CropRows(window, site, view, class, setting)
+  AddHarvestRows(window, site, setting, {
+    draw = UICropUpdate,
+    hint = WithTags(view:GetTextSelectNewCropRolloverHint(), view),
+    hint_gamepad = WithTags(view:GetTextSelectNewCropRolloverHintGamepad(), view),
+  })
+end
+
+local function DrawPlant(row, view, n)
+  UIVegCropUpdate(row, view, n)
+  row:SetTitle(view:GetHarvestType(n)) -- The game's title is a tag its row fills from the plant.
+end
+
+-- As the plant slots of a Forestation Plant or an Open Farm (sectionVegetationPlant), or the breed
+-- slots of a ranch (sectionPasture).
+local function HarvestRows(window, site, view, class, setting)
+  if IsKindOf(class, "VegetationPlant") then
+    AddHarvestRows(window, site, setting, {
+      draw = DrawPlant,
+      hint = WithTags(T(12633), view), -- Plant hint: Select new crop, Ctrl+click Select in all
+      hint_gamepad = WithTags(T(484355656658), view), -- Plant hint, gamepad
+    })
+    return
+  end
+
+  -- Breed hint: Select new breed, Ctrl+click Select in all Outside Ranches or Ranches.
+  local open = IsKindOf(class, "OpenPastureBase")
+
+  AddHarvestRows(window, site, setting, {
+    draw = UIBreedUpdate,
+    hint = open and T(12639) or T(12641),
+    hint_gamepad = open and T(12640) or T(12642),
+  })
 end
 
 -- A recipe slot's rollover, as UIRecipeSlotUpdate's GetRolloverText builds it, without the lines
@@ -971,7 +1041,7 @@ local function RecipeRows(window, site, view, class, setting)
             195128034728, -- Choose <slot_name> recipe
             slot_name = slot_name,
           } or T(811000765360)) -- Choose a recipe
-          self:SetRolloverTitle(T(594802000028, "Recipe When Built"))
+          self:SetRolloverTitle(recipe and recipe.DisplayName or "")
           -- 852150819594: Select a recipe to produce.
           self:SetRolloverText(recipe and RecipeRollover(view, recipe) or T(852150819594))
         end,
@@ -1069,7 +1139,7 @@ local function UpgradeRows(window, site, view, class, setting)
   end
 end
 
-M.CROP_SLOTS = CROP_SLOTS
+M.HARVEST_SLOTS = HARVEST_SLOTS
 M.PolicyRow = PolicyRow
 M.StorageModeRow = StorageModeRow
 M.ResourceRows = ResourceRows
@@ -1080,6 +1150,7 @@ M.RangeSection = RangeSection
 M.UplinkSection = UplinkSection
 M.TraitRows = TraitRows
 M.CropRows = CropRows
+M.HarvestRows = HarvestRows
 M.RecipeRows = RecipeRows
 M.SpecializationRow = SpecializationRow
 M.UpgradeRows = UpgradeRows

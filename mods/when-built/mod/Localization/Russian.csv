@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Вкл./выкл. смену,,
 594802000022,"Range the building gets when construction completes, in hexes.","Радиус рабочей зоны, который постройка получит по завершении строительства, в гексах.",,
 594802000024,Trait When Built,Черта после постройки,,
-594802000026,Crop When Built,Культура после постройки,,
-594802000028,Recipe When Built,Рецепт после постройки,,
 594802000048,Upgrade construction starts when the building is complete.,"Улучшение начнёт строиться, когда постройка будет готова.",,
 594802000054,APPLY TO ALL SITES,ПРИМЕНИТЬ КО ВСЕМ СТРОЙПЛОЩАДКАМ,,
 594802000053,Set for all <name> sites,Выбрать для всех стройплощадок: <name>,,

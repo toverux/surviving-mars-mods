@@ -18,8 +18,6 @@ ID,Text,Translation,VoiceActor,Context
 594802000038,<left_click> Toggle work shift,<left_click> Alternar turno de trabalho,,
 594802000022,"Range the building gets when construction completes, in hexes.","Alcance que a construção recebe quando a obra termina, em hexágonos.",,
 594802000024,Trait When Built,Traço após a obra,,
-594802000026,Crop When Built,Cultivo após a obra,,
-594802000028,Recipe When Built,Receita após a obra,,
 594802000048,Upgrade construction starts when the building is complete.,O aprimoramento começa a ser construído quando a obra terminar.,,
 594802000054,APPLY TO ALL SITES,APLICAR A TODOS OS CANTEIROS,,
 594802000053,Set for all <name> sites,Definir para todos os canteiros de <name>,,

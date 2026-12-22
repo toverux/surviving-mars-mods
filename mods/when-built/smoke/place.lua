@@ -324,6 +324,25 @@ local cases = {
   },
   { "Apartments", { closed_residence_slots = 14 }, { closed = 14 } },
   {
+    "ForestationPlant",
+    { harvest_type = { "None", "Grass", "Lichen" }, UIRange = 15 },
+    {
+      ["harvest_type.1"] = "None",
+      ["harvest_type.2"] = "Grass",
+      ["harvest_type.3"] = "Lichen",
+      UIRange = 15,
+    },
+  },
+  {
+    "OpenPasture",
+    { harvest_type = { "Cow", "None", "Pig" } },
+    {
+      ["harvest_type.1"] = "Cow",
+      ["harvest_type.2"] = "None",
+      ["harvest_type.3"] = "Pig",
+    },
+  },
+  {
     "FarmSmall",
     {
       selected_crop = { "WheatSmall", "CornSmall", false },
