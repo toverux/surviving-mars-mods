@@ -1,8 +1,7 @@
 # When Built
 
-A pure QoL mod for Surviving Mars: Relaunched to set a building's settings and queue upgrades while it's still a construction site. Optionally get a notification on completion.
-Once built, the building starts with those settings and starts its upgrades, so you don't have to come back to it (or forget to)!
-Copy (Ctrl+C) carries those settings too, even when you copy a construction site.
+A pure QoL mod for Surviving Mars: Relaunched to set a building's settings and queue its upgrades while it's still a construction site.
+Once built, it starts with them, so you don't have to come back to it (or forget to)!
 
 I actually found that it reduces my stress! Being able to properly set up many buildings in advance and not having to constantly go back and forth and try to keep what's being built in my working memory greatly increases my focus and peace of mind.
 
@@ -22,16 +21,16 @@ I actually found that it reduces my stress! Being able to properly set up many b
     <img src="mod/Images/screenshot-3.jpg" alt="When Built sections on a university, a farm, an apartment building and a freight station">
   </td>
   <td>
-    <img src="mod/Images/screenshot-4.jpg" alt="The settings When Built does not cover yet">
+    <img src="mod/Images/screenshot-4.jpg" alt="What else When Built includes, and why it is safe to use">
   </td>
 </tr>
 </table>
 
 ## How it works
 
-Select a construction site and change its settings under When Built, like you would on the finished building. The default values are the game's.
+Select a construction site and change its settings under When Built, like you would on the finished building.
 
-Ctrl+click does what you expect: it sets the value on every construction site of the same building (not already built ones).
+Ctrl+click sets the value on every construction site of the same building.
 
 ## Also included
 
@@ -45,45 +44,25 @@ Ctrl+click does what you expect: it sets the value on every construction site of
 Almost everything you can set on the finished building.
 
 - **Every building:** priority, on/off, upgrades to start once it's built.
-- **Work and housing:** shifts (Robots too, with Machine Utopia), worker slots, Heavy Workload, specialists or tourists only, residence slots.
-- **Training:** school and sanatorium traits, university specialization and training mode, trainee slots.
-- **Domes:** traits filter, births, immigration, work and services in connected domes.
-- **Micro-G and Naturalist Habitats:** traits filter, immigration.
-- **Production:** crops, ranch animals, vegetation, recipes, building ranges, open or closed Stirling generators.
-- **Storage and transport:** storage modes in depots and stations, drone hub and Robotics Hub radius, drone hub extender uplink, shuttle access, shuttle hub mode, trade pad export and import.
-- **Cables and pipes:** power switches and pipe valves, connecting or splitting the grid.
+- **Work, housing and training:** shifts, worker, trainee and residence slots, Heavy Workload, specialists or tourists only, school and sanatorium traits, university specialization.
+- **Domes and habitats:** traits filter, births, immigration, work and services in connected domes.
+- **Production:** crops, ranch animals, vegetation, recipes, building ranges, Stirling generators.
+- **Storage and transport:** depots and stations, drone hubs and their extenders, shuttles, trade pads.
+- **Cables and pipes:** power switches and pipe valves.
 
-## Not covered yet
+Something missing? Please report it!
 
-These still have to wait for the finished building. They will be covered in future updates.
+## Safe to use
 
-- **Orders:** drones, rovers.
-- Please report anything you think the mod is missing!
-
-## Compatibility with other mods
-
-Modded buildings based on the game's building types work too, upgrades included.
-
-In other cases, settings added by a mod might not show up.
-If you use a mod that When Built does not support properly, please make a feature request!
-In any case, When Built should never interfere with other mods.
-
-## Removing the mod & savegame safety
-
-You can remove the mod from a save that has used it, even if that save has settings set in construction sites.
-Those sites will keep basic settings that the game already has "hidden" support for, like priority, on/off, shifts, work and residence slots, and some storage settings.
-The rest, which only When Built supports, is dropped safely.
-
-## Game updates
-
-The mod is built to be as resilient as possible to game updates.
-If an update breaks a setting, the mod turns off just that one and informs you about it in the When Built section. The other settings keep working.
+- **Works with modded buildings:** those based on the game's building types, upgrades included. Settings added by another mod might not show up: ask for them!
+- **Safe to remove:** a save that used the mod still loads without it. Its sites keep the settings the game supports by itself (priority, on/off, shifts, slots, some storage) and drop the rest safely.
+- **Resilient to game updates:** if an update breaks a setting, the mod turns off just that one and tells you in the When Built section. The others keep working.
 
 ## Found a bug?
 
-Open an issue on [GitHub](https://github.com/toverux/surviving-mars-mods/issues) or comment on the Steam Workshop page, and share your latest game log, from `%AppData%\Surviving Mars Relaunched\logs\`. The mod's lines in it start with "When Built:".
+Open an issue on [GitHub](https://github.com/toverux/surviving-mars-mods/issues) or comment on the Steam Workshop page, with your latest game log, from `%AppData%\Surviving Mars Relaunched\logs\`. The mod's lines in it start with "When Built:".
 
 ## Support my work
 
-If you enjoy When Built or my other mods, a small tip would be greatly appreciated to encourage my work, on [Ko-fi](https://ko-fi.com/toverux) or [PayPal](https://www.paypal.com/paypalme/MorganTouverey).
+If you enjoy When Built or my other mods, a small tip would be greatly appreciated, on [Ko-fi](https://ko-fi.com/toverux) or [PayPal](https://www.paypal.com/paypalme/MorganTouverey).
 You can also rate the mod!

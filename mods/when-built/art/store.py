@@ -285,35 +285,6 @@ def rows(prefix):
 
   return [[part.strip() for part in TEXTS[k].split('|')] for k in keys]
 
-def pill():
-  """The mod's notification as a pill, in the cut's own pixels: the game's banner is a little
-    lower than its round icon and fades out over the screen; this one is as tall as the icon and
-    opaque to a round end."""
-  n = cut('notification')
-  ink = np.asarray(n)
-  lit = np.where(((ink[..., :3].mean(axis=2) > 190) & (ink[..., 3] > 200)).any(axis=0))[0]
-  w, h = lit.max() + 56, n.height
-
-  # The banner's colours from top to bottom, read right of its text, its end rows repeated up
-  # to the icon's height.
-  column = ink[:, lit.max() + 10]
-  rows = np.where(column[:, 3] > 128)[0]
-  fill = column[np.clip(np.arange(h), rows.min() + 2, rows.max() - 2), :3]
-
-  shape = Image.new('L', (w, h), 0)
-  ImageDraw.Draw(shape).rounded_rectangle((0, 0, w - 1, h - 1), h // 2, fill=255)
-  # The banner starts under the icon's middle: left of it, the icon keeps its own edge.
-  shape.paste(0, (0, 0, h // 2, h))
-
-  out = Image.fromarray(np.ascontiguousarray(np.broadcast_to(fill[:, None], (h, w, 3))), 'RGB')
-  out.putalpha(shape)
-  out.alpha_composite(n.crop((0, 0, w, h)))
-  alpha = np.asarray(out.split()[3]).copy()
-  alpha[:, h // 2:] = np.asarray(shape)[:, h // 2:]
-  out.putalpha(Image.fromarray(alpha))
-
-  return out
-
 def wrapped(s, f, max_w):
   """s in lines no wider than max_w."""
   lines = ['']
@@ -326,51 +297,110 @@ def wrapped(s, f, max_w):
 
   return lines
 
-def included_and_not_covered():
-  """Screenshot 4. Left, the also_N rows of texts.txt, each `glyph | title | detail`, the glyph
-    one of icons.py's work/cuts/glyph-*.png. Right, the todo_N rows, each `game icon | text`."""
+def balanced(s, f, max_w):
+  """s in as few lines as max_w allows, then as even as those lines can be, so that none ends on
+    one word under a full line."""
+  count = len(wrapped(s, f, max_w))
+  while max_w > 40 and len(wrapped(s, f, max_w - 10)) == count:
+    max_w -= 10
+
+  return wrapped(s, f, max_w)
+
+def column(canvas, xy, lines, f, fill):
+  """Lines centred on xy's x, from its y down. Returns the y under the last."""
+  x, y = xy
+  for line in lines:
+    text(canvas, (x, y), line, f, fill, 'ma')
+    y += round(f.size * 1.2)
+
+  return y
+
+def section_icon(name):
+  """A section icon of the game for hexagon(), in the row glyphs' style. The game draws these off
+    centre, and a few larger than the others: each is centred here, and one too large is reduced
+    to the room the others take."""
+  icon = recolour(Image.open(f'{SECTIONS}/{name}.png'))
+  icon = icon.crop(icon.getchannel('A').getbbox())
+  k = max(1, icon.width / 62, icon.height / 50)
+
+  canvas = Image.new('RGBA', (round(72 * k), round(62 * k)), (0, 0, 0, 0))
+  canvas.alpha_composite(icon, ((canvas.width - icon.width) // 2,
+                  (canvas.height - icon.height) // 2))
+
+  return canvas
+
+def included_and_safe():
+  """Screenshot 4. The also_N rows of texts.txt as cards, each `glyph | title | detail` under its
+    glyph, one of icons.py's work/cuts/glyph-*.png. Under them a band of the safe_N rows, each
+    `game icon | title`, then the call for reports."""
   c = background('dome-night-2', (1920, 1080), .3).filter(ImageFilter.GaussianBlur(6))
   shade(c, (0, 0, 1920, 1080), 170, 170)
   d = ImageDraw.Draw(c, 'RGBA')
+  left, right, deep, edge = 70, 1850, (8, 14, 30, 200), (70, 92, 140, 255)
 
-  text(c, (100, 50), TEXTS['title_also'], font(112), TITLE_BLUE)
+  text(c, (80, 24), TEXTS['title_also'], font(90), TITLE_BLUE)
 
   also = rows('also_')
-  step = min(196, 790 // len(also))
-  for i, (glyph, title, detail) in enumerate(also):
-    y = 240 + i * step
-    d.rounded_rectangle((196, y + 8, 1160, y + 158), 10, fill=(22, 34, 62, 225),
+  top, bottom, gap = 140, 668, 24
+  w = (right - left - (len(also) - 1) * gap) // len(also)
+  hexw = min(250, w - 60)
+  hexh = round(hexw * 62 / 72)
+  under = top + hexh + 26
+
+  def laid(size):
+    """Every card's title and detail lines at a title size, and the height of the tallest."""
+    f, small = font(size), font(round(size * .72))
+    texts = [(balanced(title, f, w - 48), balanced(detail, small, w - 56))
+         for _, title, detail in also]
+
+    return texts, max(len(t) * round(f.size * 1.2) + 18 + len(s) * round(small.size * 1.2)
+              for t, s in texts)
+
+  # One text size for every card: the largest at which the fullest card holds its text.
+  size = 50
+  while laid(size)[1] > bottom - 24 - under:
+    size -= 2
+
+  for i, ((glyph, _, _), (title, detail)) in enumerate(zip(also, laid(size)[0])):
+    x = left + i * (w + gap)
+    d.rounded_rectangle((x, top + hexh // 2, x + w, bottom), 12, fill=(22, 34, 62, 225),
               outline=(74, 150, 112, 255), width=2)
-    c.alpha_composite(hexagon('on', cut('glyph-' + glyph), 194), (92, y))
+    c.alpha_composite(hexagon('on', cut('glyph-' + glyph), hexw), (x + (w - hexw) // 2, top))
 
-    # The notification itself, on the corner of the row that announces it, as a badge.
-    room = beside = 820
-    if glyph == 'notify':
-      n = pill()
-      place(c, n, (1188 - n.width, y - 29), shadow=120, dim=1)
-      beside = 1188 - n.width - 30 - 308
+    y = column(c, (x + w // 2, under), title, font(size), CREAM)
+    column(c, (x + w // 2, y + 18), detail, font(round(size * .72)), SOFT)
 
-    text(c, (308, y + 59), title, fitted(title, 50, beside), CREAM, 'lm')
-    text(c, (308, y + 116), detail, fitted(detail, 35, room), SOFT, 'lm')
+  d.rounded_rectangle((left, 696, right, 856), 14, fill=deep, outline=edge, width=2)
+  text(c, (left + 40, 776), TEXTS['title_safe'], font(76), TITLE_BLUE, 'lm')
 
-  todo = rows('todo_')
-  step = min(100, 720 // len(todo))
+  # Each row on one line, the rows spread evenly over the band right of its title, at the largest
+  # size that keeps them apart.
+  safe = rows('safe_')
+  start = left + 40 + round(font(76).getlength(TEXTS['title_safe'])) + 64
 
-  d.rounded_rectangle((1230, 60, 1850, 300 + len(todo) * step), 18, fill=(8, 14, 30, 200),
-            outline=(70, 92, 140, 255), width=2)
-  text(c, (1270, 86), TEXTS['title_4'], font(70), TITLE_BLUE)
-  for i, line in enumerate(TEXTS['sub_4'].split(' / ')):
-    text(c, (1272, 178 + i * 40), line, font(34), SOFT)
+  iconw = 100
 
-  for i, (icon, label) in enumerate(todo):
-    y = 290 + i * step
-    glyph = recolour(Image.open(f'{SECTIONS}/{icon}.png'))
-    c.alpha_composite(hexagon('base', glyph, 92), (1262, y))
+  def spare(size):
+    """The room left between two rows at a text size."""
+    used = sum(iconw + 16 + font(size).getlength(title) for _, title in safe)
 
-    lines = wrapped(label, font(33), 440)
-    for j, line in enumerate(lines):
-      text(c, (1374, y + 40 + round((j - (len(lines) - 1) / 2) * 38)), line, font(33), CREAM,
-         'lm')
+    return (right - 40 - start - used) / max(len(safe) - 1, 1)
+
+  size = 38
+  while spare(size) < 24:
+    size -= 2
+
+  x = start
+  for icon, title in safe:
+    c.alpha_composite(hexagon('base', section_icon(icon), iconw),
+              (x, 776 - round(iconw * 62 / 72) // 2))
+    text(c, (x + iconw + 16, 776), title, font(size), CREAM, 'lm')
+    x += iconw + 16 + round(font(size).getlength(title) + spare(size))
+
+  d.rounded_rectangle((left, 884, right, 1044), 14, fill=deep, outline=edge, width=2)
+  text(c, (left + 40, 964), TEXTS['title_report'], font(76), TITLE_BLUE, 'lm')
+  room = right - left - 80 - round(font(76).getlength(TEXTS['title_report'])) - 60
+  text(c, (right - 40, 964), TEXTS['report'], fitted(TEXTS['report'], 44, room), SOFT, 'rm')
 
   return c
 
@@ -380,7 +410,7 @@ IMAGES = {
   'screenshot-1': (site_and_building, 88),
   'screenshot-2': (dome_site, 88),
   'screenshot-3': (four_panels, 88),
-  'screenshot-4': (included_and_not_covered, 88),
+  'screenshot-4': (included_and_safe, 88),
 }
 
 def save(im, path, quality):
