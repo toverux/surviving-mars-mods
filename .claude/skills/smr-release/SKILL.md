@@ -46,6 +46,7 @@ The file's version is the one the stores, the commit and the tag carry: the Mod 
 `'last_changes'` in `mods/<mod>/mod/metadata.lua` is the note both stores show, replaced whole each release.
 Read the full commit messages (`git log <last tag>..HEAD -- mods/<mod>/`) and rule on every commit: it earns a line, or the player cannot see it.
 One line per visible change, in the player's words, by the rules of `hof-release`'s changelog step (`~/Documents/Dev/HallOfFame/.agents/skills/hof-release/SKILL.md`, step 5); plain text, lines joined by `\n`.
+With more than one change, the note is a bullet list, each line starting with `- `; a single change is a plain line.
 
 ## 5. Gate: the user reviews
 
