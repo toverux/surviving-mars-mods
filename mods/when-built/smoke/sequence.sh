@@ -53,6 +53,7 @@ step defaults
 sleep 3
 step defaults
 step laws
+step elevator
 step sweep
 step sweep-half
 step sweep-half

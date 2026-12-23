@@ -56,7 +56,9 @@
 -- Resource rows (ResourceRows) take, besides answers:
 --   resources resources(view, class): the resources the built building lists.
 --   modes     the cycle of a resource's modes a click steps through, the last one refusing it.
---   mode      the getter in answers giving a resource's mode.
+--   mode      the getter in answers, or of depot, giving a resource's mode.
+--   depot     depot(view): the stand-in whose methods draw the rows, where the depot is not the
+--             building itself (default: the View).
 --   write     write(params, view, resources, mode): records mode for each resource in params, the
 --             site's table, view being the site's View.
 -- Validate (Core.lua) disables an entry whose names are gone from the game, so name every method an
@@ -180,7 +182,7 @@ local function Settings()
     end
   end
 
-  -- A check's reason for what a station's rows read that is missing.
+  -- A check's reason for what the rows of a station and of an elevator read that is missing.
   local function MissingForGroups()
     return MissingGlobal {
       "GroupResourcesForIP",
@@ -238,8 +240,8 @@ local function Settings()
   -- holds Stockpile alone, and its requests, which a site lacks.
   local STATION_STATES = { "stockpile", "disabled" }
 
-  -- The resources a station lists: Station:Init's resource groups, expanded as
-  -- MultiResourceDepotBase:CreateResourceRequests does.
+  -- The resources a station lists, or an elevator's shared depot: the resource groups their Init
+  -- sets, expanded as MultiResourceDepotBase:CreateResourceRequests does.
   local function StationResources(view, class)
     local groups = view.active_resource_groups or view.storable_resource_groups
     local station = setmetatable({
@@ -273,6 +275,20 @@ local function Settings()
     }, { __index = view })
 
     return Clamp(view.desired_amount, 0, station:GetMaxStorageForAnyOneResource())
+  end
+
+  -- The depot an elevator's two ends share, which only a built pair has: its states are the site's.
+  local ELEVATOR_STATES = { "bidirectional", "to_surface", "to_underground", "disabled" }
+
+  local function ElevatorDepot(view)
+    local states = view.resource_storage_states or empty_table
+
+    return setmetatable({
+      resource_storage_states = states,
+      GetStorageState = function(_, res)
+        return states[res] or "bidirectional"
+      end,
+    }, { __index = g_Classes.MapSharedDepot })
   end
 
   -- What a trade pad's picker offers as its export (idx 1) or its import (2), beside the resource
@@ -928,6 +944,39 @@ local function Settings()
 
         return type(value) == "number" and value >= meta.min and value <= meta.max
       end,
+    },
+    -- { [res] = one of ELEVATOR_STATES }, Share absent: the game applies it, and both ends hold it.
+    {
+      key = "resource_storage_states",
+      class = "ElevatorBase",
+      section = "customElevator",
+      row = M.ResourceRows,
+      check = function()
+        return MissingForGroups()
+          or MissingMethod(
+            "MapSharedDepot",
+            "GetResAcceptIcon",
+            "ResourceRolloverText",
+            "ExpandStorableResources"
+          )
+      end,
+      valid = ResourceStates(ELEVATOR_STATES),
+      depot = ElevatorDepot,
+      resources = function(view)
+        return StationResources(ElevatorDepot(view), g_Classes.MapSharedDepot)
+      end,
+      modes = ELEVATOR_STATES, -- Elevator.lua's res_states.
+      mode = "GetStorageState",
+      write = function(params, view, resources, mode)
+        local states = table.copy(view.resource_storage_states or empty_table)
+
+        for _, res in ipairs(resources) do
+          states[res] = mode ~= "bidirectional" and mode or nil
+        end
+
+        params.resource_storage_states = next(states) and states or nil
+      end,
+      apply = false,
     },
     {
       key = "trait1",

@@ -232,7 +232,19 @@ local cases = {
   { "StirlingGenerator", { opened = true }, { opened = true } },
   { "Hotel", { filter_residents = "Tourists" }, { filter_residents = "Tourists" } },
   { "ShuttleHub", { transport_mode = "people" }, { transport_mode = "people" } },
-  { "Elevator", { user_include_in_lrt = false }, { user_include_in_lrt = false } },
+  -- Off a passage, an elevator has no depot, which takes the states once it links the two ends.
+  {
+    "Elevator",
+    {
+      user_include_in_lrt = false,
+      resource_storage_states = { Metals = "to_surface", Concrete = "disabled" },
+    },
+    {
+      user_include_in_lrt = false,
+      ["copied_resource_storage_states.Metals"] = "to_surface",
+      ["copied_resource_storage_states.Concrete"] = "disabled",
+    },
+  },
   { "StationSmall", { transport_states = STATES }, TRANSPORTED },
   {
     "FreightStation",

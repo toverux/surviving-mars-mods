@@ -177,8 +177,15 @@ local function ResourceRow(window, site, view, setting, res)
   local name = Resources[res].display_name
   local cycle = { values = setting.modes }
 
+  -- What draws the row: the building, or the depot it holds (setting.depot).
+  local function Depot(view)
+    return setting.depot and setting.depot(view) or view
+  end
+
   local function Mode(view)
-    return view[setting.mode](view, res)
+    local depot = Depot(view)
+
+    return depot[setting.mode](depot, res)
   end
 
   -- A depot row never reads sectionStorageRow, which only the station setting's check names: a game
@@ -222,15 +229,16 @@ local function ResourceRow(window, site, view, setting, res)
   return AddRow(window, control, {
     title_align = "left",
     update = function(self, view)
+      local depot = Depot(view)
       local style = Mode(view) == setting.modes[#setting.modes] and "InfopanelResourceNoAccept"
         or "InfopanelResourceAccept"
 
-      self:SetIcon(view:GetResAcceptIcon(res))
+      self:SetIcon(depot:GetResAcceptIcon(res))
       self:SetIconBack(SECTIONS .. "ip_sections_base.png")
       self.idSectionTitle:SetTextStyle(style)
       self:SetTitle(name)
       self:SetRolloverTitle(name)
-      self:SetRolloverText(view:ResourceRolloverText(res))
+      self:SetRolloverText(depot:ResourceRolloverText(res))
     end,
   })
 end

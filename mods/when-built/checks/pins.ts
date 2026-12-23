@@ -1288,6 +1288,7 @@ const workplaces = 'Lua/Buildings/Workplace.lua';
 const training = 'Lua/Buildings/TrainingBuilding.lua';
 const residence = 'Lua/Buildings/Residence.lua';
 const robots = 'DLC/alan/Code/RobotWorkplace.lua';
+const elevator = 'Lua/Buildings/Elevator.lua';
 
 const robotShifts = file(robots);
 const cycle = robotShifts.slice(
@@ -1408,6 +1409,26 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
     check:
       'HandOver, mod/Code/Core.lua, OpenShifts, mod/Code/Shifts.lua, and closed_shifts and ' +
       'active_shift, mod/Code/Settings.lua',
+  },
+  {
+    what: "what an elevator's two ends share, its resource states, or their copy",
+    texts: [
+      ...[...file(elevator).matchAll(/^function ElevatorBase:(Set\w+|Toggle\w+)\(/gm)].map(
+        match => body(elevator, `ElevatorBase:${match[1]}`),
+      ),
+      body(elevator, 'ElevatorBase:GatherCopyParams'),
+      body(elevator, 'ElevatorBase:ApplyCopyParams'),
+      body(elevator, 'ElevatorBase:Rebuild'),
+      body(elevator, 'MapSharedDepot:Init'),
+      body(elevator, 'MapSharedDepot:Done'),
+      body(elevator, 'MapSharedDepot:GetNextResourceState'),
+      file(elevator).match(/^local res_states = \{[^]*?^\}/m)?.[0] ?? '',
+      body('Lua/XDef/customElevator.generated.lua', 'customElevator:Init').slice(-160),
+    ],
+    hash: '97e741534efc69d5',
+    check:
+      'own on UIWorkRadius, a setting its two ends keep apart, and resource_storage_states and ' +
+      'ELEVATOR_STATES, mod/Code/Settings.lua',
   },
 ];
 
