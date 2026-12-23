@@ -6,6 +6,13 @@
 --            take it with them, with one log line each; a break in its icons or its rollover leaves
 --            the title, one in the title itself the rows, one in a shift's rollover the rest of its
 --            row, with one failure and one log line.
+--   slots    with the count of slots disabled, the shifts and the homes still settle, their slots
+--            taken as never changed, with no failure.
+--   colonists  with a method of Colonist's gone, the settings closing slots are disabled, with one
+--            log line each: a factory's site keeps its slots, which the game applies, and a
+--            School's, whose slots the mod alone does, draws its shifts as ON or OFF.
+--   traits   the game's check of a Sanatorium's traits gone costs a School's site nothing, and the
+--            Sanatorium's that check alone.
 --   power    with both shift settings disabled, a site's power button still turns it on, with no
 --            failure.
 --   button   a strip button whose builder or whose first draw raises an error is left out alone,
@@ -23,13 +30,16 @@
 --   refused  validation disables a setting whose site method the mod could not add (another mod's
 --            stands there): the uplink, one log line.
 --   carried  with robot_shifts disabled, a site placed by Copy still carries its key: its Robots
---            shift draws open, with no failure, and a click closes it.
+--            shift draws open, with no failure, and a click closes it. A building's Robots shift
+--            keeps its colonist slots closed.
 --   failing  a setting raising an error is one failure and one log line, and the game's own result
 --            comes back whole (GetCopyParams).
 --   tag      a View getter raising an error in a text's tag leaves that tag empty, not the site's
 --            value, and the rest of the text whole, with one failure and one log line.
 --   ctrl     the game's Ctrl test failing: a button's click still sets the clicked site, with one
 --            failure and one log line.
+--   left     a hint still asked for once its site is gone, as the game's rollover thread may do,
+--            raises no error, with no failure.
 --   bad      a stored value the setting does not take reads as unset and is not applied: a dome's
 --            policies, a traits filter of another shape.
 --   valid    a setting's check of its value raising an error costs a finished building that value
@@ -38,9 +48,13 @@
 --            log line, the rest applied.
 --   guard    the traits double-click guard failing does nothing, with one failure and one log line,
 --            on a built Dome's dialog too; with no guard installed the traits filter is disabled.
---   shared   sites given one table (Copy places several) get their own on the first write.
+--   shared   sites holding one table, as a Copy's do in an older save, get their own on the first
+--            write.
 --   copy     a depot site's Copy check failing leaves the game's refusal, with one failure and one
 --            log line.
+--   queued   a save made as a site was about to complete runs the wrapper it holds, which calls the
+--            hook with the building and its settings alone: they are applied, with no failure, and
+--            an extender's site with no uplink stays without one.
 --   upgrades a queued id the template lacks is skipped and named in the log line while the others
 --            start, an upgrade locked again before completion is skipped, and a queue of another
 --            shape is ignored, logged.
@@ -86,7 +100,7 @@ end
 local reporting = config.DisableErrorReporting
 
 -- What fn returns while validation disables, for the reason why, each setting that off picks.
-local function Without(off, why, fn)
+local function WithDisabled(off, why, fn)
   local checks = {}
   for _, setting in ipairs(M.ALL) do
     if off(setting) then
@@ -172,7 +186,7 @@ UIColony:UnlockUpgrade("MachinePartsFactory_FactoryAI")
 for _, off in ipairs { { "overtime" }, { "closed_shifts" }, SHIFTS } do
   local name = "shifts: without " .. table.concat(off, " and ")
   local why = "injected " .. table.concat(off, "+")
-  local shown = Without(function(setting)
+  local shown = WithDisabled(function(setting)
     return table.find(off, setting.key)
   end, why, ShiftsShown)
   local want = #off == #SHIFTS and 0 or 1
@@ -192,15 +206,136 @@ end
 Expect(#M.disabled == 0, "shifts: still disabled after restoring")
 Expect(not next(M.failures), "shifts: recorded a failure")
 
+-- slots: a factory's nights chosen under the night law, and a home with a slot closed, on the site.
+local uncounted = WithDisabled(
+  function(setting)
+    return setting.key == "counted_slots"
+  end,
+  "injected counted_slots",
+  function()
+    return WhenBuiltPanel.Under("N", function()
+      local shown = {}
+
+      for id, params in sorted_pairs {
+        Apartments = { closed_residence_slots = 1 },
+        MachinePartsFactory = { closed_shifts = {}, closed_workplaces = { 2 } },
+      } do
+        local site = PlaceConstructionSite(UICity, id, point(100000, 470000), 0)
+        M.Edit(site, function(stored)
+          table.overwrite(stored, params)
+        end)
+
+        local view, class = M.View(site)
+        shown[#shown + 1] = WhenBuiltPanel.Shifts(view, class)
+          or tostring(view.closed_residence_slots)
+        DoneObject(site)
+      end
+
+      return table.concat(shown, ", ")
+    end)
+  end
+)
+Expect(uncounted == "1, open 6/open 8/closed", "slots: the sites show " .. uncounted)
+Expect(#M.disabled == 0, "slots: still disabled after restoring")
+Expect(not next(M.failures), "slots: recorded a failure")
+
+-- colonists
+local restore = SmrPlay.Without(Colonist, "UpdateWorkplace")()
+M.Validate()
+
+local ok, shifts = pcall(function()
+  local shifts = {}
+
+  for id, pos in sorted_pairs {
+    MachinePartsFactory = point(100000, 470000),
+    School = UICity.labels.Dome[1]:GetPos(),
+  } do
+    local site = PlaceConstructionSite(UICity, id, pos, 0)
+    local window = WhenBuiltPanel.Open(site)
+    local row = GetChildrenOfKind(window, "sectionWorkshiftsRow")[1]
+    local slot = GetFirstChildOfKind(row, "InfopanelPerson", true)
+
+    shifts[#shifts + 1] = string.format(
+      "%s %s%s",
+      id,
+      WhenBuiltPanel.Plain(row:GetTitle(), row.context),
+      slot and slot.parent:GetVisible() and "slots" or ""
+    )
+    window:delete()
+    DoneObject(site)
+  end
+
+  return table.concat(shifts, ", ")
+end)
+restore()
+M.Validate()
+
+Expect(
+  ok and shifts == "MachinePartsFactory slots, School ON",
+  "colonists: the first shifts show " .. tostring(shifts)
+)
+for _, key in ipairs { "closed_workplaces", "closed_visitor_slots" } do
+  Expect(
+    SmrPlay.Logged("disabled setting " .. key .. ": no Colonist:UpdateWorkplace") == 1,
+    "colonists: not one log line for " .. key
+  )
+end
+Expect(#M.disabled == 0, "colonists: still disabled after restoring")
+Expect(not next(M.failures), "colonists: recorded a failure")
+
+-- traits: SanatoriumBase:ValidateTraits is copied into each class under it, so taken from those.
+-- What stands in for it is no method to a need that would name it, and raises an error as a missing
+-- one does, its text one that verify's log step lets through.
+if UICity.labels.Dome then
+  local validate, holders = SanatoriumBase.ValidateTraits, {}
+  local missing = setmetatable({}, {
+    __call = function()
+      error("injected")
+    end,
+  })
+  for _, class in pairs(g_Classes) do
+    if rawget(class, "ValidateTraits") == validate then
+      class.ValidateTraits, holders[#holders + 1] = missing, class
+    end
+  end
+  config.DisableErrorReporting = true
+  M.Validate()
+
+  local dome = UICity.labels.Dome[1]
+  local ok, school, sanatorium = pcall(function()
+    local shown = {}
+
+    for i, id in ipairs { "School", "Sanatorium" } do
+      local site = PlaceConstructionSite(UICity, id, dome:GetPos(), 0)
+      shown[i] = Shown(site).trait1
+      DoneObject(site)
+    end
+
+    return shown[1], shown[2]
+  end)
+
+  for _, class in ipairs(holders) do
+    class.ValidateTraits = validate
+  end
+  config.DisableErrorReporting = reporting
+  M.Validate()
+
+  local context = "settle trait1 (Sanatorium)"
+  Expect(ok and school and sanatorium, "traits: a site lost its trait rows: " .. tostring(school))
+  Expect((M.failures[context] or 0) > 0, "traits: the Sanatorium recorded no failure")
+  M.failures[context] = nil
+  Expect(not next(M.failures), "traits: recorded another failure")
+end
+
 -- power
-Without(
+WithDisabled(
   function(setting)
     return setting.key == "closed_shifts" or setting.key == "robot_shifts"
   end,
   "injected",
   function()
     local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
-    M.Params(site).ui_working = false
+    WhenBuiltPanel.Params(site).ui_working = false
 
     local window = WhenBuiltPanel.Open(site)
     WhenBuiltPanel.Click(WhenBuiltPanel.Control(window, "ui_working"))
@@ -349,9 +484,8 @@ M.failures[context] = nil
 local law, sponsor = "Policy_BlackMarketTrading", MissionSponsors[next(RivalAIs)]
 local context, bought = "build Black Market", sponsor.black_market_resource
 local site = PlaceConstructionSite(UICity, "TradePad", point(100000, 470000), 0)
-local active = ActiveLaws[law]
 
-ActiveLaws[law] = LawDefs[law]
+WhenBuiltPanel.SetLaw(law, true)
 sponsor.black_market_resource = setmetatable({}, {
   __concat = function()
     error("injected")
@@ -361,7 +495,7 @@ config.DisableErrorReporting = true
 local built, window = pcall(WhenBuiltPanel.Open, site)
 config.DisableErrorReporting = reporting
 sponsor.black_market_resource = bought
-ActiveLaws[law] = active
+WhenBuiltPanel.SetLaw(law, false)
 
 Expect(built, "prices: the section did not build: " .. tostring(window))
 if built then
@@ -414,7 +548,7 @@ Expect(SmrPlay.Logged("header bar failed") == 1, "bar: not one log line")
 M.failures["header bar"] = nil
 
 -- empty
-local shown = Without(function(setting)
+local shown = WithDisabled(function(setting)
   return setting.button
 end, "injected", ShownOnFactory)
 
@@ -522,7 +656,7 @@ if robots and IsDlcAvailable(robots.dlc) then
   M.Validate()
 
   local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
-  local params = M.Params(site)
+  local params = WhenBuiltPanel.Params(site)
   params.robot_shifts, params.closed_shifts = { true, false, false }, { false, false, false }
 
   local window = WhenBuiltPanel.Open(site)
@@ -536,6 +670,15 @@ if robots and IsDlcAvailable(robots.dlc) then
 
   window:delete()
   DoneObject(site)
+
+  local factory =
+    PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0):Complete(true)
+  WhenBuiltPanel.WaitBuilt { factory }
+  factory:SetShiftRobots(1, true)
+  M.CloseShiftSlots(factory, "workers", factory.max_workers, { 0 })
+  local slots = factory.max_workers - factory.closed_workplaces[1]
+  DoneObject(factory)
+
   robots.check = nil
   M.Validate()
 
@@ -544,6 +687,7 @@ if robots and IsDlcAvailable(robots.dlc) then
     "carried: shift 1 drew " .. tostring(drawn)
   )
   Expect(closed, "carried: a click left shift 1 open")
+  Expect(slots == 0, "carried: a built Robots shift has " .. slots .. " colonist slots open")
   Expect(not next(M.failures), "carried: recorded a failure")
 end
 
@@ -788,7 +932,7 @@ local a = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470
 local b = PlaceConstructionSite(UICity, "MachinePartsFactory", point(145000, 470000), 0)
 a.copy_params, b.copy_params = shared, shared
 
-M.Params(a).priority = 3
+WhenBuiltPanel.Params(a).priority = 3
 Expect(
   a.copy_params.priority == 3 and b.copy_params.priority == 2,
   "shared: a write reached the other site"
@@ -817,6 +961,48 @@ Expect(copies == false, "copy: a failing hook answered " .. tostring(copies))
 Expect(M.failures[context] == 1, "copy: not recorded once")
 Expect(SmrPlay.Logged(context .. " failed") > 0, "copy: no log line")
 M.failures[context] = nil
+
+-- left
+-- A range's hint measures how far the other sites are.
+local neighbour = PlaceConstructionSite(UICity, "MachinePartsFactory", point(130000, 470000), 0)
+Sleep(100)
+
+for _, id in ipairs { "MachinePartsFactory", "School", "SmrDevDepot", "DroneHub", "TradePad" } do
+  local site = PlaceConstructionSite(UICity, id, point(100000, 470000), 0)
+  local window = WhenBuiltPanel.Open(site)
+
+  DoneObject(site)
+
+  local function walk(win)
+    if win.GetRolloverText then
+      local ok, problem = pcall(win.GetRolloverText, win)
+      Expect(ok, "left: " .. id .. "'s " .. win.class .. " hint: " .. tostring(problem))
+    end
+
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(window)
+
+  window:delete()
+end
+DoneObject(neighbour)
+Expect(not next(M.failures), "left: recorded " .. table.concat(table.keys(M.failures, true), ", "))
+M.failures = {}
+
+-- queued
+local extender = PlaceConstructionSite(UICity, "DroneHubExtender", point(130000, 470000), 0)
+local hub = PlaceConstructionSite(UICity, "DroneHub", point(100000, 470000), 0):Complete(true)
+
+local ok, problem = pcall(ConstructionSite.WhenBuiltApplyExtras, hub, { UIWorkRadius = 20 })
+WhenBuiltPanel.WaitBuilt { hub }
+Expect(ok, "queued: " .. tostring(problem))
+Expect(hub.UIWorkRadius == 20, "queued: the hub's range is " .. tostring(hub.UIWorkRadius))
+Expect(M.Get(extender, "uplink_handle") == nil, "queued: an extender's site is linked to the hub")
+DoneObject(extender)
+DoneObject(hub)
+Expect(not next(M.failures), "queued: recorded a failure")
 
 -- upgrades
 local AI, AUTOMATION = "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Automation"

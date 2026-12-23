@@ -6,6 +6,13 @@
 
 local Panel = {}
 
+-- The table the site's settings are read from, a fresh copy for a case to write in place.
+function Panel.Params(site)
+  WhenBuilt.Edit(site, empty_func)
+
+  return WhenBuilt.Stored(site)
+end
+
 -- The site's When Built section, built off screen: the caller deletes it.
 function Panel.Open(site)
   local window = XWindow:new({}, terminal.desktop)

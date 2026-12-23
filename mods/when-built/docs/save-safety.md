@@ -8,7 +8,10 @@ Bare paths start from `mods/when-built/`.
 Sites placed unbuilt, at positions the check finds them by, each with what the staged release's code writes: the `copy_params` of its `smoke/place.lua` case.
 
 - Two scratch scripts share that file's case table: one places the sites, running each case's `before`; the other, after the load, completes them and puts them in the global `WhenBuiltSmoke` as `place.lua` does. Read the buildings in a later bridge call, once `GameInit` has run.
-- Send `smoke/controls.lua` first, after every game start.
+- The script completing an older release's sites takes each case's `site` function from the current `place.lua`: the older one looks for the panel as its release drew it.
+- The bonus of the case `Apartments under a capacity bonus` is saved with the game and reaches every Apartments: in the script completing the sites, add it to the `closed` that `Apartments with fewer slots than counted` expects.
+- Send `smoke/controls.lua`, then `smoke/contexts.lua`, before anything else after every game start.
+- The release that last saved a game is in the save's own metadata: `SavegameMeta.active_mods`, each mod's `id` and `version`. A site's settings can be older than it.
 - Leave out the cases with an `after`, which acts on a built building.
 - The extender case's `before` builds its hub: at completion, set its `LINKED["uplink.handle"]` from the site's `copy_params.uplink_handle`.
 - A release with the switch setting (`switched_state`): `place.lua` has no case for it, a switch's site standing on a cable or pipe. Place the lines and sites of `smoke/switch.lua`'s first two runs, and set one site of each kind to split.
@@ -34,6 +37,7 @@ From a release with the uplink setting, also these, under the play harness, arou
 ## Without the mod
 
 - Every site completes, the ruin's `Rebuild()` site too, each building holding only what the game copies itself (`ApplyCopyParams`).
+- The building of a case with `counted_slots` closes the slots as stored.
 - Every switch completes connected.
 - The lander's site completes into a rocket with the game's defaults: the game copies onto the placer alone.
 - Every extender completes unlinked, with the game's "not connected to an Uplink" warning. The waiting one keeps its `uplink_handle`, which the game never reads, and links by hand (`SetUplink`) as a fresh one does.

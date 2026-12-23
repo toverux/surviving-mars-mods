@@ -1,9 +1,9 @@
 -- The sites of placers, whose building places a rocket or a rover and deletes itself (Places,
 -- Core.lua), run three times (tools/game.sh smoke).
 --   1  places the sites. A lander's and a supply rocket's show the rocket's settings in its panel's
---      order, a rover's Notify alone. A click on Refuel and on the upgrade steps each, a right click
---      on Refuel, which the game's row does not take, neither. Selects the lander's site, beside
---      which it builds a depot.
+--      order, a rover's Notify alone. A click on Refuel and on the upgrade steps each, a right
+--      click on Refuel, which the game's row does not take, neither. Selects the lander's site,
+--      beside which it builds a depot.
 --   2  its range preview shows, at the range set, and goes with the selection. A Ctrl+click on
 --      Refuel, which the game's row does not take, reaches no other site, now that the sites joined
 --      their labels. Completes them all, the placer of one moved before it places its rocket, and
@@ -135,9 +135,9 @@ if not state then
     untouched = {},
   } do
     for key, value in pairs(set) do
-      M.Params(sites[name])[key] = value
+      WhenBuiltPanel.Params(sites[name])[key] = value
     end
-    M.Params(sites[name]) -- As a first click leaves it, nothing set.
+    WhenBuiltPanel.Params(sites[name]) -- As a first click leaves it, nothing set.
   end
 
   -- Within the lander's 12 hexes, and built before it: the lander alone can then link the two.
@@ -243,7 +243,7 @@ for _, key in ipairs { "priority", "UIWorkRadius", "refuel_disabled", "FuelResou
 end
 
 looks.untouched = OnControl(site, "refuel_disabled", Look)
-M.Params(site).refuel_disabled = true
+WhenBuiltPanel.Params(site).refuel_disabled = true
 looks.lander = OnControl(site, "refuel_disabled", Look)
 DoneObject(site)
 
@@ -285,9 +285,7 @@ Expect(
 
 -- The Refuel row on the panel of the built rocket.
 for name, bld in sorted_pairs { lander = lander, untouched = untouched } do
-  local panel = XTemplateSpawn(bld:GetInfopanelTemplate(), terminal.desktop, bld)
-  panel:Open()
-
+  local panel = WhenBuiltPanel.OpenInfopanel(bld)
   local want = "no row"
   for _, row in ipairs(GetChildrenOfKind(panel, "InfopanelActiveSection")) do
     if TGetID(row:GetRolloverTitle()) == 320283130922 then

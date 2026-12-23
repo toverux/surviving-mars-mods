@@ -2,7 +2,7 @@
 -- (DomeTraits), opened with the site as its dome, and the control that opens it.
 
 local M = WhenBuilt
-local Matches, View, Params = M.Matches, M.View, M.Params
+local Matches, View, Set = M.Matches, M.View, M.Set
 
 -- On a site's dialog, a trait's rollover leaves out the double-click and the gamepad's X, which the
 -- guard blocks there (Hooks.lua).
@@ -122,7 +122,7 @@ local function OpenTraitsFilter(site, broadcast)
   })
 
   -- Opening the filter lifts the quarantine.
-  Params(site).accept_colonists = true
+  Set(site, "accept_colonists", true)
   DomeTraitsCameraParams = camera
 
   if HintsEnabled ~= "off" then
@@ -186,7 +186,7 @@ local function TraitsFilterControl(site, setting)
         OpenTraitsFilter(site, broadcast)
       elseif next(View(site).traits_filter) then
         return function(target)
-          Params(target).traits_filter = nil
+          Set(target, "traits_filter", nil)
         end
       end
     end,

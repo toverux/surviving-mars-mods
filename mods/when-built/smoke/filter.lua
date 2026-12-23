@@ -203,7 +203,7 @@ local third = PlaceConstructionSite(UICity, "DomeBasic", point(350000, 860000), 
 local micro = PlaceConstructionSite(UICity, "MicroGHabitat", point(200000, 860000), 0)
 local hub = PlaceConstructionSite(UICity, "PassageHub", point(500000, 860000), 0)
 for _, obj in ipairs { site, other, third, micro } do
-  M.Params(obj).accept_colonists = false
+  WhenBuiltPanel.Params(obj).accept_colonists = false
 end
 
 local dome = PlaceConstructionSite(UICity, "DomeBasic", point(500000, 760000), 0):Complete(true)
@@ -411,8 +411,8 @@ local ok, err = pcall(function()
     "all: the label is not the two Dome sites, the Micro-G Habitat site, and the Passage Hub site"
   )
 
-  M.Params(other).traits_filter = { Coward = Negative }
-  M.Params(third).traits_filter = { Coward = Negative }
+  WhenBuiltPanel.Params(other).traits_filter = { Coward = Negative }
+  WhenBuiltPanel.Params(third).traits_filter = { Coward = Negative }
   window, button = Open(other)
 
   local hint, hint_gamepad = Hints(button, other)
@@ -437,15 +437,15 @@ local ok, err = pcall(function()
   )
   notes[#notes + 1] = "hints, none set: " .. hint .. " / " .. hint_gamepad
 
-  -- An edit writes a new copy_params (M.Params).
-  M.Params(other).traits_filter = {}
+  -- An edit writes a new copy_params (WhenBuiltPanel.Params).
+  WhenBuiltPanel.Params(other).traits_filter = {}
   local params = other.copy_params
   WhenBuiltPanel.Click(button, { right = true })
   WhenBuiltPanel.Click(button, { button = "X" })
   Expect(other.copy_params == params, "clear: a clear acted on an empty filter")
 
   -- A Ctrl+right click, then the gamepad's X.
-  M.Params(other).traits_filter = { Coward = Negative }
+  WhenBuiltPanel.Params(other).traits_filter = { Coward = Negative }
   WhenBuiltPanel.Click(button, { ctrl = true, right = true })
   Expect(
     next(Stored(other)) == nil and Same(Stored(third), { Coward = Negative }),
@@ -453,7 +453,7 @@ local ok, err = pcall(function()
   )
 
   -- X by the button's own shortcut handler, as the game gives a strip button only Y.
-  M.Params(other).traits_filter = { Coward = Negative }
+  WhenBuiltPanel.Params(other).traits_filter = { Coward = Negative }
   Expect(
     button:OnShortcut("ButtonX", "gamepad") == "break" and next(Stored(other)) == nil,
     "clear: the button's shortcut handler did not take the gamepad's X to clear the filter"
@@ -461,7 +461,7 @@ local ok, err = pcall(function()
   Expect(M.Get(other, "accept_colonists") == false, "clear: a clear touched the site's Immigration")
 
   -- A Y sent with no press before it, which XButton would take for a right click.
-  M.Params(other).traits_filter = { Coward = Negative }
+  WhenBuiltPanel.Params(other).traits_filter = { Coward = Negative }
   Expect(
     button:OnShortcut("ButtonY", "gamepad") == "break"
       and Same(Stored(other), { Coward = Negative })
@@ -470,12 +470,12 @@ local ok, err = pcall(function()
     "clear: the gamepad's Y did not open the dialog to set for all, or cleared the filter"
   )
   CloseDialog("DomeTraits")
-  M.Params(other).accept_colonists = false
+  WhenBuiltPanel.Params(other).accept_colonists = false
 
   -- all: identical filters grey APPLY TO ALL SITES, and the plain dialog keeps the game's APPLY.
-  M.Params(other).traits_filter = { Enthusiast = Positive }
-  M.Params(third).traits_filter = { Enthusiast = Positive }
-  M.Params(micro).traits_filter = { Enthusiast = Positive }
+  WhenBuiltPanel.Params(other).traits_filter = { Enthusiast = Positive }
+  WhenBuiltPanel.Params(third).traits_filter = { Enthusiast = Positive }
+  WhenBuiltPanel.Params(micro).traits_filter = { Enthusiast = Positive }
   before = Fields(other)
   WhenBuiltPanel.Click(button, { ctrl = true })
   dlg = Dialog()
@@ -511,14 +511,14 @@ local ok, err = pcall(function()
     "all: the quarantine lift is not on the clicked site alone"
   )
   Expect(not Enabled(dlg), "all: APPLY TO ALL SITES enabled with identical filters")
-  M.Params(third).traits_filter = { Enthusiast = Negative }
+  WhenBuiltPanel.Params(third).traits_filter = { Enthusiast = Negative }
   Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed with a trait's state differing")
-  M.Params(third).traits_filter = { Enthusiast = Positive }
-  M.Params(micro).traits_filter = nil
+  WhenBuiltPanel.Params(third).traits_filter = { Enthusiast = Positive }
+  WhenBuiltPanel.Params(micro).traits_filter = nil
   Expect(Enabled(dlg), "all: APPLY TO ALL SITES greyed with the Habitat site's filter differing")
   CloseDialog("DomeTraits")
 
-  M.Params(third).traits_filter = nil
+  WhenBuiltPanel.Params(third).traits_filter = nil
   WhenBuiltPanel.Click(button)
   dlg = Dialog()
   Expect(
@@ -547,7 +547,7 @@ local ok, err = pcall(function()
 
   -- APPLY on a category page: the site's filter with that page's traits, an edit on another page
   -- left out.
-  M.Params(third).traits_filter = { Coward = Negative, Enthusiast = Negative }
+  WhenBuiltPanel.Params(third).traits_filter = { Coward = Negative, Enthusiast = Negative }
   local held = {}
   for _, obj in ipairs { other, third } do
     held[obj] = Show(Stored(obj))
@@ -587,9 +587,9 @@ local ok, err = pcall(function()
 
   -- habitat: the plain dialog, then the one to set for all.
   for _, obj in ipairs { other, third } do
-    M.Params(obj).traits_filter = nil
+    WhenBuiltPanel.Params(obj).traits_filter = nil
   end
-  M.Params(other).accept_colonists = false
+  WhenBuiltPanel.Params(other).accept_colonists = false
   window, button = Open(micro)
   Expect(button, "habitat: no Filter by Traits button on a Micro-G Habitat site")
 

@@ -24,6 +24,8 @@ The update's diff is the one between the last two version commits (`git log --on
 
 ## 2. The shared tooling
 
+Run `mise check` and keep its failures: each is a rule the update changed, naming the code to look at. Settle those of `dev/checks/` here and a mod's in step 4, setting a pin's hash only once its copy follows the change.
+
 Account for every changed file of `src/`: either nothing of it reaches the repo, or each change that does is checked against the code it reaches.
 A file reaches the shared tooling when `dev/` or `tools/` names a class, method, field, preset or text id it defines or changes: fix what breaks in this run.
 Files reaching a mod are its own steps' (step 4).
@@ -42,9 +44,7 @@ A mod whose `AGENTS.md` has no such section has none to run.
 ## 5. The checks
 
 ```
-tools/game.sh verify
+tools/game.sh verify --wide
 ```
 
-It runs `mise check` first, which fails on a game button action, string id or pinned rule the game no longer holds, each failure naming the mod code to look at.
-`verify` also fails on a broken smoke case or a mod error in the log, and each mod's smoke fails on what that mod records broken.
 Done when it passes after every fix of steps 2 to 4.

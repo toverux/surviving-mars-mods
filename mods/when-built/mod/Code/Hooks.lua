@@ -2,7 +2,7 @@
 -- mode's), and the hooks into the game.
 
 local M = WhenBuilt
-local Matches, View, Params, Get, JoinsBuilt = M.Matches, M.View, M.Params, M.Get, M.JoinsBuilt
+local Matches, View, Get, Set, JoinsBuilt = M.Matches, M.View, M.Get, M.Set, M.JoinsBuilt
 local ApplyExtras, GatherSettings = M.ApplyExtras, M.GatherSettings
 
 -- The settings in the order the panel of class shows their rows: SETTINGS', but for a rocket.
@@ -91,7 +91,7 @@ local function SetListEntry(key)
     M.Broadcast(site, broadcast, function(target)
       local list = table.copy(View(target)[key] or empty_table)
       list[slot] = value or false
-      Params(target)[key] = list
+      Set(target, key, list)
     end)
   end
 end
@@ -104,7 +104,7 @@ local function Keep(site, view, key)
   local value = rawget(view, key)
 
   if value ~= nil then
-    Params(site)[key] = value
+    Set(site, key, value)
   end
 end
 
@@ -183,7 +183,7 @@ local SITE_METHODS = {
       return false
     end
 
-    Params(site).uplink_handle = obj.handle
+    Set(site, "uplink_handle", obj.handle)
     ObjModified(site)
     class.SetInteractionState(site, false)
     return true
@@ -207,7 +207,7 @@ local SITE_METHODS = {
   end,
   SetTrainedSpecialization = function(site, specialization, broadcast)
     M.Broadcast(site, broadcast, function(target)
-      Params(target).specialization = specialization
+      Set(target, "specialization", specialization)
     end)
   end,
   -- A trade pad's export (idx 1) or import (2), false for none. A Ctrl+click skips a site whose
@@ -254,7 +254,7 @@ local SITE_METHODS = {
     M.Broadcast(site, dlg and dlg.context.WhenBuiltSetForAll, function(target)
       local view, class = View(target)
       if view and Matches(setting, view, class) then
-        Params(target).traits_filter = table.copy(filter)
+        Set(target, "traits_filter", table.copy(filter))
       end
     end, setting.broadcast)
   end,
@@ -320,14 +320,15 @@ end
 -- own: each extender site whose target it was takes the building's, as does a building completed
 -- whose settings are still to apply, and each built extender waiting on it, which links once the
 -- building's GameInit is done.
+-- handle: the site's, nil from a wrapper a 1.03 save holds.
 local function FollowUplink(bld, handle)
-  if not M.SETTINGS_BY_KEY.uplink_handle or not M.UplinkClass(bld) then
+  if not handle or not M.SETTINGS_BY_KEY.uplink_handle or not M.UplinkClass(bld) then
     return
   end
 
   for _, site in ipairs(M.LabelSites(bld, { class = "DroneHubExtenderBase" })) do
     if Get(site, "uplink_handle") == handle then
-      Params(site).uplink_handle = bld.handle
+      Set(site, "uplink_handle", bld.handle)
       ObjModified(site)
     end
   end
@@ -367,6 +368,8 @@ end
 -- gone.
 local completing = setmetatable({}, { __mode = "k" })
 
+-- A save can hold a thread about to run this wrapper, or 1.03's, which passes no handle: it reads
+-- nothing of the mod's but through the hook, whose arguments keep their order.
 M.Hook("ConstructionSite", "Complete", "ApplyExtras", function(bld, params, handle)
   if params then
     M.Guard("complete (" .. bld.class .. ")", ApplyExtras, bld, params)
@@ -388,6 +391,17 @@ end, function(original, hook)
     end
 
     return table.unpack(results, 1, results.n)
+  end
+end)
+
+-- Around the one above, which reads what the site then holds.
+M.Hook("ConstructionSite", "Complete", "HandOver", function(site)
+  M.Guard("hand over (" .. tostring(site.building_class) .. ")", M.HandOver, site)
+end, function(original, hook)
+  return function(site, ...)
+    hook(site)
+
+    return original(site, ...)
   end
 end)
 
@@ -473,7 +487,7 @@ local function CopySettings(site, params)
   copied_priority[params] = params.priority
   params.priority = nil
 
-  for key, value in pairs(table.copy(M.Shared(site) or empty_table, true)) do
+  for key, value in pairs(table.copy(M.Stored(site) or empty_table, true)) do
     params[key] = value
   end
 end
@@ -498,12 +512,13 @@ end, function(original, hook)
   end
 end)
 
--- PlaceConstructionSite announces each site it places, which holds the copy it was placed from, or
--- whose group's leader does (an elevator's two ends); the site's priority button sets the priority
--- the same way.
+-- PlaceConstructionSite announces each site it places, which holds the copy it was placed from. An
+-- elevator's two ends hold none: their group's leader has it alone, and completes into nothing, so
+-- each end takes it from there. The site's priority button sets the priority the same way.
+-- Each site gets a table of its own, as the game hands one to every site a Copy places, and an
+-- elevator's depot then keeps the resource states in it as they are: two would share them.
 -- A Copy (marked is_copy, Infopanel.lua) leaves the extender's uplink behind, as the game never
--- copies a link, while a rebuild's copy keeps it. The handler drops it at placement, from the table
--- the sites of one placement share, before any pick writes a site's own.
+-- copies a link, while a rebuild's copy keeps it.
 OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
   local group = site.construction_group
   local copy = site.copy_params or group and group[1].copy_params
@@ -511,8 +526,9 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
     return
   end
 
+  site.copy_params = table.copy(copy, true)
   if copy.is_copy then
-    copy.uplink_handle = nil
+    site.copy_params.uplink_handle = nil
   end
 
   local priority = copied_priority[copy]

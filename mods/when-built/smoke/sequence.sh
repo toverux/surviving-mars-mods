@@ -3,6 +3,7 @@
 # sleep lets game time run what a step started (a site completing, a copy placed) before the next
 # reads it.
 step controls
+step contexts
 step place
 sleep 2
 step check
@@ -51,4 +52,8 @@ step filter
 step defaults
 sleep 3
 step defaults
+step laws
+step sweep
+step sweep-half
+step sweep-half
 step faults

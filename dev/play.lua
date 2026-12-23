@@ -65,11 +65,80 @@ local function HoldActive(held)
   P.background = nil
 end
 
+local BAR_WIDTH, BAR_HEIGHT = 480, 8
+-- Steep, for no rock wall to stand between the camera and the ground of an underground.
+local VIEW_BACK, VIEW_UP = 60 * guim, 170 * guim
+
+function P.HideProgress()
+  if P.progress and P.progress.window_state ~= "destroying" then
+    P.progress:delete()
+  end
+  P.progress = nil
+end
+
+-- A label and a bar over the game, for whoever watches a long run: the step it is at, done of
+-- total. It yields until they are drawn, since the step that follows can hold the game on that
+-- frame.
+function P.Progress(text, done, total)
+  P.HideProgress()
+
+  P.progress = XWindow:new({
+    HAlign = "center",
+    VAlign = "top",
+    Margins = box(0, 120, 0, 0),
+    Padding = box(12, 8, 12, 10),
+    LayoutMethod = "VList",
+    LayoutVSpacing = 6,
+    Background = RGBA(0, 0, 0, 200),
+    ZOrder = 1000000,
+    HandleMouse = false,
+  }, terminal.desktop)
+
+  local label = XText:new({ TextStyle = "OnScreenHintText", HandleMouse = false }, P.progress)
+  label:SetText(string.format("%d/%d  %s", done, total, text))
+
+  local bar = XWindow:new({
+    MinWidth = BAR_WIDTH,
+    MaxWidth = BAR_WIDTH,
+    MinHeight = BAR_HEIGHT,
+    MaxHeight = BAR_HEIGHT,
+    Background = RGBA(255, 255, 255, 60),
+  }, P.progress)
+  local width = BAR_WIDTH * Clamp(done, 0, total) // Max(total, 1)
+
+  XWindow:new({
+    HAlign = "left",
+    MinWidth = width,
+    MaxWidth = width,
+    Background = RGB(90, 200, 255),
+  }, bar)
+
+  P.progress:Open()
+  WaitNextFrame(2)
+end
+
+-- Puts the view on a city's map, from far over pos, for whoever watches: out of the planetary view,
+-- which generating an asteroid opens, and with the underground lit, as CheatRevealDarkness lights
+-- it.
+function P.View(city, pos)
+  ClosePlanetaryView()
+  ChangeCurrentMapSlot(city:GetMapSlot(), false)
+
+  if CurrentMap == UndergroundMap then
+    SetLightmodel(CurrentMap, 1, LightmodelPresets.LevelDesign, 0)
+    UpdateRevealDarkness(CurrentMap, true)
+  end
+
+  local look = pos:SetTerrainZ(CurrentMap)
+  cameraRTS.SetCamera(look + point(0, -VIEW_BACK, VIEW_UP), look, 0)
+end
+
 -- Game time runs at speed (default 4, or "pause") with nothing to stop or disturb it: popups and
 -- story events take their first choice without pausing, as under the game's own tests
 -- (config.NoUserInteraction), no disaster starts (the NoDisasters game rule), the developer menu's
 -- search box takes no focus, and the game keeps its own with its window in the background. End
--- undoes all four before a save: a popup answered this way can leave the game unable to save.
+-- undoes all four, and takes Progress's label away, before a save: a popup answered this way can
+-- leave the game unable to save.
 function P.Begin(speed)
   table.change(config, "SmrPlay", { NoUserInteraction = true })
   Game.game_rules = Game.game_rules or {}
@@ -86,6 +155,7 @@ function P.End()
   SetSearchFocus(true)
   HoldActive(false)
   SetGameSpeed("pause")
+  P.HideProgress()
 end
 
 local function Track(obj)
@@ -163,16 +233,22 @@ local function PausedBy()
 end
 
 -- Logs probe()'s line each time it changes, with the game time, and each pause and resume with its
--- reasons, until probe returns true as its second result ("end done"), probe fails ("end failed")
--- or timeout ms of real time pass ("end timeout").
+-- reasons, until probe returns true as its second result ("end done"), probe fails ("end failed"),
+-- or timeout ms of real time pass ("end timeout"). It also logs "alive" every 30 s, for game.sh
+-- watch to tell a quiet watch from a game gone.
 function P.Watch(probe, timeout)
   if P.watch then
     DeleteThread(P.watch)
   end
 
   P.watch = CreateRealTimeThread(function()
-    local deadline, last, paused = RealTime() + (timeout or 180000)
+    local deadline, beat, last, paused = RealTime() + (timeout or 180000), 0
     while RealTime() < deadline do
+      if RealTime() >= beat then
+        beat = RealTime() + 30000
+        Log("alive")
+      end
+
       local now = not not IsPaused()
       if now ~= paused then
         paused = now
@@ -209,6 +285,29 @@ function P.Logged(text, first)
   end
 
   return count
+end
+
+-- A class method removed, its own and the one its parents give it, as a game update could: a
+-- function that hides it, and returns the one that puts it back. The game copies some methods into
+-- each class under the one defining them, which keep theirs.
+function P.Without(class, method)
+  return function()
+    local own, meta = rawget(class, method), getmetatable(class)
+    local hidden = table.copy(meta)
+
+    hidden.__index = function(_, key)
+      if meta and key ~= method then
+        return meta.__index[key]
+      end
+    end
+    rawset(class, method, nil)
+    setmetatable(class, hidden)
+
+    return function()
+      setmetatable(class, meta)
+      rawset(class, method, own)
+    end
+  end
 end
 
 -- Deletes every object the helpers placed, a hub's drones first.

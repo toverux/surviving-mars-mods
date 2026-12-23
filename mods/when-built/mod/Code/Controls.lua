@@ -4,7 +4,7 @@
 -- after M.control_context, the setting AddSections is building (Hooks.lua).
 
 local M = WhenBuilt
-local Matches, View, Params, NextValue = M.Matches, M.View, M.Params, M.NextValue
+local Matches, View, Set, NextValue = M.Matches, M.View, M.Set, M.NextValue
 
 local function GuardContext(phase)
   return phase .. " " .. (M.control_context or "control")
@@ -170,7 +170,7 @@ local function CycleControl(site, setting, def)
     return function(target)
       local view, class = View(target)
       if view and Matches(setting, view, class) then
-        Params(target)[setting.key] = value
+        Set(target, setting.key, value)
 
         if setting.follow then
           setting.follow(target, value)

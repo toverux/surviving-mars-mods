@@ -29,11 +29,11 @@ Stop and ask the user where the tree is dirty or the branch has diverged.
 ## 2. Verify
 
 ```
-tools/game.sh verify <mod>
+tools/game.sh verify <mod> --wide
 ```
 
-It must pass whole: smoke, `mise check` (which runs `bun tools/strings.ts --check`: every language table current with the source's string ids and translated), and a log free of mod errors.
-A stale or untranslated table goes to `/smr-translate <mod>`, which only the user can run: ask for it, and resume here once it is done.
+It must pass whole.
+A language table `mise check` finds stale or untranslated goes to `/smr-translate <mod>`, which only the user can run: ask for it, and resume here once it is done.
 
 ## 3. Choose the version
 
@@ -62,10 +62,11 @@ cp mods/<mod>/mod/metadata.lua mods/<mod>/mod/items.lua /tmp/
 tools/game.sh restart && tools/game.sh wait
 bun tools/sm.ts -f dev/release.lua
 bun tools/sm.ts 'return SmrRelease.open("<id>")'
-until bun tools/sm.ts 'return SmrRelease.upload("paradox")' | grep -q uploading; do sleep 5; done
+timeout 180 bash -c 'until bun tools/sm.ts "return SmrRelease.editor and [[open]]" | grep open; do sleep 5; done' &&
+  bun tools/sm.ts 'return SmrRelease.upload("paradox")'
 ```
 
-The Mod Editor takes up to a minute to open: until it has, `upload` answers "editor not open yet".
+The Mod Editor takes up to a minute to open. Exit 124 means it never did, and nothing was sent: read `tools/game.sh log` before trying again. An upload whose answer got lost may have started: read the signals below before sending another.
 
 The driver answers each upload's confirmation itself; the game logs a failure only, so each store's success is read from its own signal below.
 Paradox has succeeded when `SmrRelease.state()`'s `pdx_version` went up; `tools/game.sh log 'was not uploaded'` shows a failure, its reason only in the editor's dialog.

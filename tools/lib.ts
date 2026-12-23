@@ -7,7 +7,8 @@
 //
 //   bun tools/lib.ts [mod]           writes the copies and their code list entries.
 //   bun tools/lib.ts --check [mod]   fails on a copy differing from the source, a Lib*.lua with
-//                                    no source, or a code list not opening with the copies.
+//                                    no source, a code list not opening with the copies, or two
+//                                    code lists naming different files.
 //
 // Prints what it did or found; exit 1 on a failure.
 
@@ -81,6 +82,12 @@ function sync(mod: Mod): void {
   console.log(`copied ${NAMES.join(', ')} into ${shown(code(mod))}, listed first`);
 }
 
+// The files a code list names, in order.
+const listed = (mod: Mod, file: string) =>
+  [...readFileSync(join(mod.payload, file), 'utf8').matchAll(/"(Code\/[^"]+\.lua)"/g)].map(
+    ([, name]) => name,
+  );
+
 function check(mod: Mod): void {
   const problems: string[] = [];
 
@@ -108,6 +115,15 @@ function check(mod: Mod): void {
     if (expected(list, content) !== content) {
       problems.push(`${shown(file)} does not list the library first: run \`mise fix\``);
     }
+  }
+
+  const [loaded, items] = LISTS.map(list => listed(mod, list.file).join(', '));
+
+  if (loaded !== items) {
+    problems.push(
+      `${shown(mod.payload)}: metadata.lua and items.lua, which the Mod Editor writes the first ` +
+        `from, list different code\n  metadata.lua: ${loaded}\n  items.lua: ${items}`,
+    );
   }
 
   console.log(

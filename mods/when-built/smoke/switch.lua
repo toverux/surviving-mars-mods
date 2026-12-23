@@ -153,9 +153,7 @@ end
 
 -- The switch's button on a built one's own panel, drawn as the panel's updates leave it.
 local function BuiltLook(switch)
-  local panel = XTemplateSpawn(switch:GetInfopanelTemplate(), terminal.desktop, switch)
-  panel:Open()
-
+  local panel = WhenBuiltPanel.OpenInfopanel(switch)
   local button = panel:ResolveId("idMainButtons")[1]
   button:OnContextUpdate(switch)
 
@@ -244,7 +242,7 @@ if state.run == 3 then
     Expect(not Splits(id, "connected"), id .. ": a click did not set a site back")
     Expect(Splits(id, "split") and Splits(id, "reached"), id .. ": a click reached other sites")
 
-    M.Params(site).notify = true
+    WhenBuiltPanel.Params(site).notify = true
   end
 
   for id in sorted_pairs(KINDS) do

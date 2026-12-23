@@ -14,13 +14,13 @@ A player who knows a building will need its upgrades has to come back once it co
 
 ## Decision
 
-The mod writes every setting into `site.copy_params` and applies only the keys the game does not apply itself, after the building's `GameInit`. A setting with no pre-build state rides as an intent under a key of the mod's own and is replayed through the game's own action after `GameInit`, as the player would click it: `queued_upgrades` through `ConstructUpgrade`, so the game's rules, other mods' rules, and its cancel and refund all apply. Occupants stay out of scope.
+The mod writes every setting into `site.copy_params` and applies only the keys the game does not apply itself, after the building's `GameInit` (ADR 0006 adds those the game then changes). A setting with no pre-build state rides as an intent under a key of the mod's own and is replayed through the game's own action after `GameInit`, as the player would click it: `queued_upgrades` through `ConstructUpgrade`, so the game's rules, other mods' rules, and its cancel and refund all apply. Occupants stay out of scope.
 
 ## Consequences
 
 - A save made with the mod still gets the settings the game copies once the mod is removed; `ApplyCopyParams` defines them, and the rest drop.
 - Copy and rebuild carry the mod's keys too, through a `GetCopyParams` wrapper; an intent is gathered from the built building's state (an upgrade built and on, or under construction and not canceled).
-- The game's `ApplyCopyParams` shapes what the mod writes: tables it iterates must exist, and keys it knows are applied by the game, not by the mod. An intent's key never takes a name the View reads from the template (`upgrades`).
+- The game's `ApplyCopyParams` shapes what the mod writes: tables it iterates must exist, and keys it knows are applied by the game. The mod applies some of them again, as the game then changes them (ADR 0006) or does not apply them on every building the setting covers; `specialist_enforce_mode` is applied twice to no effect. An intent's key never takes a name the View reads from the template (`upgrades`).
 - A placer (a rocket's or a rover's building) deletes itself, and what the game copied onto it goes with it: the mod applies the priority to the rocket placed, and without the mod that rocket has the game's defaults.
 - A replay checks state first where the game's action toggles: `ConstructUpgrade` cancels an upgrade already under construction.
 - A copy placed with no site (an instant template on clear ground, `ConstructionController:Place`) gets its params before `GameInit` and never reaches the mod's apply: a key the mod applies is inert there unless a hook of its own applies it, as `storage_modes`' `PendingRemoval` hook does for a dump.

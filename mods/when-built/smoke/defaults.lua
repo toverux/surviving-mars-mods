@@ -3,25 +3,59 @@
 -- places and completes, the second compares, setting by setting (WhenBuilt.SETTINGS, read on the
 -- building as the mod reads it) plus the fields rows read. Each site completes with the table the
 -- mod creates on a first click, with nothing set: untouched rows must change nothing, also through
--- the game's own ApplyCopyParams. Spires go inside the first dome (their GameInit needs it).
--- The site's Work Shifts title and shift rollovers are compared with those of the building's own
--- infopanel, and again with a colonist, a Robots, and a closed shift, under each law their texts
--- read. The sites of placers are rocket.lua's: the building they complete into deletes itself.
+-- the game's own ApplyCopyParams. Those that need a dome stand in the fixture's.
+-- The site's Work Shifts title and the rollovers of its shifts and slots are compared with those of
+-- the building's own infopanel, with Robots researched. The sites of placers are rocket.lua's: the
+-- building they complete into deletes itself.
 -- A setting's per-resource getters (answers) are compared on every resource the building has a
 -- request for, which a station's desired amount, read from them, proves too.
+-- The labels the View expects a building to join (WhenBuilt.Labels), whose modifiers it shows, are
+-- those it is in once built, no more and no less.
 -- Factories stand where only Robots work too: untouched, with a Robot slot closed, and copied from
 -- where colonists work.
 
 local M = WhenBuilt
+local Panel = WhenBuiltPanel
 
--- Read by rows, not settings.
-local VIEW_FIELDS = { "active_shift", "max_workers", "max_visitors", "capacity" }
+-- Labels a building is in and the View leaves out, as no modifier of the game's is set on one:
+-- what a building joins by its state, or by a thing in it.
+local UNREAD_LABELS = {
+  Crystals = true,
+  ExplorableObject = true,
+  Pasture = true,
+  ResourceStockpile = true,
+  SoilRemove = true,
+  Suspended = true,
+  UndergroundDome = true,
+  UndergroundWaterExtractor = true,
+}
+
+-- The labels the View expects of every building in a dome, where using power, air, or water makes
+-- one join: the game's modifier is on the use of water, which stays 0 without any.
+local EXPECTED_LABELS = { SupplyGridBuildings = true }
+
+-- The labels of the colony, the city, and its domes bld is in, but for those of a terraforming
+-- parameter, which a building joins by what it changes.
+local function LabelsOf(bld)
+  local labels = {}
+  local containers = { UIColony, bld.city, IsValid(bld.parent_dome) and bld.parent_dome or nil }
+
+  for _, container in ipairs(containers) do
+    for label, objs in pairs(container.labels) do
+      if table.find(objs, bld) and not label:match("^TerraformingBuilding.") then
+        labels[label] = true
+      end
+    end
+  end
+
+  return labels
+end
 
 local function Checked(class)
   local settings = {}
 
   for _, setting in ipairs(M.SETTINGS) do
-    if (setting.apply ~= false or setting.button or setting.row) and M.Has(class, setting) then
+    if Panel.Compared(setting) and M.Has(class, setting) then
       settings[#settings + 1] = setting
     end
   end
@@ -29,194 +63,93 @@ local function Checked(class)
   return settings
 end
 
-local CLASSES = {}
-for _, setting in ipairs(M.SETTINGS) do
-  for _, name in ipairs(type(setting.class) == "table" and setting.class or { setting.class }) do
-    if name ~= "Building" then
-      table.insert_unique(CLASSES, name)
-    end
-  end
-end
-
 local function Copy(value)
   return type(value) == "table" and table.copy(value) or value
 end
 
--- FTF Light, loaded in the test game, refuses Food on every new universal depot and station.
-local function Refused(bld, res)
-  return res == "Food"
-    and IsKindOfClasses(bld, "UniversalStorageDepotBase", "MultiResourceDepotBase")
+-- What open's window says of the shifts and slots, with Robots researched, which the title's icons
+-- need.
+local function Crew(open)
+  return Panel.Under("U", function()
+    return Panel.CrewTexts(open)
+  end)
 end
 
--- What the window open returns, a site's When Built section or a building's infopanel, shows of the
--- shifts: each Work Shifts title's rollover and its icons, a dimmed one marked, then each shift
--- row's rollover title and text, up to its status.
-local function ReadShifts(open)
-  local window = open()
-  local shown = {}
+-- Where the n-th building outside stands, on a grid around the map's middle. The middle cell is
+-- kept for the Open City, whose parts fit on flat ground alone.
+local function Cell(n)
+  local width, height = MainMap:GetMapSize()
 
-  for _, found in ipairs(WhenBuiltPanel.ShiftsTitles(window)) do
-    local title = found.title
-    local text = "title: " .. TTranslate(title:GetRolloverText(), title.context)
-
-    for _, icon in ipairs(rawget(title, "idWorkerIcons") or empty_table) do
-      if icon:GetVisible() then
-        text = text .. "\n" .. icon:GetImage() .. (icon:GetTransparency() > 0 and " dimmed" or "")
-      end
-    end
-    shown[#shown + 1] = text
-  end
-
-  for _, row in ipairs(GetChildrenOfKind(window, "sectionWorkshiftsRow")) do
-    local text = TTranslate(row:GetRolloverText(), row.context)
-    local _, status = text:find(TTranslate(T { 7364, status = "" }, row.context), 1, true)
-
-    shown[#shown + 1] = TTranslate(row:GetRolloverTitle(), row.context)
-      .. "\n"
-      .. (status and text:sub(1, status) or "no status in: " .. text)
-  end
-  window:delete()
-
-  return shown
+  return point(width / 2 + (n % 12 - 6) * 40000, height / 2 + (n // 12 - 6) * 40000)
 end
 
--- The laws a shift's rollover reads, alone and together.
-local NIGHT, FULL = "Policy_NightWork_Protection", "Policy_RobotUse_FullAutomation"
-local LAWS = { {}, { NIGHT }, { FULL }, { NIGHT, FULL } }
-
--- ReadShifts under laws, with Robots read as researched, which the title's icons need and the
--- fixture lacks.
-local function Shifts(open, laws)
-  local active = { [NIGHT] = ActiveLaws[NIGHT], [FULL] = ActiveLaws[FULL] }
-  local researched = IsTechResearched
-
-  for _, law in ipairs(laws or empty_table) do
-    ActiveLaws[law] = LawDefs[law]
-  end
-  _G.IsTechResearched = function(tech, ...)
-    return tech == "Robots" or researched(tech, ...)
-  end
-
-  local ok, shown = pcall(ReadShifts, open)
-
-  _G.IsTechResearched = researched
-  for _, law in ipairs(laws or empty_table) do
-    ActiveLaws[law] = active[law]
-  end
-  if not ok then
-    error(shown, 0)
-  end
-
-  return shown
-end
-
--- What open's window shows of the shifts under each of LAWS, as one list.
-local function ShiftsUnderLaws(open)
-  local shown = {}
-
-  for _, laws in ipairs(LAWS) do
-    table.iappend(shown, Shifts(open, laws))
-  end
-
-  return shown
-end
-
-local function OpenInfopanel(bld)
-  local panel = XTemplateSpawn(bld:GetInfopanelTemplate(), terminal.desktop, bld)
-
-  panel:Open()
-  return panel
-end
-
--- fn's result with every workplace read as one only Robots can work, its Robots unlocked: the
--- fixture has no Machine Dome.
-local function RobotsOnly(fn)
-  local locked, unlocked = IsSponsorColonistLocked, RobotWorkCategoryUnlocked
-  local function yes()
-    return true
-  end
-
-  _G.IsSponsorColonistLocked, _G.RobotWorkCategoryUnlocked = yes, yes
-  local ok, result = pcall(fn)
-  _G.IsSponsorColonistLocked, _G.RobotWorkCategoryUnlocked = locked, unlocked
-
-  if not ok then
-    error(result, 0)
-  end
-  return result
-end
+local MIDDLE = 6 * 12 + 6
 
 local pending = rawget(_G, "WhenBuiltDefaults")
 if not pending then
   pending = {}
 
-  local i = 0
+  local ids, sites, cell = {}, {}, 0
   for id, template in sorted_pairs(BuildingTemplates) do
-    local class = g_Classes[template.template_class ~= "" and template.template_class or id]
-    if class and not template.instant_build and IsKindOfClasses(class, CLASSES) then
-      i = i + 1
+    local class = Panel.TemplateClass(id)
+    if class and not template.instant_build and IsKindOfClasses(class, Panel.CLASSES) then
+      local pos
 
-      local dome = template.dome_spot == "Spire" and UICity.labels.Dome[1]
-      local pos = dome and dome:GetPos()
-        or point(100000 + (i % 12) * 40000, 520000 + (i // 12) * 40000)
+      if template.dome_required then
+        pos = UICity.labels.Dome[1]:GetPos()
+      elseif id == "OpenCity" then
+        pos = Cell(MIDDLE)
+      else
+        cell = cell + (cell + 1 == MIDDLE and 2 or 1)
+        pos = Cell(cell)
+      end
+
       local site = PlaceConstructionSite(UICity, id, pos, 0)
-      WhenBuilt.Params(site)
 
-      local view = WhenBuilt.View(site)
-      local expected = {}
-      for _, setting in ipairs(Checked(class)) do
-        expected[setting.key] = Copy(view[setting.key])
-      end
-      for _, field in ipairs(VIEW_FIELDS) do
-        expected[field] = Copy(view[field])
-      end
+      ids[#ids + 1], sites[#sites + 1] = id, site
+      Panel.Params(site)
+    end
+  end
+  Panel.WaitPlaced(sites)
 
-      local answers = {}
+  for i, id in ipairs(ids) do
+    local site, class = sites[i], Panel.TemplateClass(id)
+    local view = M.View(site)
+    local expected = {}
+    for _, setting in ipairs(Checked(class)) do
+      expected[setting.key] = Copy(view[setting.key])
+    end
+    for _, field in ipairs(Panel.FIELDS) do
+      expected[field] = Copy(view[field])
+    end
 
-      for _, setting in ipairs(Checked(class)) do
-        if setting.answers and M.Matches(setting, view, class) then
-          for _, res in ipairs(setting.resources(view, class)) do
-            for getter in sorted_pairs(setting.answers) do
-              answers[#answers + 1] = { getter, res, view[getter](view, res) }
-            end
+    local answers = {}
+
+    for _, setting in ipairs(Checked(class)) do
+      if setting.answers and M.Matches(setting, view, class) then
+        for _, res in ipairs(setting.resources(view, class)) do
+          for getter in sorted_pairs(setting.answers) do
+            answers[#answers + 1] = { getter, res, view[getter](view, res) }
           end
         end
       end
-
-      local shifts = IsKindOf(class, "ShiftsBuilding")
-        and Shifts(function()
-          return WhenBuiltPanel.Open(site)
-        end)
-
-      local bld = site:Complete(true)
-      pending[#pending + 1] = {
-        id = id,
-        handle = bld.handle,
-        expected = expected,
-        answers = answers,
-        shifts = shifts,
-      }
     end
-  end
 
-  if M.SETTINGS_BY_KEY.robot_shifts then
-    local site = PlaceConstructionSite(UICity, "MetalsExtractor", point(100000, 470000), 0)
-    local params = M.Params(site)
+    local crew = IsKindOfClasses(class, "ShiftsBuilding", "Residence")
+      and Crew(function()
+        return Panel.Open(site)
+      end)
 
-    params.robot_shifts, params.closed_robot_slots = { false, true, false }, {}
-    params.closed_shifts, params.closed_workplaces = { false, false, true }, { [2] = 4, [3] = 4 }
+    local labels = M.Labels(view, class)
 
-    local shifts = ShiftsUnderLaws(function()
-      return WhenBuiltPanel.Open(site)
-    end)
-
+    local bld = site:Complete(true)
     pending[#pending + 1] = {
-      id = "MetalsExtractor mixing shifts",
-      handle = site:Complete(true).handle,
-      expected = {},
-      answers = {},
-      shifts = shifts,
-      laws = true,
+      id = id,
+      handle = bld.handle,
+      labels = labels,
+      expected = expected,
+      answers = answers,
+      crew = crew,
     }
   end
 
@@ -233,16 +166,16 @@ if not pending then
         return
       end
 
-      local window = WhenBuiltPanel.Open(site)
-      WhenBuiltPanel.Click(WhenBuiltPanel.Control(window, "closed_shifts", 2))
+      local window = Panel.Open(site)
+      Panel.Click(Panel.Control(window, "closed_shifts", 2))
       window:delete()
     end
     error("clicks never made the shift " .. state, 0)
   end
 
   local function CloseRobotSlot(site)
-    local window = WhenBuiltPanel.Open(site)
-    local slots = WhenBuiltPanel.Control(window, "closed_shifts", 2).idWorkers
+    local window = Panel.Open(site)
+    local slots = Panel.Control(window, "closed_shifts", 2).idWorkers
 
     slots[#slots]:OnAltPress()
     window:delete()
@@ -271,20 +204,12 @@ if not pending then
       closed_shift = 3, -- Colonists' default, stored by the clicks.
       copy = function(x)
         local site = Factory(x)
-        local unlocked = RobotWorkCategoryUnlocked
 
-        _G.RobotWorkCategoryUnlocked = function()
-          return true
-        end
-        local ok, problem = pcall(function()
+        Panel.Under("U", function()
           ClickShift(site, "robots")
           CloseRobotSlot(site)
           ClickShift(site, "open")
         end)
-        _G.RobotWorkCategoryUnlocked = unlocked
-        if not ok then
-          error(problem, 0)
-        end
 
         local params = site:GetCopyParams()
         DoneObject(site)
@@ -293,11 +218,16 @@ if not pending then
     },
   }
 
+  -- The sponsor of these reaches every building whose GameInit runs meanwhile: the others' is done.
+  Panel.WaitBuilt(table.map(pending, function(case)
+    return HandleToObject[case.handle]
+  end))
+
   for i, case in ipairs(M.SETTINGS_BY_KEY.robot_shifts and robots_only or empty_table) do
     local x = 100000 + i * 45000
     local copy = case.copy and case.copy(x)
 
-    pending[#pending + 1] = RobotsOnly(function()
+    pending[#pending + 1] = Panel.Under("P", function()
       local site = Factory(x, copy and { copy_params = copy })
       if case.setup then
         case.setup(site)
@@ -321,23 +251,19 @@ if not pending then
         end
       end
 
-      local shifts = Shifts(function()
-        return WhenBuiltPanel.Open(site)
+      local crew = Panel.CrewTexts(function()
+        return Panel.Open(site)
       end)
 
       local bld = site:Complete(true)
-      -- For its GameInit, which runs once RobotsOnly has returned.
-      bld.IsRobotsOnly = function()
-        return true
-      end
-      bld.CanUseRobots = bld.IsRobotsOnly
+      Panel.WaitBuilt { bld }
 
       return {
         id = "MachinePartsFactory for Robots only, " .. case[1],
         handle = bld.handle,
         expected = expected,
         answers = {},
-        shifts = shifts,
+        crew = crew,
         robots_only = true,
       }
     end)
@@ -353,7 +279,7 @@ rawset(_G, "WhenBuiltDefaults", nil)
 local function Same(a, b)
   if type(a) == "table" and type(b) == "table" then
     for k = 1, 3 do
-      if (a[k] or false) ~= (b[k] or false) then
+      if (a[k] or 0) ~= (b[k] or 0) then -- A shift not closed, or with no slot closed.
         return false
       end
     end
@@ -382,7 +308,7 @@ for _, case in ipairs(pending) do
   for _, answer in ipairs(case.answers) do
     local getter, res, want = table.unpack(answer)
 
-    if (bld.demand or empty_table)[res] and not Refused(bld, res) then
+    if (bld.demand or empty_table)[res] and res ~= Panel.REFUSED then
       local got = bld[getter](bld, res)
 
       if got ~= want then
@@ -392,25 +318,29 @@ for _, case in ipairs(pending) do
     end
   end
 
-  if case.shifts then
-    local function BuiltShifts()
-      return (case.laws and ShiftsUnderLaws or Shifts)(function()
-        return OpenInfopanel(bld)
-      end)
-    end
-    local want = case.robots_only and RobotsOnly(BuiltShifts) or BuiltShifts()
+  local joined = case.labels and LabelsOf(bld) or empty_table
 
-    for i = 1, Max(#want, #case.shifts) do
-      if case.shifts[i] ~= want[i] then
-        bad[#bad + 1] = "its site shows, at "
-          .. i
-          .. ": "
-          .. tostring(case.shifts[i])
-          .. ", want "
-          .. tostring(want[i])
-        break -- One each: a text of every building at once is too long for the bridge's reply.
-      end
+  for label in sorted_pairs(joined) do
+    if not UNREAD_LABELS[label] and not table.find(case.labels, label) then
+      bad[#bad + 1] = "joins the label " .. label .. ", which the View leaves out (CLASS_LABELS)"
     end
+  end
+  for _, label in ipairs(case.labels or empty_table) do
+    if not joined[label] and not EXPECTED_LABELS[label] then
+      bad[#bad + 1] = "does not join the label " .. label .. ", which the View has it in"
+    end
+  end
+
+  if case.crew then
+    local other = Panel.OtherText(
+      case.crew,
+      Panel.Under(case.robots_only and "P" or "U", function()
+        return Panel.CrewTexts(function()
+          return Panel.OpenInfopanel(bld)
+        end)
+      end)
+    )
+    bad[#bad + 1] = other and "its site shows, " .. other
   end
 
   if #bad > 0 then
@@ -419,10 +349,7 @@ for _, case in ipairs(pending) do
   DoneObject(bld)
 end
 
--- A deleted drone hub leaves its drones behind; hundreds of them stall the game once saved.
-for _, drone in ipairs(table.icopy(UICity.labels.OrphanDrone or empty_table)) do
-  DoneObject(drone)
-end
+Panel.DropOrphans(UICity)
 
 return (#lines == 0 and "PASS" or "FAIL")
   .. " defaults of "

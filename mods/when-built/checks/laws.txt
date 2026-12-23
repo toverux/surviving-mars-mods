@@ -1,0 +1,162 @@
+# What the game's laws, game rules, sponsors, and commanders make of a site's settings: each file of
+# the game's code naming some, and each preset running code of its own. checks/laws.ts fails on one
+# missing here, and on a line the game no longer has. One that only modifies a label needs no line:
+# the View reads those modifiers.
+# "condition X" is a condition of smoke/contexts.lua, which smoke/laws.lua or smoke/sweep.lua
+# covers.
+# Format: <file> <name>...: reason, a folder ending in / standing for every file in it, and <name>
+# being a law, policy/<id>, rule/<id>, or sponsor or commander, alone where the code takes the whole
+# preset, else with the .<field> or the /<id> it reads; effect <class>...: reason; code <id>...:
+# reason
+
+DLC/alan/Code/PostWorkCollective.lua sponsor/sponsor_id: condition P
+DLC/alan/Code/RobotWorkplace.lua Policy_NightWork_Protection: condition N
+DLC/alan/Code/RobotWorkplace.lua Policy_RobotUse_FullAutomation: condition F
+DLC/norman/Code/FoodUtils.lua Policy_AnimalProductsBan: what colonists eat, no setting
+DLC/thomas/Code/BuildingTemplate/ rule/NoPolitics: whether the building can be placed
+DLC/thomas/Code/LawOffice.lua sponsor/AssemblyOfPlanets: the funding a Law Office makes, no setting
+Lua/Achievements.lua sponsor sponsor.id sponsor/CNSA sponsor/ESA sponsor/NASA sponsor/NewArk: achievements
+Lua/AgentPlayTest.lua commander sponsor rule/NoUndergroundAndAsteroids: the game's own test
+Lua/ApplicantsPool.lua rule/Amateurs rule/MoreApplicants rule/MoreTourists: applicants
+Lua/Asteroids.lua commander/SpaceMiner: the first asteroid found
+Lua/BuildingTemplate/ rule/NoPolitics: whether the building can be placed
+Lua/Buildings/Anomaly.lua commander/author: the techs an anomaly offers
+Lua/Buildings/AsteroidCatcher.lua sponsor: its logo
+Lua/Buildings/Banner.lua sponsor sponsor/Independent: its looks
+Lua/Buildings/Building.lua Policy_Insurance: refunds a destroyed building, no setting
+Lua/Buildings/Building.lua rule/EasyMaintenance rule/FreeConstruction: a warning and the rebuild cost
+Lua/Buildings/ColdSensitive.lua rule/WinterIsComing: the cold's penalty, no setting
+Lua/Buildings/Community.lua Policy_BirthRestrictions: a save fixup
+Lua/Buildings/ConstructionSite.lua rule/FreeConstruction: a site builds without resources
+Lua/Buildings/Dome.lua Policy_Renegades_Crackdown rule/RebelYell: how renegades appear, no setting
+Lua/Buildings/Dome.lua Policy_Services_DomeFocused: overridden of allow_service_in_connected
+Lua/Buildings/Elevator.lua rule/NoTerraforming: condition T, smoke/elevator.lua
+Lua/Buildings/Farm.lua rule/NoTerraforming: the crops offered, by the game's GetCropsAvailable
+Lua/Buildings/FoodServiceBuilding.lua Policy_AnimalProductsBan: a save fixup
+Lua/Buildings/OpenCity.lua Policy_OpenDomes rule/NoTerraforming: whether the building can be placed
+Lua/Buildings/RocketUtilities.lua sponsor sponsor.passenger_pod_class sponsor.pod_class sponsor.rocket_class: which rocket or pod Earth sends
+Lua/Buildings/Sanatorium.lua Policy_Renegades_Reform: condition C
+Lua/Buildings/Service.lua Policy_Services_DomeFocused: a service's stats, no setting
+Lua/Buildings/Service.lua Policy_Services_Personalized: a service's stats, no setting
+Lua/Buildings/Service.lua Policy_Services_SelfService: condition S
+Lua/Buildings/Service.lua Policy_Services_Tipping policy/Services: tips and stats, no setting
+Lua/Buildings/Station.lua rule/NoTerraforming: condition T
+Lua/Buildings/StorageDepot.lua rule/EndlessSupply: fills the first depot, no setting
+Lua/Buildings/StorageDepot.lua rule/NoTerraforming rule/NoUndergroundAndAsteroids: the universal depot's rows, built at once with no site
+Lua/Buildings/TerraformingBuilding.lua Policy_ForestationEffort: how much is planted, no setting
+Lua/Buildings/TradePad.lua Policy_BlackMarketTrading: the export and import offered, smoke/trade.lua
+Lua/Buildings/UpgradableBuilding.lua sponsor/Roscosmos: an upgrade's cost, read through the View
+Lua/Buildings/Workplace.lua Policy_HeavyWorkload_Protection: condition H
+Lua/Buildings/Workplace.lua Policy_NightWork_Protection: condition N
+Lua/Buildings/Workplace.lua Policy_RobotUse_FullAutomation: condition F
+Lua/Buildings/Workplace.lua policy/HeavyWorkload: performance, no setting
+Lua/CargoTransporterNew.lua sponsor.colonist_funding_on_arrival: funding
+Lua/City.lua commander rule/EndlessSupply rule/NoTerraforming rule/RebelYell sponsor sponsor.drone_class: starting rockets, the first depot's stock, statistics, the Drones' looks
+Lua/ClassDefs/ClassDef-Effects.generated.lua Policy_PostIndependence_Competitor Policy_PostIndependence_Enemy: politics
+Lua/ColdWave.lua rule/NoDisasters: disasters
+Lua/Colony.lua Independence commander commander.EffectsApply commander.EffectsGatherTech commander.EffectsInit commander.HasMember commander.game_apply rule/ChaosTheory rule/NoPolitics rule/TechVariety sponsor sponsor.EffectsApply sponsor.EffectsInit sponsor.HasMember sponsor.additional_periodic_funding sponsor.applicants_per_breakthrough sponsor.cargo sponsor.display_name sponsor.funding sponsor.funding_per_breakthrough sponsor.funding_per_tech sponsor.game_apply sponsor.id sponsor/Independent: a new colony's effects, each with its effect line below
+Lua/ColonyColorScheme.lua sponsor.colony_color_scheme: colors
+Lua/ColonyViability.lua Policy_SkipFounderStage rule/IronColonists rule/TheLastArk: the Founder stage
+Lua/Compute.lua sponsor: a save fixup
+Lua/Conditions.lua commander.id commander/self sponsor.id sponsor/self: conditions of story bits
+Lua/Construction/Construction.lua sponsor sponsor.default_skin sponsor.id: looks
+Lua/Construction/LayoutConstruction.lua rule/FreeConstruction: costs
+Lua/DustDevils.lua rule/NoDisasters: disasters
+Lua/DustStorm.lua rule/NoDisasters: disasters
+Lua/Exploration.lua commander.id rule/FastScan sponsor.research_points_per_explored_sector sponsor/BlueSun: scanning
+Lua/Factions/Elections.lua Policy_AssemblyType_Consulting: politics
+Lua/Factions/FactionDef.lua commander/politician: politics
+Lua/Factions/Factions.lua Dictatorship Policy_PoliticalOpponents_Outlaw rule/NoPolitics sponsor: politics
+Lua/Factions/FactionsBuildings.lua Policy_DiplomacyBasic_Colonists Policy_DiplomacyBasic_Funding Policy_DiplomacyBasic_Research Policy_DiplomacyBasic_Tourists Policy_EffectiveGoverning Policy_PoliticalOpponents_Banish Policy_PoliticalOpponents_Debate Policy_PoliticalOpponents_Outlaw policy/DiplomacyAdvanced policy/DiplomacyBasic: what the political buildings yield, no setting
+Lua/Factions/FactionsBuildings.lua commander/politician: save fixups of a law's upkeep
+Lua/Factions/Independence.lua policy/Independence rule/NoPolitics rule/NoTerraforming rule/NoUndergroundAndAsteroids sponsor sponsor.id sponsor.independence_fee sponsor/Independent: politics
+Lua/Factions/LawDef.lua policy/AdditionalSponsorResearch: a law's upkeep
+Lua/Factions/Laws.lua EconomicInterventions: a producer's output, no setting
+Lua/Factions/Laws.lua FounderPrivilege Policy_Automation_FactoryAutomation Policy_Education_Graduation Policy_ForestationEffort Policy_HumanAlteration Policy_Renegades_Crackdown policy/ResearchFocus policy/SecondaryProduce: save fixups
+Lua/Factions/Laws.lua Policy_AsteroidDeepMining Policy_Automation_FactoryAutomation_Effect Policy_Automation_ResearchAutomation Policy_Automation_ServiceAutomation Policy_BuildingCodesLax Policy_BuildingCodesStrict Policy_Comfort_Productivity Policy_Comfort_Research Policy_Comfort_Tipping Policy_DroneHubEfficiency Policy_EnergyEfficiency Policy_HeavyMining Policy_HeavyWorkload Policy_NeedsSatisfaction_Drinking Policy_NeedsSatisfaction_Gambling Policy_NeedsSatisfaction_Gaming Policy_NeedsSatisfaction_Luxury Policy_NeedsSatisfaction_Shopping Policy_NightShiftCompensations Policy_QualityRest Policy_Rationing_NormalRations Policy_Renegades_down Policy_ResearchSafetyStandards Policy_RocketSpeedStandards Policy_SensorTowers_ExtraScanning Policy_ShuttleFuelEfficiency Policy_UndergroundMiningPermits Policy_UndergroundWaterPermits: laws the game took out, dropped as a save loads
+Lua/Factions/Laws.lua Policy_ExtraResidentialSpace: condition R
+Lua/Factions/Laws.lua Policy_Milestones_Exports Policy_Milestones_Exports_: export prices, no setting
+Lua/Factions/Laws.lua Policy_NightWork_Pay: the sanity a night shift costs, no setting
+Lua/Factions/Laws.lua Policy_NightWork_Protection: condition N
+Lua/Factions/Laws.lua policy/OnboardingProgram rule/NoPolitics: applicants and politics
+Lua/Factions/Legislature.lua Dictatorship EfficientAssembly Independence Policy_AssemblyType_Consulting Policy_AssemblyType_Governing Policy_SkipFounderStage commander/politician policy/Apportionment rule/IronColonists rule/NoPolitics rule/UnlockedPolicies sponsor sponsor.faction sponsor.id sponsor/sponsor: politics
+Lua/GameRules.lua commander sponsor: choosing a game's rules
+Lua/Hints.lua sponsor sponsor/TerraInitiative: hints
+Lua/Interests.lua Policy_FoodTours: the text of a morale change
+Lua/MarsGameEffects.lua commander/astrogeologist: a save fixup
+Lua/MarsNotifications.lua sponsor/TerraInitiative: notifications
+Lua/MarsStoryBits.lua rule/StoryBitsDisabled: story bits
+Lua/Marsquake.lua rule/ActivePlateTectonics rule/NoDisasters: disasters
+Lua/Meal.lua Policy_AnimalProductsBan: what colonists eat, no setting
+Lua/Meteors.lua Policy_Insurance rule/NoDisasters: disasters
+Lua/Milestones.lua Policy_Milestones_Research commander commander.display_name sponsor sponsor.display_name: milestones
+Lua/MissionProfileDlg.lua commander commander.effect sponsor sponsor.GetProperties sponsor.GetProperty sponsor.challenge_mod sponsor.effect sponsor/Independent: a screen
+Lua/Mod.lua commander sponsor: mods' own presets
+Lua/Names.lua sponsor: colonists' names
+Lua/Passage.lua rule/FreeConstruction: costs
+Lua/PreGameMission.lua commander commander.anomaly_bonus_breakthrough commander.anomaly_bonus_event commander.anomaly_bonus_free_tech commander.bonus_rockets commander.display_name rule/EasyResearch rule/MoreApplicants rule/MoreTourists rule/NoPolitics rule/RichCoffers sponsor sponsor.anomaly_bonus_breakthrough sponsor.anomaly_bonus_event sponsor.anomaly_bonus_free_tech sponsor.display_name sponsor.funding: a new game's start
+Lua/RandomMap/RandomMapGenerator_Asteroids.lua rule/NoUndergroundAndAsteroids: maps
+Lua/RandomMap/RandomMapGenerator_Picard.lua rule/NoUndergroundAndAsteroids: maps
+Lua/RequiresMaintenance.lua rule/EasyMaintenance: breakdowns, no setting
+Lua/Research.lua Independence policy/AdditionalSponsorResearch rule/EasyResearch: research
+Lua/ResourceTracking.lua rule/NoTerraforming: statistics
+Lua/ResupplyItems.lua sponsor sponsor.CostModifierPercent sponsor.WeightCostModifierGroup: Earth's prices
+Lua/RivalColonies.lua sponsor: rivals
+Lua/RocketPayload.lua rule/TheLastArk sponsor.cargo sponsor.display_name sponsor.pod_class sponsor.pod_price: Earth's cargo
+Lua/Savegame.lua commander sponsor: a save's description
+Lua/Scenario/ sponsor.display_name: texts
+Lua/ScriptBlocks.lua commander/self sponsor/self: conditions of story bits
+Lua/SpecialProjects.lua rule/NoTerraforming: the projects offered
+Lua/StatusEffects.lua rule/IronColonists: a text
+Lua/TechTree.lua commander rule/ChaosTheory sponsor sponsor.initial_techs_unlocked: research
+Lua/Telemetry.lua commander commander.challenge_mod commander.id sponsor sponsor.id: statistics
+Lua/Terraforming.lua Policy_OpenDomes rule/NoPolitics rule/NoTerraforming: opens built Domes, no setting
+Lua/TerraformingDisasters.lua rule/NoDisasters: disasters
+Lua/Trains/TrainTrack.lua commander: costs
+Lua/Trains/TrainTrackPlacement.lua commander rule/FreeConstruction: costs
+Lua/Traits.lua policy/SocietalValues: how a colonist's traits are drawn
+Lua/Traits.lua sponsor.applicants_price: Earth's prices
+Lua/Tutorial.lua commander sponsor: the tutorials
+Lua/TutorialsNew.lua commander/SpaceMiner commander/TransportTycoon rule/FastScan rule/NoPolitics sponsor: the tutorials
+Lua/Units/Animals.lua Policy_AnimalProductsBan sponsor/paradox: animals
+Lua/Units/Colonist.lua Policy_Earthsick_Discourage Policy_FoodTours Policy_HumanAlteration Policy_Rationing_DoubleRations Policy_Rationing_ReducedRations Policy_Seniors_PutThemToWork Policy_SocialNet_Benefits commander commander.param1 commander/psychologist policy/Culture policy/SocietalValues rule/IronColonists sponsor sponsor.specialist_bonus_performance sponsor.specialist_bonus_performance_name sponsor.trait sponsor/IMM: colonists
+Lua/Units/Drone.lua rule/NoUndergroundAndAsteroids sponsor/SpaceY: a text and an achievement
+Lua/Units/Train.lua Policy_TrainStandards_Cargo Policy_TrainStandards_Speed: trains
+Lua/UniversalPod.lua sponsor.pod_price: Earth's prices
+Lua/UniversalRocket.lua Policy_Earthsick_ForceToStay Policy_Earthsick_PaymentToLeave Policy_PoliticalOpponents_Banish Policy_Renegades_Banish Policy_Seniors_Banish: which colonists leave, no setting
+Lua/UniversalRocket.lua sponsor/IMM: a landed rocket makes fuel, Refuel left as set
+Lua/UpgradeUnlocks.lua commander/Horticulturalist: save fixups
+Lua/Vegetation.lua rule/NoTerraforming: vegetation
+Lua/_GameConst.lua commander.display_name rule/NoTerraforming rule/NoUndergroundAndAsteroids sponsor.display_name: texts, and the resources a rover carries
+Lua/_GameUtils.lua commander/commander_profile sponsor/sponsor_name: texts
+Lua/_fixup.lua commander commander/Agronomist rule/RestrictedFootWalk: save fixups
+
+effect Effect_Code: each preset running some has its code line below
+effect Effect_Funding Effect_ModifyResupplyParam Effect_UnlockResupplyItem: funding and Earth's cargo
+effect Effect_GrantPrefab: prefabs
+effect Effect_GrantTech Effect_TechBoost: research, smoke/wide.sh ending with every tech
+effect Effect_LockUpgrade: the upgrades unlocked, read as the rows are drawn
+effect Effect_ModifyLabel Effect_ModifyLabelOverTime: read by the View
+effect Effect_RemovePresetLockedState: the crops or recipes offered
+effect LawEffectAugmentCropOutput: a crop's output, no setting
+effect LawEffectAutoSatisfyNeed: colonists' needs, no setting
+effect LawEffectCode: each law running some has its code line below
+effect LawEffectDisableBuildMenuEntry: the build menu, sites already placed kept
+effect LawEffectModifyLabel: read by the View
+effect LawEffectSetPresetLockedState: the recipes offered; a built plant keeps one locked again too
+effect LawEffectTurnOffBuildings: stops the buildings standing as the law starts, not their button
+
+code Policy_BlackMarketTrading: smoke/trade.lua
+code Policy_HeavyWorkload_Protection: condition H
+code Policy_Renegades_Reform: condition C
+code Policy_OpenDomes: opens built Domes, no setting
+code Policy_Terraforming_SustainableEffort: a label modifier, read by the View
+code ApplicantCampaign Policy_Exploration_Applicants Policy_Milestones_Applicants Policy_TouristCampaign: applicants
+code Policy_Exploration_Funding Policy_Milestones_Exports Policy_Milestones_Funding Policy_Terraforming_Funding Policy_Earthsick_PaymentToLeave Policy_Outsourcing: funding and prices
+code Policy_Exploration_Research Policy_Education_Research Policy_Terraforming_Research Policy_Breakthrough Policy_HumanAlteration: research
+code Dictatorship FounderPrivilege Policy_SkipFounderStage Policy_Apportionment_DomeBased Policy_Apportionment_DomeWinnerTakesAll Policy_Apportionment_LeadingParty Policy_Apportionment_Representative Policy_Apportionment_SingleParty: politics
+code Policy_Education_Indoctrination Policy_Childcare_Happy Policy_Childcare_Indoctrinated Policy_Seniors_PutThemToWork Policy_SocialNet_FocusedOnTheBest Policy_SocialNet_Inclusive: colonists
+code SocietalValues_Entrepreneurial SocietalValues_Environmental SocietalValues_Family SocietalValues_FreeInquiry SocietalValues_Hedonism SocietalValues_Moral SocietalValues_Survivalism SocietalValues_Traditional: colonists
+code Policy_NativeFood Policy_SpaceFarming: crops
+code ColonyPrefab Inflation NoPolitics: a new game's start, and Earth's prices
+code Skynet: the Robots' roles unlocked, read as condition U does

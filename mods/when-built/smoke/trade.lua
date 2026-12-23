@@ -35,7 +35,7 @@ end
 local state = rawget(_G, "WhenBuiltTrade")
 
 local function Law(on)
-  ActiveLaws[LAW] = on and LawDefs[LAW] or nil
+  WhenBuiltPanel.SetLaw(LAW, on)
 end
 
 -- The export, import and amount of a site's future pad, or of a built pad, as one text.
@@ -192,7 +192,7 @@ local function CompareWithPad(site, export, import, amount)
   local pad = state.pad
 
   pad.export_resource, pad.import_resource, pad.TradeAmount = export, import, amount
-  M.Params(site).TradeAmount = amount
+  WhenBuiltPanel.Params(site).TradeAmount = amount
   for _, idx in ipairs { EXPORT, IMPORT } do
     site:SetTradeOfferResource(idx, false)
   end
@@ -203,10 +203,7 @@ local function CompareWithPad(site, export, import, amount)
   ExpectTrade("picked on the site", site, Trade(pad))
 
   local window = WhenBuiltPanel.Open(site)
-  local panel = XTemplateSpawn(pad:GetInfopanelTemplate(), terminal.desktop, pad)
-
-  panel:Open()
-
+  local panel = WhenBuiltPanel.OpenInfopanel(pad)
   local got, want = ReadRows(window), ReadRows(panel)
 
   window:delete()
@@ -266,15 +263,13 @@ runs[2] = function()
   Pick(a, IMPORT, FUNDING, true)
   ExpectTrade("Funding set for all, on the clicked site", a, "false > Funding, 5")
   ExpectTrade("Funding set for all, beside Metals", b, "Metals > false, 50")
+  -- A repeal cleared what the pad exported.
+  ExpectTrade("Funding set for all, on a built pad", state.pad, "false > Concrete, 5")
   Pick(a, IMPORT, "Concrete", true)
   ExpectTrade("Concrete set for all, on the clicked site", a, "false > Concrete, 5")
   ExpectTrade("Concrete set for all, on the other", b, "Metals > Concrete, 50")
   Pick(a, IMPORT, "Polymers")
   ExpectTrade("Polymers picked on one site, on the other", b, "Metals > Concrete, 50")
-  Expect(
-    state.pad.import_resource == "Concrete" and state.pad.export_resource == RARE,
-    "Set for all reached a built pad: " .. Trade(state.pad)
-  )
   Pick(a, IMPORT, "", true)
   ExpectTrade("None set for all, on the other", b, "Metals > false, 50")
 
@@ -308,7 +303,7 @@ runs[2] = function()
   window:delete()
 
   -- Stored values a pad does not take.
-  local params = M.Params(b)
+  local params = WhenBuiltPanel.Params(b)
 
   for _, bad in ipairs { "WhenBuiltGone", "WasteRock", 5, true } do
     params.export_resource, params.import_resource = bad, bad

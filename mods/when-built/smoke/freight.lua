@@ -2,8 +2,8 @@
 -- into one station. Phase 1 builds, phase 2 acts, phase 3 compares and deletes. Each station ends
 -- up on priority 3, turned off and Metals on "stockpile" ("remove" is not in storage_modes, so
 -- vanilla copies and rebuilds lose it):
---   preset   a new 3-line group placed by Copy (one table on every line, the station on), set off
---            and priority 3 from its last line's panel; its parts keep the defaults.
+--   preset   a new 3-line group placed by Copy (the station on), set off and priority 3 from its
+--            last line's panel; its parts keep the defaults.
 --   joined   a built station, configured, joined by a line with Notify on: it keeps its settings,
 --            and a Ctrl+click Turn Off on another station's site skips the line.
 --   rebuilt  a configured 3-line station destroyed and rebuilt, Notify set from its last line's
@@ -51,7 +51,7 @@ if not state then
     3,
     { ui_working = true, closed_workplaces = {}, forbidden_resources = {} }
   )
-  local params = WhenBuilt.Params(site)
+  local params = WhenBuiltPanel.Params(site)
   params.priority, params.ui_working = WANT.priority, WANT.ui_working
 
   state.preset = Build(site)
@@ -68,11 +68,11 @@ if not state.acted then
   state.preset:SetResStorageMode("Metals", WANT.metals)
   Configure(state.joined)
 
-  WhenBuilt.Params(state.line).notify = true
+  WhenBuiltPanel.Params(state.line).notify = true
 
   local other = PlaceLines(600000, 1, 1)
   WhenBuilt.Broadcast(other, true, function(target)
-    WhenBuilt.Params(target).ui_working = false
+    WhenBuiltPanel.Params(target).ui_working = false
   end)
 
   local leader = other.merge_leader
@@ -86,7 +86,7 @@ if not state.acted then
 
   local site = state.rebuilt:Rebuild()
   local group = site.merge_leader.construction_group
-  WhenBuilt.Params(group[#group]).notify = true
+  WhenBuiltPanel.Params(group[#group]).notify = true
   state.rebuilt = Build(site)
 
   return "freight: acted"

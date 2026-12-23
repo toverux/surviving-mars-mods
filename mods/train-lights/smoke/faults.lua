@@ -13,6 +13,7 @@
 --     layout, storm or map would: nothing disabled, the failure recorded, and the train still lit.
 
 local M = TrainLights
+local Without = SmrPlay.Without
 local line = TrainLightsLine
 
 if not (line and line.ready) or line.error then
@@ -84,27 +85,6 @@ local function Case(case, want, remove, stations)
   Expect(kept == (stations ~= false), case .. ": station facts " .. tostring(kept))
   Expect(#M.disabled == 0, case .. ": still disabled after restoring")
   Expect(TrainLightsLook(train) == "Head:6 Lit:0 Lit:0 Lit:0 Tail:3", case .. ": not lit again")
-end
-
--- A class method removed: its own, and the one its parents give it.
-local function Without(class, method)
-  return function()
-    local own, meta = rawget(class, method), getmetatable(class)
-    local hidden = table.copy(meta)
-
-    hidden.__index = function(_, key)
-      if key ~= method then
-        return meta.__index[key]
-      end
-    end
-    rawset(class, method, nil)
-    setmetatable(class, hidden)
-
-    return function()
-      setmetatable(class, meta)
-      rawset(class, method, own)
-    end
-  end
 end
 
 -- A global replaced by value, nil to remove it, put back by the restore it returns.

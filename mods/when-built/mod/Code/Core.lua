@@ -4,9 +4,10 @@
 -- ConstructionSite:Complete hands to bld:ApplyCopyParams, keyed by the building's own field names.
 -- Settings.lua declares each one: which buildings have it, where the game shows it, its strip
 -- button (Header.lua) or its row (Rows.lua), each drawing its control (Controls.lua), and how it
--- reaches the building. The panel reads every value through a View of the future building; the mod
--- applies its keys once the building's GameInit is done and gathers them back into GetCopyParams,
--- so copies keep them (Hooks.lua). This file: the model and the apply.
+-- reaches the building; Shifts.lua holds the rules of the work shifts. The panel reads every value
+-- through a View of the future building; the mod applies its keys once the building's GameInit is
+-- done and gathers them back into GetCopyParams, so copies keep them (Hooks.lua). This file: the
+-- model, the apply, and what a click on a home's slot changes.
 -- The files share the WhenBuilt table, which the library (Lib.lua) creates, filled in load order
 -- (metadata.lua).
 
@@ -95,65 +96,77 @@ end
 -- (FreightStationConstructionSite:GetCompletedClass): the first line, or the station's own site in
 -- a rebuild, becomes the station and the others parts of it, so the settings live on that line
 -- alone; a line joining a built station keeps its own table, for what applies to the whole
--- (setting.whole). Other groups (an elevator's two ends) complete into a building each and share
--- one table. copy_params is false on a normally placed site.
+-- (setting.whole). Other groups (an elevator's two ends) complete into a building each, from the
+-- table each site holds: a setting is written to all of them, but for what each end sets for itself
+-- (setting.own).
+-- copy_params is false on a normally placed site.
 local function JoinsBuilt(site)
   local leader = site.merge_leader
   return leader and IsValid(leader.merge_parent)
 end
 
-local function Holders(site)
+-- The site whose table this one's building completes from: its own, but for a new freight line.
+local function Holder(site)
   local leader = site.merge_leader
-  if leader and not JoinsBuilt(site) then
-    return { leader.construction_group[2] }
-  end
 
-  return not leader and site.construction_group or { site }
+  return leader and not JoinsBuilt(site) and leader.construction_group[2] or site
 end
 
-local function Shared(site)
-  for _, holder in ipairs(Holders(site)) do
-    if holder.copy_params then
-      return holder.copy_params
-    end
+-- The sites a setting of this one is written to. A group's leader is a site too, which completes
+-- into nothing.
+local function Holders(site)
+  local group = not site.merge_leader and site.construction_group
+  if not group then
+    return { Holder(site) }
   end
+
+  return table.ifilter(group, function(member)
+    return not IsKindOf(member, "ConstructionGroupLeader")
+  end)
 end
 
--- The site's table to write to, a copy on every call: the construction controller gives every site
--- one Copy places the same table (Construction.lua: instance.copy_params = self.copy_params), so
--- writing it in place would change the sibling sites too.
-local function Params(site)
-  local params = Shared(site)
+-- The table the site's settings are read from, or nil.
+local function Stored(site)
+  return Holder(site).copy_params or nil
+end
 
-  -- Workplace and universal depot ApplyCopyParams iterate these without a nil check.
-  params = params and table.copy(params, true)
-    or { closed_workplaces = {}, forbidden_resources = {} }
+-- Changes the site's settings by edit(params), run on the table of each site that shares them, or,
+-- under own, on this site's alone. Each is a copy, made on every call: in a save by an earlier
+-- release, the sites one Copy placed hold the same table, and writing it in place would change them
+-- all.
+local function Edit(site, edit, own)
+  for _, holder in ipairs(own and { site } or Holders(site)) do
+    -- Workplace and universal depot ApplyCopyParams iterate these without a nil check.
+    local params = holder.copy_params and table.copy(holder.copy_params, true)
+      or { closed_workplaces = {}, forbidden_resources = {} }
 
-  for _, holder in ipairs(Holders(site)) do
+    edit(params)
     holder.copy_params = params
   end
 
   -- A new freight station's other lines become its parts, which keep their defaults as when placed
-  -- without Copy: the shared table Copy gave them goes.
+  -- without Copy: the table Copy gave them goes.
   local leader = site.merge_leader
   if leader and not JoinsBuilt(site) then
     for i = 3, #leader.construction_group do
       leader.construction_group[i].copy_params = false
     end
   end
-
-  return params
 end
 
-local function Get(site, key, default)
-  local params = Shared(site)
-  local value = params and params[key]
+-- Sets one of the site's settings, nil to unset it.
+local function Set(site, key, value)
+  local setting = M.SETTINGS_BY_KEY[key]
 
-  if value == nil then
-    return default
-  end
+  Edit(site, function(params)
+    params[key] = value
+  end, setting and setting.own)
+end
 
-  return value
+local function Get(site, key)
+  local params = Stored(site)
+
+  return params and params[key]
 end
 
 -- What a city's labels hold of every building of a class, its sites with the site suffix: a site
@@ -263,13 +276,52 @@ local function Matches(setting, view, class)
   return Has(class, setting) and (not setting.when or setting.when(view, class))
 end
 
--- The labels the building will join (Building:AddToCityLabels), recorded instead of joined.
+-- The labels every building of a class, or of a list of them, joins by itself, beside those of
+-- Building:AddToCityLabels: a modifier on one reaches its buildings.
+-- smoke/defaults.lua fails on one missing here.
+local CLASS_LABELS = {
+  AllStorageDepots = {
+    "UniversalStorageDepotBase",
+    "MultiResourceDepotBase",
+    "MechanizedDepot",
+    "WasteRockDumpSite",
+    "ElevatorBase",
+  },
+  BaseFarm = "FarmBase",
+  BaseHeater = "BaseHeater",
+  Community = "Community",
+  ComputeConsumer = "ComputeConsumer",
+  ComputeProducer = "ComputeProducer",
+  Dome = "Dome",
+  DroneControl = "DroneControl",
+  DustGenerator = "DustGenerator",
+  FactionTargetBuilding = "FactionTargetBuilding",
+  FactoryBuildings = "FactoryBuilding",
+  FactoryBuildingWorkplaces = "FactoryBuildingWorkplace",
+  FoodBuilding = "FoodBuilding",
+  GenerateFundingBuildings = "GenerateFundingBuildingBase",
+  OpenAirBuilding = "OpenAirBuilding",
+  Recharger = "Recharger",
+  Residence = "Residence",
+  ResourceExploiter = "BuildingDepositExploiterComponent",
+  ResourceProducer = "ResourceProducer",
+  ShiftsBuilding = "ShiftsBuilding",
+  SolarPanelBuilding = "SolarPanelBuilding",
+  TerraformingBuilding = "TerraformingBuildingBase",
+  TrainingBuilding = "TrainingBuilding",
+  WaterReclamationSpires = "WaterReclamationSpire",
+  Workforce = "Workforce",
+  Workplace = "Workplace",
+}
+
+-- The labels the building will join (Building:AddToCityLabels, and its class's own), recorded
+-- instead of joined, each once, as a modifier reaches a building once however many times it joins.
 local function Labels(view, class)
   local labels = { class.class }
 
   local recorder = {
     AddToLabel = function(_, label)
-      labels[#labels + 1] = label
+      table.insert_unique(labels, label)
     end,
   }
 
@@ -281,45 +333,69 @@ local function Labels(view, class)
 
   local default_label = view.default_label
   if default_label and default_label ~= class.class then
-    labels[#labels + 1] = default_label
+    table.insert_unique(labels, default_label)
 
     if
       default_label == "Building"
       and not IsKindOf(class, "Dome")
       and not table.find(view.custom_labels or empty_table, "DomeBuildings")
     then
-      labels[#labels + 1] = "BuildingNoDomes"
+      table.insert_unique(labels, "BuildingNoDomes")
     end
   end
 
   class.SetCustomLabels(view, recorder, true)
 
-  -- A dome's supply grid adds what it feeds to this label, which the Water Reclamation Spire
-  -- modifies: seen in the game, a built farm's water halved under such a modifier.
+  for label, classes in pairs(CLASS_LABELS) do
+    if Is(class, classes) then
+      table.insert_unique(labels, label)
+    end
+  end
+
   if IsValid(view.parent_dome) then
-    labels[#labels + 1] = "SupplyGridBuildings"
+    -- A dome's supply grid adds what it feeds to this label, on which the Water Reclamation Spire
+    -- lowers the use of water. A building using none is not told apart: its use stays 0.
+    table.insert_unique(labels, "SupplyGridBuildings")
+
+    if IsKindOf(class, "BaseResearchLab") then
+      table.insert_unique(labels, "BaseResearchLab")
+    end
+
+    if view.dome_spot == "Spire" then
+      table.insert_unique(labels, "Spire")
+    end
   end
 
   return labels
 end
 
--- A modifiable property's value with the label modifiers (techs, upgrades) the building will get.
+-- A modifiable property's value with the label modifiers (techs, laws, upgrades) the building will
+-- get, kept to the property's bounds as Modifiable:UpdateModifier keeps it.
 local function Modified(site, labels, view, key, value)
   local containers = { UIColony, site.city }
   if IsValid(site.parent_dome) then
     containers[#containers + 1] = site.parent_dome
   end
 
-  local modifiers = {}
+  local modifiers, found = {}, false
   for _, container in ipairs(containers) do
     for _, label in ipairs(labels) do
       for _, modifier in pairs((container.label_modifiers or empty_table)[label] or empty_table) do
         modifiers[#modifiers + 1] = modifier
+        found = found or modifier.prop == key
       end
     end
   end
 
-  return Modifiable.ModifyValueWithNonAppliedModifications(view, value, key, modifiers)
+  -- A building none changes keeps a value outside the bounds.
+  if not found then
+    return value
+  end
+
+  value = Modifiable.ModifyValueWithNonAppliedModifications(view, value, key, modifiers)
+  local meta = g_Classes[view.class]:GetPropertyMetadata(key) or empty_table
+
+  return Clamp(value, meta.min or min_int64, meta.max or max_int64)
 end
 
 -- A text's tag <X>, as the building's ResolveValue reads it: GetX, else X. The building's own, the
@@ -362,11 +438,23 @@ local function PlantHexes(site, view, class)
   end)
 end
 
+-- What the game makes of the settings a setting settles (setting.settle), by key: read on choices,
+-- the View of what is stored. A failure leaves them as stored.
+local function Settle(setting, choices, class)
+  local ok, settled =
+    M.Guard("settle " .. setting.key .. " (" .. class.class .. ")", setting.settle, choices, class)
+
+  return ok and settled or empty_table
+end
+
 -- Read-only stand-in for the future building: its settings, then the value it sets itself (a
 -- setting's initial), then template, then class, with modifiers on modifiable properties.
+-- A setting reads as the game will leave it (setting.settle): a law or a place can overrule what
+-- the player chose, which stays stored, and counts again once it no longer does.
 -- The building class's own methods run on it (item lists, button looks, shift defaults); a
 -- setting's getter (setting.get) answers with the setting, and a per-resource getter it answers
 -- (setting.answers) with its function. A text bound to it (WithTags) fills its tags from it.
+-- A View reads the site's settings once, so it is made anew after a change.
 -- Returns view, class; nil for a site SiteClass leaves out.
 local function View(site)
   local class, template = SiteClass(site)
@@ -374,67 +462,86 @@ local function View(site)
     return
   end
 
+  local params = Stored(site) or empty_table
+
   local labels
   local function Modify(view, value, key)
     labels = labels or Labels(view, class)
     return Modified(site, labels, view, key, value)
   end
 
-  local view = {
-    city = site.city,
-    player = site.player,
-    class = class.class,
-    parent_dome = site.parent_dome,
-    ResolveValue = ResolveValue,
-    -- The building's reads the modifiers applied to it, which the View has none of.
-    ModifyValue = Modify,
-    GetPlantHexes = class.GetPlantHexes and function(view)
-      return PlantHexes(site, view, class)
-    end,
-  }
+  local function Lookup(view, key)
+    local value = params[key]
+    if value ~= nil and Valid(key, value, view, class) then
+      return value
+    end
 
-  setmetatable(view, {
-    __index = function(view, key)
-      local value = Get(site, key)
-      if value ~= nil and Valid(key, value, view, class) then
+    local getter = M.SETTINGS_BY_GETTER[key]
+    if getter and Has(class, getter) then
+      return getter.answers and getter.answers[key]
+        or function(view)
+          return view[getter.key]
+        end
+    end
+
+    local setting = M.SETTINGS_BY_KEY[key]
+    if setting and setting.initial and Has(class, setting) then
+      value = setting.initial(view, class)
+      if value ~= nil then
         return value
       end
+    end
 
-      local getter = M.SETTINGS_BY_GETTER[key]
-      if getter and Has(class, getter) then
-        return getter.answers and getter.answers[key]
-          or function(view)
-            return view[getter.key]
-          end
+    if type(class[key]) == "function" then
+      return class[key]
+    end -- Not the template's methods.
+
+    value = template[key]
+    if value == nil then
+      value = class[key]
+    end
+
+    if type(value) == "number" then
+      local meta = class:GetPropertyMetadata(key)
+      if meta and meta.modifiable then
+        value = Modify(view, value, key)
       end
+    end
 
-      local setting = M.SETTINGS_BY_KEY[key]
-      if setting and setting.initial and Has(class, setting) then
-        value = setting.initial(view, class)
-        if value ~= nil then
-          return value
-        end
+    return value
+  end
+
+  local function New(lookup)
+    return setmetatable({
+      city = site.city,
+      player = site.player,
+      class = class.class,
+      parent_dome = site.parent_dome,
+      ResolveValue = ResolveValue,
+      -- The building's reads the modifiers applied to it, which the View has none of.
+      ModifyValue = Modify,
+      GetPlantHexes = class.GetPlantHexes and function(view)
+        return PlantHexes(site, view, class)
+      end,
+    }, { __index = lookup })
+  end
+
+  local settled = {}
+
+  local view = New(function(view, key)
+    local setting = M.SETTLED_BY[key]
+
+    if setting and Has(class, setting) then
+      settled[setting] = settled[setting] or Settle(setting, New(Lookup), class)
+
+      local value = settled[setting][key]
+      if value ~= nil then
+        return value
       end
+    end
 
-      if type(class[key]) == "function" then
-        return class[key]
-      end -- Not the template's methods.
-
-      value = template[key]
-      if value == nil then
-        value = class[key]
-      end
-
-      if type(value) == "number" then
-        local meta = class:GetPropertyMetadata(key)
-        if meta and meta.modifiable then
-          value = Modify(view, value, key)
-        end
-      end
-
-      return value
-    end,
-  })
+    return Lookup(view, key)
+  end)
 
   return view, class
 end
@@ -512,7 +619,78 @@ local function SlotsClosedAfterToggle(closed, i, max)
   return i <= max - closed and max - i + 1 or max - i
 end
 
+-- Clicks slot i of a home. One a law has taken since it was drawn does nothing.
+local function ClickHome(site, i)
+  local view = View(site)
+  local capacity = view.capacity
+  if i > capacity then
+    return
+  end
+
+  local closed = SlotsClosedAfterToggle(view.closed_residence_slots, i, capacity)
+
+  Edit(site, function(params)
+    params.closed_residence_slots = closed > 0 and closed or nil
+    params.counted_slots = closed > 0 and capacity or nil
+  end)
+end
+
+-- The property giving how many slots a building of class has, in each shift or as a home, or nil.
+local function SlotLimit(class)
+  return IsKindOf(class, "Workplace") and "max_workers"
+    or IsKindOf(class, "TrainingBuilding") and "max_visitors"
+    or IsKindOf(class, "Residence") and "capacity"
+    or nil
+end
+
+-- How many of a building's max slots a stored count closes, counted being how many it had when the
+-- count was taken (the counted_slots setting). As in a built building, the slots a law or a bonus
+-- took since are closed ones first, and those it gave are open. Without counted, that setting
+-- disabled, none is taken to have changed.
+local function FitClosed(closed, counted, max)
+  return Clamp(closed - Max((counted or max) - max, 0), 0, max)
+end
+
 ---- Applying what the game does not carry ---------------------------------------
+
+-- Hands the building, as its site completes, what the site shows: the settings the game settles
+-- (setting.settle) are written settled, so the game's own ApplyCopyParams finds nothing to
+-- overrule. Otherwise a banned night shift comes back once the building's GameInit restores the
+-- copy's shifts over the law's.
+-- A site holding none of them is left alone, unless its building would lose them by itself
+-- (setting.loses).
+local function HandOver(site)
+  local params = Stored(site) or empty_table
+  local view, class = View(site)
+  if not view then
+    return
+  end
+
+  local handed = {}
+
+  for _, setting in ipairs(M.SETTINGS) do
+    if setting.settles and Has(class, setting) then
+      local held = setting.loses and setting.loses(view, class)
+
+      for _, key in ipairs(setting.settles) do
+        local value = params[key]
+        held = held or value ~= nil and (type(value) ~= "table" or next(value) ~= nil)
+      end
+
+      if held then
+        table.iappend(handed, setting.settles)
+      end
+    end
+  end
+
+  if #handed > 0 then
+    Edit(site, function(params)
+      for _, key in ipairs(handed) do
+        params[key] = view[key]
+      end
+    end)
+  end
+end
 
 -- Through the building's own setter (setting.set, or setting.apply), its own toggle (cycled until
 -- the value comes round, at most one full cycle, while it changes anything), or the field.
@@ -825,7 +1003,7 @@ end
 -- has built its classes and building templates: at ModsReloaded on startup, at once on a code
 -- reload (Hooks.lua).
 function M.Validate()
-  M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {}
+  M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER, M.SETTLED_BY = {}, {}, {}, {}
   M.disabled = table.icopy(M.hook_problems)
 
   local skipped = {}
@@ -846,6 +1024,9 @@ function M.Validate()
       for name in pairs(setting.answers or empty_table) do
         M.SETTINGS_BY_GETTER[name] = setting
       end
+      for _, key in ipairs(setting.settles or empty_table) do
+        M.SETTLED_BY[key] = setting
+      end
       if setting.spawns and not g_Classes[setting.section] then
         M.disabled[#M.disabled + 1] =
           { what = "section of " .. setting.key, why = "no class " .. setting.section }
@@ -856,14 +1037,18 @@ function M.Validate()
   M.Banner(string.format("%d settings, %d disabled", #M.SETTINGS, #M.disabled), skipped)
 end
 
-M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER = {}, {}, {} -- Until Validate runs.
+-- Until Validate runs.
+M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER, M.SETTLED_BY = {}, {}, {}, {}
 
-M.Has, M.Matches, M.View, M.WithTags, M.Params, M.Get, M.Shared, M.JoinsBuilt, M.Broadcast =
-  Has, Matches, View, WithTags, Params, Get, Shared, JoinsBuilt, Broadcast
+M.Has, M.Matches, M.View, M.WithTags, M.JoinsBuilt, M.Broadcast =
+  Has, Matches, View, WithTags, JoinsBuilt, Broadcast
+M.Stored, M.Get, M.Set, M.Edit = Stored, Get, Set, Edit
 M.LabelSites, M.LabelBuilt = LabelSites, LabelBuilt
 M.UplinkClass, M.UplinkTarget, M.UplinkChain, M.UplinkLoops, M.LinkUplink =
   UplinkClass, UplinkTarget, UplinkChain, UplinkLoops, LinkUplink
-M.NextValue, M.SlotsClosedAfterToggle = NextValue, SlotsClosedAfterToggle
-M.ApplyExtras, M.GatherSettings, M.AfterGameInit, M.applying =
-  ApplyExtras, GatherSettings, AfterGameInit, applying
-M.Observed = Observed -- For smoke/.
+M.NextValue, M.SlotsClosedAfterToggle, M.ClickHome = NextValue, SlotsClosedAfterToggle, ClickHome
+M.SlotLimit, M.FitClosed = SlotLimit, FitClosed
+M.HandOver, M.ApplyExtras, M.GatherSettings, M.AfterGameInit, M.applying =
+  HandOver, ApplyExtras, GatherSettings, AfterGameInit, applying
+-- For smoke/.
+M.Observed, M.Labels = Observed, Labels

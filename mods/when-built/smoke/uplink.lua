@@ -16,9 +16,9 @@
 --            out-of-range warning.
 --   arrows   selecting a site linked to an extender site linked to a built extender linked to a hub
 --            draws the game's arrows on all three, up the chain.
---   copy     two sites placed from one Copy of a linked site, as the Copy button places them:
---            placing the first drops the link from the table both share, the first then takes a
---            pick through the link mode and links at completion, and the second completes unlinked.
+--   copy     two sites placed from one Copy of a linked site, as the Copy button places them: each
+--            has a table of its own, without the link. The first then takes a pick through the link
+--            mode and links at completion, and the second completes unlinked.
 --   rebuild  a linked extender destroyed: its rebuild site keeps the link and the rebuilt extender
 --            links again.
 --   sites    a hub site and an extender site taken as targets through the link mode, the hub site's
@@ -82,7 +82,7 @@ end
 -- An extender completed from a site linked to target, which waits on it if target is a site.
 local function WaitingOn(target, x, y)
   local site = At("DroneHubExtender", x, y)
-  M.Params(site).uplink_handle = target.handle
+  WhenBuiltPanel.Params(site).uplink_handle = target.handle
 
   return site:Complete(true)
 end
@@ -209,17 +209,17 @@ if not state then
   pending.ruin_waiter = WaitingOn(pending.ruin_target, 456000, 520000)
   pending.canceled_waiter = WaitingOn(pending.canceled_target, 506000, 480000)
   pending.arrows_waiter = WaitingOn(pending.arrows_target, 556000, 480000)
-  M.Params(pending.loop_through).uplink_handle = pending.loop_waiter.handle
-  M.Params(pending.apply_site).uplink_handle = pending.apply_target.handle
-  M.Params(pending.hand_first).uplink_handle = state.hub.handle
-  M.Params(pending.arrows_target).uplink_handle = state.near.handle
+  WhenBuiltPanel.Params(pending.loop_through).uplink_handle = pending.loop_waiter.handle
+  WhenBuiltPanel.Params(pending.apply_site).uplink_handle = pending.apply_target.handle
+  WhenBuiltPanel.Params(pending.hand_first).uplink_handle = state.hub.handle
+  WhenBuiltPanel.Params(pending.arrows_target).uplink_handle = state.near.handle
   state.pending = pending
 
   -- The second extender completes now, so the third, placed after, links to its building.
   local mixed = { At("DroneHub", 600000, 520000) }
   for i = 1, 3 do
     mixed[i + 1] = At("DroneHubExtender", 600000 + 6000 * i, 520000)
-    M.Params(mixed[i + 1]).uplink_handle = mixed[i].handle
+    WhenBuiltPanel.Params(mixed[i + 1]).uplink_handle = mixed[i].handle
     mixed[i + 1] = i == 2 and mixed[i + 1]:Complete(true) or mixed[i + 1]
   end
   state.mixed = mixed
@@ -332,7 +332,7 @@ if not state.acted then
 
   -- deleted
   site = Site(350000)
-  M.Params(site).uplink_handle = state.gone.handle
+  WhenBuiltPanel.Params(site).uplink_handle = state.gone.handle
   Done(state.gone)
 
   Expect(NoUplink(Drawn(site)), "deleted: the Uplink section does not read No Uplink")
@@ -340,19 +340,19 @@ if not state.acted then
 
   -- ruin
   site = Site(450000)
-  M.Params(site).uplink_handle = state.ruin_hub.handle
+  WhenBuiltPanel.Params(site).uplink_handle = state.ruin_hub.handle
   state.ruin_hub:Destroy()
   state.ruin = site:Complete(true)
 
   -- shrunk
   site = Site(550000)
-  M.Params(site).uplink_handle = state.shrunk_hub.handle
+  WhenBuiltPanel.Params(site).uplink_handle = state.shrunk_hub.handle
   state.shrunk_hub:SetWorkRadius(10)
   state.shrunk = site:Complete(true)
 
   -- copy
   local source = Site(650000)
-  M.Params(source).uplink_handle = hub.handle
+  WhenBuiltPanel.Params(source).uplink_handle = hub.handle
 
   local copy = source:GetCopyParams()
   copy.is_copy = true -- As the Copy button marks it (Infopanel.lua).
@@ -360,14 +360,16 @@ if not state.acted then
   local first = PlaceConstructionSite(UICity, "DroneHubExtender", point(215000, 345000), 0, {
     copy_params = copy,
   })
-  Expect(
-    first.copy_params == copy and copy.uplink_handle == nil,
-    "copy: placing the first site left the link in the copy's table"
-  )
+  Expect(not M.Get(first, "uplink_handle"), "copy: the first copied site holds the link")
 
   local second = PlaceConstructionSite(UICity, "DroneHubExtender", point(230000, 345000), 0, {
     copy_params = copy,
   })
+  Expect(
+    first.copy_params ~= copy and first.copy_params ~= second.copy_params,
+    "copy: the copied sites share a table"
+  )
+
   LinkMode("copy", first, {}, hub)
   Expect(
     M.Get(first, "uplink_handle") == hub.handle,
@@ -394,7 +396,7 @@ if not state.acted then
   local sites = state.sites
   local hub_site, to_hub, beyond, waiter, ext_site, to_ext =
     sites.hub, sites.to_hub, sites.beyond, sites.waiter, sites.ext, sites.to_ext
-  M.Params(hub_site).UIWorkRadius = 8
+  WhenBuiltPanel.Params(hub_site).UIWorkRadius = 8
 
   LinkMode("sites", to_hub, {
     { hub_site, true, CONNECT_HUB, "the hub site in the radius set on it" },
@@ -404,7 +406,7 @@ if not state.acted then
     { hub_site, false, OUT_OF_RANGE, "the hub site beyond the radius set on it" },
   })
   LinkMode("sites", to_ext, { { ext_site, true, CONNECT_EXTENDER, "the extender site" } }, ext_site)
-  M.Params(waiter).uplink_handle = hub_site.handle
+  WhenBuiltPanel.Params(waiter).uplink_handle = hub_site.handle
 
   local pill = Drawn(to_hub)
   Expect(Names(pill, hub_site), "sites: the Uplink section does not name the hub site")
@@ -437,8 +439,8 @@ if not state.acted then
     At("DroneHubExtender", 350000, 430000),
     At("DroneHubExtender", 356000, 430000),
     At("DroneHubExtender", 362000, 430000)
-  M.Params(l1).uplink_handle = l2.handle
-  M.Params(l3).uplink_handle = l1.handle
+  WhenBuiltPanel.Params(l1).uplink_handle = l2.handle
+  WhenBuiltPanel.Params(l3).uplink_handle = l1.handle
   LinkMode("loop", l2, {
     { l1, false, LOOP, "a site linked to it" },
     { l3, false, LOOP, "a site linked to it through another" },
@@ -450,7 +452,7 @@ if not state.acted then
   -- chain
   local chain = state.chain
   for i = 2, #chain do
-    M.Params(chain[i]).uplink_handle = chain[i - 1].handle
+    WhenBuiltPanel.Params(chain[i]).uplink_handle = chain[i - 1].handle
   end
   for i, site in ipairs(chain) do
     chain[i] = site:Complete(true)
@@ -459,7 +461,7 @@ if not state.acted then
   -- canceled
   local canceled = sites.canceled
   site = sites.to_canceled
-  M.Params(site).uplink_handle = canceled.handle
+  WhenBuiltPanel.Params(site).uplink_handle = canceled.handle
   canceled:Cancel()
   Expect(not IsValid(canceled), "canceled: the target site is still there")
 
@@ -538,9 +540,9 @@ if not state.acted then
   -- arrows, read once the selection's change is announced, on the next tick.
   state.near:SetUplink(state.hub)
   state.arrows_mid = Site(245000)
-  M.Params(state.arrows_mid).uplink_handle = pending.arrows_waiter.handle
+  WhenBuiltPanel.Params(state.arrows_mid).uplink_handle = pending.arrows_waiter.handle
   state.arrows = Site(230000)
-  M.Params(state.arrows).uplink_handle = state.arrows_mid.handle
+  WhenBuiltPanel.Params(state.arrows).uplink_handle = state.arrows_mid.handle
   SelectObj(state.arrows)
 
   return #failures == 0 and "uplink: acted" or "FAIL uplink\n" .. table.concat(failures, "\n")

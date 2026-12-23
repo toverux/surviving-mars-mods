@@ -78,13 +78,12 @@ local function ShuttleAccess(allowed)
         .. tostring(served)
     end
 
-    local panel = XTemplateSpawn(depot:GetInfopanelTemplate(), terminal.desktop, depot)
-    panel:Open()
+    local panel = WhenBuiltPanel.OpenInfopanel(depot)
     local want = Look(panel:ResolveId("ToggleLRTServiceButton"))
     panel:delete()
 
     local site = PlaceConstructionSite(UICity, "MechanizedDepotConcrete", point(100000, 520000), 0)
-    WhenBuilt.Params(site).user_include_in_lrt = allowed
+    WhenBuiltPanel.Params(site).user_include_in_lrt = allowed
     local window = WhenBuiltPanel.Open(site)
     local got = Look(WhenBuiltPanel.Control(window, "user_include_in_lrt"))
     window:delete()
@@ -420,6 +419,13 @@ local cases = {
     },
   },
   { "Apartments", { closed_residence_slots = 14 }, { closed = 14 } },
+  -- Slots closed when the site had four more, which a bonus gone since gave: they were closed ones.
+  {
+    "Apartments",
+    { closed_residence_slots = 14, counted_slots = BuildingTemplates.Apartments.capacity + 4 },
+    { closed = 10 },
+    label = "Apartments with fewer slots than counted",
+  },
   -- More slots closed than the plain capacity, under a capacity bonus such as the Architect's, in a
   -- dome whose homeless move into the others before the mod closes them.
   {
@@ -442,7 +448,7 @@ local cases = {
     check = BonusClosed,
   },
   -- Every shift closed turns the building off, and turning it on opens the second shift: a site's
-  -- shift rows and power button do the same (SetShiftState and PowerShifts, Rows.lua).
+  -- shift rows and power button do the same (StoreShifts and PowerShifts, Shifts.lua).
   {
     "MachinePartsFactory",
     { closed_shifts = { true, true, true } },
@@ -539,10 +545,7 @@ local function PlaceLines(i, case)
     )
   end
 
-  local params = WhenBuilt.Params(site)
-  for key, value in pairs(case[2]) do
-    params[key] = value
-  end
+  table.overwrite(WhenBuiltPanel.Params(site), case[2])
 
   local leader = site.merge_leader
   leader:Complete(true)

@@ -7,8 +7,11 @@
 
 # Waits up to 30 s for the Lua condition to hold, a FAIL line naming it if it never does.
 await() {
+  local held
+
   for _ in $(seq 1 30); do
-    [ "$(bun "$HERE/sm.ts" "return $1 == true")" = true ] && return
+    held="$(bun "$HERE/sm.ts" "return $1 == true")" || still_there "await $1"
+    [ "$held" = true ] && return
     sleep 1
   done
   echo "FAIL await: $1 not true after 30 s"

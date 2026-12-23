@@ -3,8 +3,10 @@
 -- control (Controls.lua).
 
 local M = WhenBuilt
-local Matches, View, WithTags, Params, Get = M.Matches, M.View, M.WithTags, M.Params, M.Get
-local NextValue, SlotsClosedAfterToggle = M.NextValue, M.SlotsClosedAfterToggle
+local Matches, View, WithTags, Set, Edit = M.Matches, M.View, M.WithTags, M.Set, M.Edit
+local NextValue = M.NextValue
+local ShiftState, ShiftSlots = M.ShiftState, M.ShiftSlots
+local CanUseRobots, NightBanned = M.CanUseRobots, M.NightBanned
 local Text, GuardContext = M.Text, M.GuardContext
 local NewControl, CycleControl = M.NewControl, M.CycleControl
 
@@ -20,6 +22,8 @@ local OPEN_SLOT = {
   T(4219), -- Free work slot rollover
   "RolloverHint",
   T(7529), -- <right_click> Close this work slot
+  "RolloverHintGamepad",
+  T(4220), -- <ButtonX> Close this work slot
 }
 local CLOSED_SLOT = {
   "Icon",
@@ -30,6 +34,8 @@ local CLOSED_SLOT = {
   T(4223), -- Closed work slot rollover
   "RolloverHint",
   T(7530), -- <right_click> Open this work slot
+  "RolloverHintGamepad",
+  T(4224), -- <ButtonX> Open this work slot
 }
 local OPEN_HOME = {
   "Icon",
@@ -40,6 +46,8 @@ local OPEN_HOME = {
   T(4175), -- Free residential slot rollover
   "RolloverHint",
   T(8988), -- <right_click> Close this residential slot
+  "RolloverHintGamepad",
+  T(8992), -- <ButtonX> Close this residential slot
 }
 local CLOSED_HOME = {
   "Icon",
@@ -50,6 +58,8 @@ local CLOSED_HOME = {
   T(4177), -- Closed residential slot rollover
   "RolloverHint",
   T(8990), -- <right_click> Open this residential slot
+  "RolloverHintGamepad",
+  T(8993), -- <ButtonX> Open this residential slot
 }
 
 local function YesNo(value)
@@ -62,7 +72,7 @@ end
 
 -- Adds a clickable row showing control. look.update(self, view) draws all but the hints from the
 -- View; look.class is the window class (default: the game's active section), look.title_align the
--- title's (default: center), look.build(row) adds what update draws on. Returns the row.
+-- title's (default: center), look.build(row) sets up what no update redoes. Returns the row.
 local function AddRow(parent, control, look)
   local class = g_Classes[look.class or "InfopanelActiveSection"]
 
@@ -92,10 +102,18 @@ local function AddRow(parent, control, look)
   return row
 end
 
--- fn, a window's GetRolloverText, under Guard: a failure leaves the rollover empty.
-local function GuardedText(context, fn)
+-- fn(view, ...), a window's GetRolloverText, under Guard and on the site's View of the moment: a
+-- failure leaves the rollover empty. So does a site that is gone, as the game's rollover thread
+-- asks a hovered window before the panel closes.
+local function GuardedText(context, site, fn)
   return function(...)
-    local ok, text = M.Guard(context, fn, ...)
+    if not IsValid(site) then
+      return ""
+    end
+
+    local ok, text = M.Guard(context, function(...)
+      return fn(View(site), ...)
+    end, ...)
     return ok and text or ""
   end
 end
@@ -159,6 +177,10 @@ local function ResourceRow(window, site, view, setting, res)
   local name = Resources[res].display_name
   local cycle = { values = setting.modes }
 
+  local function Mode(view)
+    return view[setting.mode](view, res)
+  end
+
   -- A depot row never reads sectionStorageRow, which only the station setting's check names: a game
   -- update renaming it leaves the depot rows drawing.
   local function hints(view)
@@ -184,17 +206,14 @@ local function ResourceRow(window, site, view, setting, res)
     end,
     change = function(step, broadcast, all)
       local view = View(site)
-      local mode = NextValue(cycle, view[setting.mode](view, res), step)
+      local mode = NextValue(cycle, Mode(view), step)
 
       return function(target)
         local view, class = View(target)
         if view and Matches(setting, view, class) then
-          setting.write(
-            Params(target),
-            view,
-            all and setting.resources(view, class) or { res },
-            mode
-          )
+          Edit(target, function(params)
+            setting.write(params, view, all and setting.resources(view, class) or { res }, mode)
+          end)
         end
       end
     end,
@@ -203,8 +222,7 @@ local function ResourceRow(window, site, view, setting, res)
   return AddRow(window, control, {
     title_align = "left",
     update = function(self, view)
-      local style = view[setting.mode](view, res) == setting.modes[#setting.modes]
-          and "InfopanelResourceNoAccept"
+      local style = Mode(view) == setting.modes[#setting.modes] and "InfopanelResourceNoAccept"
         or "InfopanelResourceAccept"
 
       self:SetIcon(view:GetResAcceptIcon(res))
@@ -336,8 +354,8 @@ local function AddShiftsTitle(window, site)
       RolloverTitle = T(840230680628), -- Work Shifts
       -- The getter behind the title's own text, <UIWorkshiftsRollover>, which shows raw and logs
       -- nothing once the getter is gone.
-      GetRolloverText = GuardedText("draw Work Shifts rollover", function()
-        return View(site):GetUIWorkshiftsRollover()
+      GetRolloverText = GuardedText("draw Work Shifts rollover", site, function(view)
+        return view:GetUIWorkshiftsRollover()
       end),
       -- The colonist and robot icons, once Robots is researched (DLC alan), where the rows offer
       -- Robots.
@@ -358,14 +376,12 @@ local function OvertimeRow(window, site, view, class, setting)
   local control = NewControl(site, setting, {
     hint = T(594802000016, "<left_click> Toggle Heavy Workload"),
     change = function()
-      local on = View(site).overtime
-
-      -- Workplace:ToggleOvertime turns it on only where no law forbids it, and off always.
-      if on or not ActiveLaws.Policy_HeavyWorkload_Protection then
-        local value = not on
+      -- Workplace:ToggleOvertime turns it on only where no law forbids it, which shows it off.
+      if not ActiveLaws.Policy_HeavyWorkload_Protection then
+        local value = not View(site).overtime
 
         return function(target)
-          Params(target).overtime = value
+          Set(target, "overtime", value)
         end
       end
     end,
@@ -394,171 +410,36 @@ local function OvertimeRow(window, site, view, class, setting)
   })
 end
 
--- A shift's state, "open", "closed", or "robots" (DLC alan): the building's GetWorkshiftState,
--- which the game's Ctrl+click compares, where the robot_shifts setting is on. Off, a copy can still
--- carry robot_shifts, which the View returns and the row could not draw nor leave.
-local function ShiftState(view, shift)
-  if M.SETTINGS_BY_KEY.robot_shifts then
-    return view:GetWorkshiftState(shift)
+-- Draws count slot icons in list, those there kept while a law or a bonus leaves their number as it
+-- is: click(person, i) is what a right click on icon i does.
+local function FitSlots(list, count, click)
+  if #list == count then
+    return
   end
-  return view.closed_shifts[shift] and "closed" or "open"
+
+  list:DeleteChildren()
+
+  for i = 1, count do
+    local person = XTemplateSpawn("InfopanelPerson", list)
+
+    person.OnPress = empty_func
+    person.OnAltPress = Guarded("click slot", function()
+      click(person, i)
+    end)
+  end
+
+  list:ResolveRelativeFocusOrder()
 end
 
-local function CanUseRobots(view, workplace)
-  return workplace and M.SETTINGS_BY_KEY.robot_shifts and view.CanUseRobots and view:CanUseRobots()
-end
-
--- Night Shift Protection bans colonists from night shifts (UIWorkshiftUpdate, CanCycleToState).
-local function NightBanned(view, shift, workplace, training)
-  return shift == 3
-    and ActiveLaws.Policy_NightWork_Protection
-    and (workplace and view.automation == 0 or training)
-end
-
--- The state a click moves the shift to, as the building's CycleWorkshiftState: Open, Closed,
--- Robots, skipping what the building cannot take. A single-shift building moves its shift to the
--- clicked one instead, and a click on that shift switches it between colonists and Robots.
--- Under the Full Automation law a click on the building switches its other shifts along; here it
--- does not, and on completion the game closes the Robots shifts beside a colonist one.
-local CYCLE = { open = "closed", closed = "robots", robots = "open" }
-local function NextState(view, shift, workplace, training)
-  local robots = CanUseRobots(view, workplace)
-
-  local function allowed(state)
-    if state == "robots" then
-      return robots
-    end
-    if state == "open" then
-      return not NightBanned(view, shift, workplace, training)
-        and not (robots and view:IsRobotsOnly())
-    end
-    return view.active_shift == 0
-  end
-
-  local state = ShiftState(view, shift)
-  if view.active_shift > 0 and shift ~= view.active_shift then
-    return ShiftState(view, view.active_shift)
-  end
-
-  local next_state = CYCLE[state]
-  while next_state ~= state and not allowed(next_state) do
-    next_state = CYCLE[next_state]
-  end
-  return next_state
-end
-
-local function ShiftStates(view)
-  local states = {}
-  for shift = 1, view.max_shifts do
-    states[shift] = ShiftState(view, shift)
-  end
-
-  return states
-end
-
-local function AllClosed(states)
-  for _, state in ipairs(states) do
-    if state ~= "closed" then
-      return false
-    end
-  end
-
-  return true
-end
-
--- The key of the shifts' closed slots and how many a shift has: colonists' workplaces, or a
--- training building's visitors. Neither, nil and 0.
-local function ShiftSlots(view, class)
-  if IsKindOf(class, "Workplace") and view.max_workers > 0 then
-    return "closed_workplaces", view.max_workers
-  end
-
-  if IsKindOf(class, "TrainingBuilding") and view.max_visitors > 0 then
-    return "closed_visitor_slots", view.max_visitors
-  end
-
-  return nil, 0
-end
-
--- Writes the shift states, with each changed shift's slots as the building's OpenShift, CloseShift
--- and SetShiftRobots leave them: a closed or Robots shift closes all its colonist slots, an open
--- one none, and a new Robots shift opens all its Robot slots. A shift no longer Robots drops its
--- count of closed Robot slots, as a building's copy does. As they do, closing the last open shift
--- turns the building off, and opening one while all are closed turns it on.
-local function SetShiftState(site, shift, state)
-  local view, class = View(site)
-  local slots_key, max = ShiftSlots(view, class)
-  local states = ShiftStates(view)
-
-  local before = table.copy(states)
-  if view.active_shift > 0 then -- Single-shift buildings move their shift.
-    Params(site).active_shift = shift
-    for i = 1, view.max_shifts do
-      states[i] = i == shift and state or "closed"
-    end
-  else
-    states[shift] = state
-  end
-
-  local closed, slots = {}, slots_key and table.copy(view[slots_key] or empty_table)
-  local robots, robot_slots = {}, table.copy(view.closed_robot_slots or empty_table)
-  for i = 1, view.max_shifts do
-    closed[i] = states[i] == "closed"
-    robots[i] = states[i] == "robots"
-    if slots and (robots[i] or states[i] ~= before[i]) then
-      slots[i] = states[i] ~= "open" and max or 0
-    end
-    if not robots[i] or before[i] ~= "robots" then
-      robot_slots[i] = 0
-    end
-  end
-
-  if slots_key then
-    Params(site)[slots_key] = slots
-  end
-
-  if M.SETTINGS_BY_KEY.robot_shifts then
-    Params(site).robot_shifts = robots
-    Params(site).closed_robot_slots = robot_slots
-  end
-
-  Params(site).closed_shifts = closed
-
-  local was_closed, all_closed = AllClosed(before), AllClosed(states)
-  if was_closed ~= all_closed then
-    Params(site).ui_working = not all_closed
-  end
-end
-
--- Worker, trainee or Robot slot icons in a sectionWorkshiftsRow's idWorkers strip
+-- Worker, trainee, or Robot slot icons in a sectionWorkshiftsRow's idWorkers strip
 -- (UIWorkshiftUpdate): the first open ones, then closed ones, closed counted in view[key][shift].
 local function UpdateSlots(row, site, view, shift, slots)
   local strip = row.idWorkers
 
-  if #strip ~= slots.max then
-    strip:DeleteChildren()
-    for i = 1, slots.max do
-      local person = XTemplateSpawn("InfopanelPerson", strip)
-      person.OnPress = empty_func
-      person.OnAltPress = Guarded("click slot", function()
-        local key = rawget(person, "slots_key")
-
-        -- The game copies a Robots shift's slots only with its state, which a site where only
-        -- Robots work shows before any click.
-        if key == "closed_robot_slots" then
-          SetShiftState(site, shift, "robots")
-        end
-
-        local closed = table.copy(View(site)[key] or empty_table)
-
-        closed[shift] = SlotsClosedAfterToggle(closed[shift] or 0, i, slots.max)
-        Params(site)[key] = closed
-        ObjModified(site)
-      end)
-    end
-    strip:ResolveRelativeFocusOrder()
-  end
-
+  FitSlots(strip, slots.max, function(person, i)
+    M.ClickSlot(site, shift, rawget(person, "slots_key"), i)
+    ObjModified(site)
+  end)
   strip:SetVisible(slots.max > 0 and not slots.hidden)
 
   local open = slots.max - ((view[slots.key] or empty_table)[shift] or 0)
@@ -568,41 +449,11 @@ local function UpdateSlots(row, site, view, shift, slots)
   end
 end
 
--- Turned on with every shift closed, a building opens its second one (ShiftsBuilding's
--- OnSetUIWorking): the site does the same. Where only Robots work, that shift is theirs, or closes
--- again and turns the building off (EnforceMachineDomeShifts, read in the game's source). The
--- second needs a cheat or another mod: the game lets no workplace be placed there before its Robots
--- are unlocked (MachineDome.lua), so the shift rows do not handle it.
--- A training building's own button opens none (TrainingBuilding's OnSetUIWorking), nor does its
--- site's.
-local function PowerShifts(site, on)
-  if not on or not M.SETTINGS_BY_KEY.closed_shifts then
-    return
-  end
-
-  local view, class = View(site)
-  if not IsKindOf(class, "ShiftsBuilding") or IsKindOf(class, "TrainingBuilding") then
-    return
-  end
-
-  if not AllClosed(ShiftStates(view)) then
-    return
-  end
-
-  local workplace = ShiftSlots(view, class) == "closed_workplaces"
-  if not (workplace and M.SETTINGS_BY_KEY.robot_shifts and view:IsRobotsOnly()) then
-    SetShiftState(site, 2, "open")
-  elseif CanUseRobots(view, workplace) then
-    SetShiftState(site, 2, "robots")
-  else
-    Params(site).ui_working = false
-  end
-end
-
 -- A shift row's rollover, as UIWorkshiftUpdate's GetRolloverText builds it, without the lines of a
 -- running building (a missing crew, the shift's performance).
-local function ShiftRollover(view, class, shift, robots)
-  local night_banned = NightBanned(view, shift, robots) -- Only a workplace takes Robots.
+local function ShiftRollover(view, class, shift)
+  local robots = CanUseRobots(view, class)
+  local night_banned = NightBanned(view, class, shift)
   local full_automation = ActiveLaws.Policy_RobotUse_FullAutomation
 
   local items = {
@@ -648,9 +499,6 @@ end
 -- As the building's Work Shifts rows (UIWorkshiftUpdate), with their worker, trainee or Robot slots
 -- (closed_workplaces, closed_visitor_slots, closed_robot_slots).
 local function ShiftRows(window, site, view, class, setting)
-  local slots_key, max = ShiftSlots(view, class)
-  local workplace = slots_key == "closed_workplaces"
-  local training = slots_key == "closed_visitor_slots"
   local guard = GuardContext("rollover")
 
   local function slot_props(is_open)
@@ -663,46 +511,44 @@ local function ShiftRows(window, site, view, class, setting)
     local control = NewControl(site, setting, {
       item = shift,
       hint = function(view)
-        return CanUseRobots(view, workplace)
+        return CanUseRobots(view, class)
             and T(594802000037, "<left_click> Cycle work shift: ON, OFF, Robots")
           or T(594802000038, "<left_click> Toggle work shift")
       end,
-
-      -- A Ctrl+click cycles the shift on each site whose shift is in the clicked one's state, as
-      -- the game's shift rows do (CycleWorkshiftState).
       change = function()
-        local state = ShiftState(View(site), shift)
-
-        return function(target)
-          local view = View(target)
-
-          if ShiftState(view, shift) == state then
-            SetShiftState(target, shift, NextState(view, shift, workplace, training))
-          end
-        end
+        return M.CycleShift(site, shift)
       end,
     })
 
     AddRow(window, control, {
       class = "sectionWorkshiftsRow",
+      build = function(row)
+        row.GetRolloverText = GuardedText(guard, site, function(view)
+          return ShiftRollover(view, class, shift)
+        end)
+      end,
       update = function(self, view)
         self.FoldWhenHidden = true
-        local robots = CanUseRobots(view, workplace)
-        self:SetVisible(not NightBanned(view, shift, workplace, training) or robots)
+        self:SetVisible(not NightBanned(view, class, shift) or CanUseRobots(view, class))
 
         local state = ShiftState(view, shift)
+        local slots_key, max = ShiftSlots(view, class)
+        -- A training building's closed slots are the mod's alone to apply: with their setting off,
+        -- its shifts draw as those of a building without slots.
+        if slots_key == "closed_visitor_slots" and not M.SETTINGS_BY_KEY[slots_key] then
+          max = 0
+        end
+
+        local staffed = max > 0
         local single_shift = view.active_shift > 0
 
         self:SetRolloverTitle(ShiftNames[shift])
-        self.GetRolloverText = GuardedText(guard, function()
-          return ShiftRollover(view, class, shift, robots)
-        end)
 
         if state == "closed" then
           self:SetIcon(SECTIONS .. "workshifts_stop.tga")
           self:SetTitle(
-            workplace and single_shift and T(130) -- N/A
-              or slots_key and T(7359) -- Stopped Work Shift
+            staffed and slots_key == "closed_workplaces" and single_shift and T(130) -- N/A
+              or staffed and T(7359) -- Stopped Work Shift
               or T {
                 6771, -- OFF
                 red = TLookupTag("<infopanel_red>"),
@@ -711,7 +557,7 @@ local function ShiftRows(window, site, view, class, setting)
           )
         else
           self:SetIcon(SECTIONS .. "workshifts_active.tga")
-          self:SetTitle(slots_key and "" or T {
+          self:SetTitle(staffed and "" or T {
             6772, -- ON
             green = TLookupTag("<infopanel_green>"),
             ["/green"] = TLookupTag("</infopanel_green>"),
@@ -728,7 +574,7 @@ local function ShiftRows(window, site, view, class, setting)
 
         UpdateSlots(self, site, view, shift, state == "robots" and {
           key = "closed_robot_slots",
-          max = view.max_workers,
+          max = max,
           props = function(is_open)
             return view:GetEmptyRobotSlotProps(is_open)
           end,
@@ -745,8 +591,6 @@ end
 
 -- As the building's Residents section (sectionResidence, sectionResidenceList).
 local function ResidenceSection(window, site, view, class, setting)
-  local capacity = view.capacity
-
   local section = InfopanelSection:new({
     Title = sectionResidence.Title,
     Icon = SECTIONS .. "colonist.png",
@@ -760,26 +604,16 @@ local function ResidenceSection(window, site, view, class, setting)
     site
   )
 
-  local function closed()
-    return Get(site, setting.key, 0)
-  end
-
-  for i = 1, capacity do
-    InfopanelPerson:new({
-      OnPress = empty_func,
-      OnAltPress = Guarded("click slot", function()
-        local count = SlotsClosedAfterToggle(closed(), i, capacity)
-
-        Params(site)[setting.key] = count > 0 and count or nil
-        ObjModified(site)
-      end),
-    }, list)
-  end
-
   section.OnContextUpdate = Guarded("draw", function(self)
-    local open = capacity - closed()
+    local view = View(site)
+    local capacity = view.capacity
+    local open = capacity - view[setting.key]
 
     self:SetTitleRight(Untranslated(open .. " / " .. capacity))
+    FitSlots(list, capacity, function(_, i)
+      M.ClickHome(site, i)
+      ObjModified(site)
+    end)
 
     for i, person in ipairs(list) do
       SetObjPropertyList(person, i <= open and OPEN_HOME or CLOSED_HOME)
@@ -889,8 +723,7 @@ local function RangeSection(window, site, view, class, setting)
     RolloverHintGamepad = T(253409130526), -- LB / RB: change service radius
     Icon = SECTIONS .. "facility.png",
     -- Built when shown, as the game's tags are: the sites in a hub's range change meanwhile.
-    GetRolloverText = GuardedText(guard, function()
-      local view = View(site)
+    GetRolloverText = GuardedText(guard, site, function(view)
       local range = view[setting.key]
 
       -- A drone hub's GetSelectionRadiusScale reads work_radius, which the site does not store.
@@ -907,7 +740,7 @@ local function RangeSection(window, site, view, class, setting)
     step = 1,
     value = view[setting.key],
     change = function(range)
-      Params(site)[setting.key] = range
+      Set(site, setting.key, range)
       section:SetTitleRight(Untranslated(tostring(range)))
       XUpdateRolloverWindow(section)
     end,
@@ -1006,9 +839,16 @@ local function AddHarvestParts(row)
   XWindow:new({ Id = "idProgress", Dock = "ignore", Visible = false }, row.idContent)
 end
 
+-- The View answering as a working building with nothing growing yet, so that a harvest slot shows
+-- no growth and no "not working" line.
+local function AsPlanted(view)
+  return setmetatable({
+    working = true,
+    GetNextHarvestIndex = empty_func,
+  }, { __index = view })
+end
+
 -- A row per harvest slot, drawn by the game's own function for the building's: draw(row, view, n).
--- The View answers as a working building with nothing growing yet, so the row shows no growth and
--- no "not working" line.
 local function AddHarvestRows(window, site, setting, picker)
   local draw, rollover = GuardContext("draw"), GuardContext("rollover")
 
@@ -1021,16 +861,17 @@ local function AddHarvestRows(window, site, setting, picker)
       update = function(self, view)
         local activate = self.OnActivate
 
-        view.working, view.GetNextHarvestIndex = true, empty_func
         self.GetRolloverText = nil -- The last draw's, which a draw that raises would wrap again.
-        M.Guard(draw, picker.draw, self, view, n)
+        M.Guard(draw, picker.draw, self, AsPlanted(view), n)
 
         -- The game's opens the items dialog on the building it drew.
         self.OnActivate = activate
 
         local game = self.GetRolloverText
-        self.GetRolloverText = GuardedText(rollover, function()
-          return game { context = view } -- UICropUpdate's reads the farm from its row's context.
+        self.GetRolloverText = GuardedText(rollover, site, function(view)
+          -- UICropUpdate's reads its row's context, the others' what they drew: up to a second old,
+          -- the time between two of the panel's own redraws.
+          return game { context = AsPlanted(view) }
         end)
       end,
     })
@@ -1276,7 +1117,7 @@ local function TradeAmountSection(window, site, view, class, setting)
     step = meta.step,
     value = view[setting.key],
     change = function(amount)
-      Params(site)[setting.key] = amount
+      Set(site, setting.key, amount)
       ObjModified(site) -- The Black Market's prices follow.
     end,
   })
@@ -1331,16 +1172,24 @@ local function QueuedRollover(view, tier, id)
   }
 end
 
--- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has
--- unlocked, in the template's order, a queued one drawn as under construction on the lit
--- background.
+-- Whether an upgrade comes with its building, as Red Horizon's Agridome installs its own: it costs
+-- nothing and stays on, so the player has no say in it.
+local function ComesInstalled(upgrade)
+  return not upgrade.can_disable
+    and upgrade.upgrade_time == 0
+    and not next(upgrade.upgrade_cost or empty_table)
+end
+
+-- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has unlocked
+-- and the player installs, in the template's order, a queued one drawn as under construction on the
+-- lit background.
 local function UpgradeRows(window, site, view, class, setting)
   local guard = GuardContext("rollover")
 
-  for tier = 1, #(view.upgrades or empty_table) do
-    local id = view:GetUpgradeID(tier)
+  for tier, upgrade in ipairs(view.upgrades or empty_table) do
+    local id = upgrade.id
 
-    if UIColony:IsUpgradeUnlocked(id) then
+    if UIColony:IsUpgradeUnlocked(id) and not ComesInstalled(upgrade) then
       local control = NewControl(site, setting, {
         item = id,
         hint = T(981073571813), -- <left_click> Toggle
@@ -1350,7 +1199,7 @@ local function UpgradeRows(window, site, view, class, setting)
           return function(target)
             local queued = table.copy(View(target).queued_upgrades or empty_table)
             queued[id] = queue or nil
-            Params(target).queued_upgrades = next(queued) and queued or nil
+            Set(target, "queued_upgrades", next(queued) and queued or nil)
           end
         end,
       })
@@ -1374,7 +1223,7 @@ local function UpgradeRows(window, site, view, class, setting)
       row.GetRolloverHint, row.GetRolloverHintGamepad = nil, nil
 
       local game = row.GetRolloverText
-      row.GetRolloverText = GuardedText(guard, function(win)
+      row.GetRolloverText = GuardedText(guard, site, function(view, win)
         return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
       end)
     end
@@ -1382,12 +1231,12 @@ local function UpgradeRows(window, site, view, class, setting)
 end
 
 M.HARVEST_SLOTS = HARVEST_SLOTS
+M.ComesInstalled = ComesInstalled
 M.PolicyRow = PolicyRow
 M.StorageModeRow = StorageModeRow
 M.ResourceRows = ResourceRows
 M.OvertimeRow = OvertimeRow
 M.ShiftRows = ShiftRows
-M.PowerShifts = PowerShifts
 M.ResidenceSection = ResidenceSection
 M.RangeSection = RangeSection
 M.UplinkSection = UplinkSection

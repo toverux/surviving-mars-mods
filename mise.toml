@@ -50,12 +50,12 @@ usage = 'arg "[mod]"'
 run = "bun tools/description.ts --check ${usage_mod:-}"
 
 [tasks."check:lib"]
-description = "Fails on a copy of the shared library (lib/) that differs from it, a Lib*.lua with no source in lib/, or a mod's code list (metadata.lua, items.lua) not opening with the copies."
+description = "Fails on a copy of the shared library (lib/) that differs from it, a Lib*.lua with no source in lib/, a mod's code list (metadata.lua) not opening with the copies, or items.lua listing other code files than it."
 usage = 'arg "[mod]"'
 run = "bun tools/lib.ts --check ${usage_mod:-}"
 
 [tasks."check:own"]
-description = "Runs the root's checks on the game rules the shared tooling copies (dev/checks/*.ts), then each mod's own, every mods/<mod>/checks/*.ts (When Built's: the infopanel buttons, the game rules the rows or Ctrl+click mirror)."
+description = "Runs the root's checks on the game rules the shared tooling copies (dev/checks/*.ts), then each mod's own, every mods/<mod>/checks/*.ts (When Built's: the infopanel buttons, the laws and game rules acting on buildings, the game rules the rows or Ctrl+click mirror)."
 usage = 'arg "[mod]"'
 run = "bun tools/mods.ts ${usage_mod:-} >/dev/null || exit; status=0; for check in dev/checks/*.ts mods/${usage_mod:-*}/checks/*.ts; do [ -e \"$check\" ] || continue; bun \"$check\" || status=1; done; exit $status"
 

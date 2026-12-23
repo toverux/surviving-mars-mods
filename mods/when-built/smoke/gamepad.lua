@@ -191,7 +191,7 @@ Expect(
 
 local set_filter = { Coward = TraitFilterState.Negative }
 
-WhenBuilt.Params(site).traits_filter = set_filter
+WhenBuiltPanel.Params(site).traits_filter = set_filter
 filter:SetFocus()
 Press("ButtonY")
 
@@ -313,7 +313,7 @@ local function TitlePath(obj)
   return table.concat(path, ", ")
 end
 
-local built_path, before = TitlePath(factory_built), ValueToLuaCode(WhenBuilt.Shared(factory))
+local built_path, before = TitlePath(factory_built), ValueToLuaCode(WhenBuilt.Stored(factory))
 local site_path = TitlePath(factory)
 
 Expect(
@@ -321,7 +321,7 @@ Expect(
   "the Work Shifts title: " .. site_path .. "; on the built factory: " .. built_path
 )
 Expect(
-  ValueToLuaCode(WhenBuilt.Shared(factory)) == before,
+  ValueToLuaCode(WhenBuilt.Stored(factory)) == before,
   "a press on the Work Shifts title changed what the building gets"
 )
 

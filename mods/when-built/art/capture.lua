@@ -126,8 +126,9 @@ function A.Setup2()
   build("MoistureVaporator", HexGetNearestCenter(DOME + point(9000, -9500)))
 
   local unbuilt = dome_site(site)
-  local params = WhenBuilt.Params(unbuilt)
-  params.notify, params.priority = true, 3
+  WhenBuilt.Edit(unbuilt, function(params)
+    params.notify, params.priority = true, 3
+  end)
   A.unbuilt = unbuilt.handle
   SetGameSpeed("pause")
 end
@@ -150,10 +151,11 @@ function A.Factory()
     UIColony:UnlockUpgrade(upgrades[i])
   end
 
-  local params = WhenBuilt.Params(site)
-  params.notify, params.priority = true, 3
-  params.closed_shifts, params.closed_workplaces = { false, false, true }, { 0, 4 }
-  params.queued_upgrades = { [upgrades[1]] = true, [upgrades[2]] = true }
+  WhenBuilt.Edit(site, function(params)
+    params.notify, params.priority = true, 3
+    params.closed_shifts, params.closed_workplaces = { false, false, true }, { 0, 4 }
+    params.queued_upgrades = { [upgrades[1]] = true, [upgrades[2]] = true }
+  end)
   ObjModified(site)
   A.factory = site.handle
 
@@ -231,7 +233,9 @@ function A.Panel(name)
   end
 
   if PANEL_PARAMS[name] then
-    PANEL_PARAMS[name](WhenBuilt.Params(site), site)
+    WhenBuilt.Edit(site, function(params)
+      PANEL_PARAMS[name](params, site)
+    end)
     ObjModified(site)
   end
 

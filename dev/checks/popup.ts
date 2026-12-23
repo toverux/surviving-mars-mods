@@ -5,21 +5,17 @@
 // signals through or switches off are pinned by a hash of their text (ModTools/Src).
 // Prints PASS, or FAIL with what to change. Exit 1 on FAIL. Needs no running game.
 
-import { createHash } from 'node:crypto';
-
-import { body } from '../../tools/game-source.ts';
+import { body, digest } from '../../tools/game-source.ts';
 
 const POPUP = 'Lua/UI/PopupNotification.lua';
 const LOAD = 'CommonLua/SavegameMetadata.lua';
 const HASH = 'bff162cd5a955a52';
 
-const text = [
+const hash = digest(
   ...['ShowPopupNotification', 'WaitPopupNotification', 'SignalPopupResult', 'CreatePopupActions']
     .map(name => body(POPUP, name)),
   body(LOAD, 'LoadAnyway'),
-].join('\n');
-
-const hash = createHash('sha256').update(text).digest('hex').slice(0, 16);
+);
 
 console.log(
   hash === HASH

@@ -23,10 +23,18 @@
 --   get, set  the building's own getter and setter method names, when the value is not a field.
 --   toggle    the building's own method stepping the value, used to apply it.
 --   apply     apply(bld, value) when no single setter does, returning a note for the log line or
---             nil; false: the game applies it.
+--             nil; false: the mod applies nothing, the game doing it, or the site alone reading it.
 --   gather    gather(bld) for GetCopyParams, even where the game applies it (default: get, or the
 --             field, where the mod applies it); false: copies leave it.
 --   initial   initial(view, class): the value the building sets itself in Init or GameInit.
+--   settle    settle(choices, class): what the game makes of the stored value as the building
+--             completes (a law, a place where only Robots work, a lower capacity), a table of the
+--             values by key, choices being the View of what is stored. The View answers with them,
+--             and the building completes from them.
+--   settles   the keys settle gives a value for.
+--   loses     loses(view, class): whether the building may lose the settled values by itself, which
+--             a site with nothing stored then hands it too.
+--   own       each of an elevator's two ends has its own, where they share every other setting.
 --   whole     also set from a site joining a built building as a part of it.
 --   shows     the building's getter whose result picks a PolicyRow's look (default: the value).
 --   overridden overridden(view): a law decides in the value's place; the row shows no hints, as
@@ -36,8 +44,8 @@
 --             false where the game's control does not broadcast.
 --   broadcast_name the name the Set for all hints give what a broadcast label reaches (default: the
 --             building's).
---   follow    follow(site, value): what else on the site changes once a CycleControl sets the value,
---             as the building's setter changes it.
+--   follow    follow(site, value): what else on the site changes once a CycleControl sets the
+--             value, as the building's setter changes it.
 --   needs     other methods of the building its functions call, or the game calls on the site in
 --             the building's place, checked like get/set/toggle/shows.
 --   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
@@ -61,13 +69,6 @@ local M = WhenBuilt
 -- The settings a rocket's panel shows as rows, top to bottom: customUniversalRocket creates them
 -- all, in an order of its own. checks/order.ts pins it.
 M.ROCKET_ROWS = { "refuel_disabled", "UIWorkRadius", "queued_upgrades" }
-
--- The View with no Robots shift set yet, as the building is when it picks its shifts. The defaults
--- of closed_shifts and robot_shifts read each other through CanUseRobots: asked on this, neither
--- loops.
-local function WithoutRobots(view)
-  return setmetatable({ class = view.class, robot_shifts = {} }, { __index = view })
-end
 
 local function Settings()
   local PRIORITIES, BIRTH_POLICIES = {}, {}
@@ -131,9 +132,43 @@ local function Settings()
     end
   end
 
-  -- A check's reason for a class method a setting's code calls that is missing.
-  local function MissingMethod(class, method)
-    return type(g_Classes[class][method]) ~= "function" and "no " .. class .. ":" .. method
+  local function IsTable(value)
+    return type(value) == "table"
+  end
+
+  local function IsNumber(value)
+    return type(value) == "number"
+  end
+
+  -- A check's reason for the first of the class's methods a setting's code calls that is missing.
+  local function MissingMethod(class, ...)
+    for _, method in ipairs { ... } do
+      if type((g_Classes[class] or empty_table)[method]) ~= "function" then
+        return "no " .. class .. ":" .. method
+      end
+    end
+  end
+
+  -- The check of a setting whose slots CloseShiftSlots (Shifts.lua) closes.
+  local function MissingForSlots()
+    return MissingMethod("Colonist", "SetWorkplace", "UpdateWorkplace")
+  end
+
+  -- The check of a value giving resources a state, { [res] = state }, states listing those allowed.
+  local function ResourceStates(states)
+    return function(value)
+      if type(value) ~= "table" then
+        return false
+      end
+
+      for res, state in pairs(value) do
+        if type(res) ~= "string" or not table.find(states, state) then
+          return false
+        end
+      end
+
+      return true
+    end
   end
 
   -- A check's reason for the first of the game globals a setting's code reads that is missing.
@@ -145,10 +180,21 @@ local function Settings()
     end
   end
 
+  -- A check's reason for what a station's rows read that is missing.
+  local function MissingForGroups()
+    return MissingGlobal {
+      "GroupResourcesForIP",
+      "GroupResourceIds",
+      "SetLastExpandedResourceGroup",
+      "IsGameRuleActive",
+      "TransportableResourceIds",
+    } or not g_Classes.sectionStorageRow and "no sectionStorageRow"
+  end
+
   -- The depots' copy key, storage_modes, holds Store, Stockpile and a pending removal: the mode of
   -- a resource with no request yet when set to Remove (StorageDepot:SetResStorageMode). The
   -- universal depot lists its removed resources in forbidden_resources instead. Auto is in neither.
-  local DEPOT_MODES = { store = true, stockpile = true, remove = true }
+  local AreDepotModes = ResourceStates { "store", "stockpile", "remove" }
 
   local function Universal(class)
     return IsKindOf(class, "UniversalStorageDepotBase")
@@ -190,7 +236,7 @@ local function Settings()
 
   -- A station's transport states, Balance absent: the game's own keys are transport_policy, which
   -- holds Stockpile alone, and its requests, which a site lacks.
-  local STATION_STATES = { stockpile = true, disabled = true }
+  local STATION_STATES = { "stockpile", "disabled" }
 
   -- The resources a station lists: Station:Init's resource groups, expanded as
   -- MultiResourceDepotBase:CreateResourceRequests does.
@@ -325,15 +371,14 @@ local function Settings()
         end
       end,
       -- What sectionUpgrades shows working (a built upgrade that cannot be turned off counts as
-      -- on), and what is under construction and not canceled.
+      -- on), and what is under construction and not canceled, less what comes with the building.
       gather = function(bld)
         local queued = {}
         for _, upgrade in ipairs(bld.upgrades or empty_table) do
           local id = upgrade.id
-          if
-            bld:HasUpgrade(id) and (not bld:CanDisableUpgrade(id) or bld:IsUpgradeOn(id))
-            or bld:IsUpgradeBeingConstructed(id)
-          then
+          local on = bld:HasUpgrade(id) and (not bld:CanDisableUpgrade(id) or bld:IsUpgradeOn(id))
+
+          if (on or bld:IsUpgradeBeingConstructed(id)) and not M.ComesInstalled(upgrade) then
             queued[id] = true
           end
         end
@@ -346,6 +391,7 @@ local function Settings()
       class = "DroneControl",
       section = "sectionServiceArea",
       row = M.RangeSection,
+      own = true,
       when = function(view)
         return view.show_service_area
       end,
@@ -654,15 +700,21 @@ local function Settings()
       },
       check = function()
         return MissingGlobal { "UIVegCropUpdate", "UIBreedUpdate", "HexToWorld" }
-          or MissingMethod("VegetationPlant", "GetCropDisplayName")
-          or MissingMethod("VegetationPlant", "GetUICropProductionText")
-          or MissingMethod("VegetationPlant", "GetUIPlantCount")
+          or MissingMethod(
+            "VegetationPlant",
+            "GetCropDisplayName",
+            "GetUICropProductionText",
+            "GetUIPlantCount"
+          )
           or MissingMethod("ForestationPlantBase", "GetDefaultPlantShape")
           or MissingMethod("OpenFarmBase", "GetDefaultPlantShape")
-          or MissingMethod("Pasture", "GetBreedOutputResources")
-          or MissingMethod("Pasture", "GetUIBreedProductionText")
-          or MissingMethod("Pasture", "IsResourceProductionAllowed")
-          or MissingMethod("Pasture", "ApplyOutputModifier")
+          or MissingMethod(
+            "Pasture",
+            "GetBreedOutputResources",
+            "GetUIBreedProductionText",
+            "IsResourceProductionAllowed",
+            "ApplyOutputModifier"
+          )
       end,
       -- A plant or breed gone with its DLC or mod would break the building's panel.
       valid = function(value, view, class)
@@ -883,6 +935,31 @@ local function Settings()
       section = "sectionTraits",
       row = M.TraitRows,
       needs = { "GetInfopanelSelectorItems", "SetTrait" },
+      settles = { "trait1", "trait2", "trait3" },
+      -- A Sanatorium drops a trait it can no longer cure, a repealed law having let it. What a
+      -- queued upgrade will let it cure stays. No need names ValidateTraits, which a School does
+      -- without: with it gone, a Sanatorium's traits stay as stored.
+      settle = function(choices, class)
+        if not IsKindOf(class, "SanatoriumBase") then
+          return empty_table
+        end
+
+        local queued = choices.queued_upgrades or empty_table
+        local sanatorium = setmetatable({
+          UpdateVisitors = empty_func,
+          IsUpgradeOn = function(_, id)
+            return queued[id]
+          end,
+        }, { __index = choices })
+
+        sanatorium:ValidateTraits()
+
+        return {
+          trait1 = sanatorium.trait1,
+          trait2 = sanatorium.trait2,
+          trait3 = sanatorium.trait3,
+        }
+      end,
     },
     { key = "trait2", class = SCHOOLS },
     { key = "trait3", class = SCHOOLS },
@@ -906,9 +983,37 @@ local function Settings()
       gather = function(bld)
         return bld.closed > 0 and bld.closed or nil
       end,
+      valid = IsNumber,
+      settles = { "closed_residence_slots" },
+      settle = function(choices)
+        local closed = choices.closed_residence_slots or 0
+
+        return {
+          closed_residence_slots = M.FitClosed(closed, choices.counted_slots, choices.capacity),
+        }
+      end,
       row = M.ResidenceSection,
       when = function(view)
         return view.capacity > 0
+      end,
+    },
+    -- How many slots a shift, or a home, had as its closed ones were counted, on the site or in the
+    -- building it copies: a law or a bonus can change how many the building has (FitClosed).
+    -- A count stored without it reads as taken before any.
+    {
+      key = "counted_slots",
+      class = { "Workplace", "TrainingBuilding", "Residence" },
+      apply = false,
+      valid = IsNumber,
+      initial = function(view, class)
+        return view["base_" .. M.SlotLimit(class)]
+      end,
+      gather = function(bld)
+        return bld[M.SlotLimit(bld)]
+      end,
+      settles = { "counted_slots" },
+      settle = function(choices, class)
+        return { counted_slots = choices[M.SlotLimit(class)] }
       end,
     },
     {
@@ -942,19 +1047,9 @@ local function Settings()
           or MissingMethod("UniversalStorageDepotBase", "SetStorableResources")
           or MissingMethod("MultiResourceDepotBase", "ExpandStorableResources")
       end,
+      -- A depot with no modes set copies as false (StorageDepot:GatherCopyParams).
       valid = function(value)
-        -- A depot with no modes set copies as false (StorageDepot:GatherCopyParams).
-        if type(value) ~= "table" then
-          return value == false
-        end
-
-        for res, mode in pairs(value) do
-          if type(res) ~= "string" or not DEPOT_MODES[mode] then
-            return false
-          end
-        end
-
-        return true
+        return value == false or AreDepotModes(value)
       end,
       answers = { GetResStorageMode = DepotMode },
       resources = DepotResources,
@@ -1020,28 +1115,8 @@ local function Settings()
         "ExpandStorableResources",
         "GetMaxStorageForAnyOneResource",
       },
-      check = function()
-        return MissingGlobal {
-          "GroupResourcesForIP",
-          "GroupResourceIds",
-          "SetLastExpandedResourceGroup",
-          "IsGameRuleActive",
-          "TransportableResourceIds",
-        } or not g_Classes.sectionStorageRow and "no sectionStorageRow"
-      end,
-      valid = function(value)
-        if type(value) ~= "table" then
-          return false
-        end
-
-        for res, state in pairs(value) do
-          if type(res) ~= "string" or not STATION_STATES[state] then
-            return false
-          end
-        end
-
-        return true
-      end,
+      check = MissingForGroups,
+      valid = ResourceStates(STATION_STATES),
       answers = { GetTransportState = StationState, GetResDesiredAmount = StationDesired },
       resources = StationResources,
       modes = { "balance", "stockpile", "disabled" }, -- Station.lua's transport_states.
@@ -1106,33 +1181,68 @@ local function Settings()
       end,
       toggle = "ToggleOvertime",
       needs = { "GetUIOvertimeText", "GetUIOvertimeForbiddenText" },
+      settles = { "overtime" },
+      settle = function(choices)
+        return { overtime = choices.overtime and not ActiveLaws.Policy_HeavyWorkload_Protection }
+      end,
     },
+    -- The shifts and what goes with them, each as SettleShifts (Shifts.lua) leaves it.
     {
       key = "closed_shifts",
       class = "ShiftsBuilding",
       section = "sectionWorkshiftsRow",
-      apply = false,
+      apply = M.OpenShifts,
       row = M.ShiftRows,
-      needs = { "IsShiftEnabledByDefault" },
+      needs = { "IsClosedShift", "IsShiftEnabledByDefault", "OpenShift" },
       check = function()
         return MissingGlobal { "ShiftNames", "StatsImpacts" }
       end,
+      valid = IsTable,
       initial = function(view) -- ShiftsBuilding:GameInit.
-        local unset = WithoutRobots(view)
         local closed = {}
         for shift = 1, view.max_shifts do
-          closed[shift] = not unset:IsShiftEnabledByDefault(shift)
+          closed[shift] = not view:IsShiftEnabledByDefault(shift)
             or view.active_shift > 0 and view.active_shift ~= shift
         end
         return closed
       end,
+      gather = false,
+      settles = {
+        "active_shift",
+        "closed_shifts",
+        "robot_shifts",
+        "closed_robot_slots",
+        "closed_workplaces",
+        "closed_visitor_slots",
+        "ui_working",
+      },
+      settle = M.SettleShifts,
+      loses = M.LosesNight,
+    },
+    -- The shift of a single-shift building, which the game applies and copies.
+    -- Night Shift Protection checks a new building before GameInit restores its closed shifts
+    -- (Laws.lua: OnMsg.ConstructionComplete), and so moves off the night shift one that is turned
+    -- off, which it leaves there once built.
+    {
+      key = "active_shift",
+      class = "ShiftsBuilding",
+      needs = { "IsClosedShift", "OpenShift" },
+      valid = IsNumber,
+      gather = false,
+      apply = function(bld, value)
+        if bld.active_shift == value then
+          return
+        end
+
+        if bld:IsClosedShift(value) then
+          bld.active_shift = value
+        else
+          bld:OpenShift(value)
+        end
+      end,
     },
     -- Robots shifts (DLC alan); ShiftRows draws them. The game keeps them with no Robotics Hub in
-    -- range, warning on the building, and under the Full Automation law closes those of a building
-    -- that has a colonist shift too, as it does for a vanilla copy.
-    -- Where only Robots work (a Machine Dome, a sponsor without colonists), the building makes
-    -- every shift left open a Robots one (EnforceMachineDomeShifts): a value leaving colonists one,
-    -- such as a copy from another dome's, does not count there.
+    -- range, warning on the building.
     {
       key = "robot_shifts",
       class = "Workplace",
@@ -1143,36 +1253,14 @@ local function Settings()
         "GetWorkshiftState",
         "HasAnyRobotShift",
         "HasShiftInState",
+        "IsRobotShift",
         "IsRobotsOnly",
         "GetEmptyRobotSlotProps",
         "GetWorkshiftUIRow",
       },
-      valid = function(value, view)
-        if type(value) ~= "table" then
-          return false
-        end
-
-        if not view:IsRobotsOnly() then
-          return true
-        end
-
-        local closed = view.closed_shifts or empty_table
-        for shift = 1, view.max_shifts do
-          if not value[shift] and not closed[shift] then
-            return false
-          end
-        end
-        return true
-      end,
-      initial = function(view)
-        local unset, robots = WithoutRobots(view), {}
-        if unset:IsRobotsOnly() and unset:CanUseRobots() then
-          local closed = view.closed_shifts or empty_table
-          for shift = 1, view.max_shifts do
-            robots[shift] = not closed[shift]
-          end
-        end
-        return robots
+      valid = IsTable,
+      initial = function()
+        return {}
       end,
     },
     {
@@ -1180,7 +1268,8 @@ local function Settings()
       class = "Workplace",
       dlc = "alan",
       apply = false,
-      initial = function(view)
+      valid = IsTable,
+      initial = function()
         return {}
       end,
       -- A shift back to colonists keeps its count in the building (SetShiftRobots), which a site
@@ -1193,26 +1282,27 @@ local function Settings()
         return closed
       end,
     },
+    -- The game applies and copies them, then loses some as a law lowers the building's workers
+    -- during its GameInit.
+    {
+      key = "closed_workplaces",
+      class = "Workplace",
+      needs = { "IsClosedShift", "ClosePositions" },
+      check = MissingForSlots,
+      valid = IsTable,
+      apply = function(bld, value)
+        M.CloseShiftSlots(bld, "workers", bld.max_workers, value)
+      end,
+      gather = false,
+    },
     {
       key = "closed_visitor_slots",
       class = "TrainingBuilding",
       needs = { "IsClosedShift", "ClosePositions" },
-      -- TrainingBuilding:CloseShift closes all of a closed shift's slots.
-      initial = function(view)
-        local closed = {}
-        for shift = 1, view.max_shifts do
-          if view.closed_shifts[shift] then
-            closed[shift] = view.max_visitors
-          end
-        end
-        return closed
-      end,
+      check = MissingForSlots,
+      valid = IsTable,
       apply = function(bld, value)
-        for shift, closed in pairs(value) do
-          if closed > 0 and not bld:IsClosedShift(shift) then
-            bld:ClosePositions(shift, bld.max_visitors - closed + 1)
-          end
-        end
+        M.CloseShiftSlots(bld, "visitors", bld.max_visitors, value)
       end,
     },
     -- The extender's uplink, the target's handle: a key of the mod's own, as an object rides in no
@@ -1254,9 +1344,7 @@ local function Settings()
           or g_Classes.DroneHubExtenderBase.uplink_handle ~= nil
             and "DroneHubExtenderBase:uplink_handle is taken"
       end,
-      valid = function(value)
-        return type(value) == "number"
-      end,
+      valid = IsNumber,
       apply = function(bld, value)
         return M.LinkUplink(bld, M.UplinkTarget(value))
       end,
@@ -1282,10 +1370,11 @@ local function Settings()
       key = "ui_working",
       class = "Building",
       strip = "ipBuilding",
-      -- The game applies it, then turns a building with every shift closed off in GameInit. A
-      -- training building's own button turns it on without opening one, so its site can be on too.
+      -- The game applies it, then turns a building with every shift closed off in GameInit, and on
+      -- as a shift opens (OpenShifts). A training building's own button turns it on without opening
+      -- one, so its site can be on too.
       apply = function(bld, value)
-        if IsKindOf(bld, "TrainingBuilding") then
+        if IsKindOf(bld, "ShiftsBuilding") then
           bld:SetUIWorking(value)
         end
       end,

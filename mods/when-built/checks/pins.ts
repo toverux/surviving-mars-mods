@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 // Tripwire for game updates: the game rules the mod's header, buttons, rows, Ctrl+click, and copies
-// mirror, read in the game's source (ModTools/Src).
+// mirror, read in the game's source (ModTools/Src), and those deciding what a building ends up as,
+// each held by a hash of its code.
 // Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
-import { body, file, files, isKind, params } from '../../../tools/game-source.ts';
+import { body, digest, file, files, isKind, params } from '../../../tools/game-source.ts';
 import { entries } from './lib/settings.ts';
 
 const failures: string[] = [];
@@ -683,7 +684,7 @@ const pins: [boolean, string][] = [
       'state == obj:GetWorkshiftState(shift)',
     ),
     "the game's shift broadcast no longer keeps to shifts in the clicked one's state: check " +
-      'ShiftRows in mod/Code/Rows.lua',
+      'CycleShift in mod/Code/Shifts.lua',
   ],
   [
     [titleLeft, titleText, ...titleRight, headerFrame].every(text => infopanel.includes(text)),
@@ -765,7 +766,8 @@ const pins: [boolean, string][] = [
       'if not old_overtime and ActiveLaws.Policy_HeavyWorkload_Protection then return end',
     ),
     'Workplace:ToggleOvertime no longer refuses only turning Heavy Workload on under ' +
-      'Policy_HeavyWorkload_Protection: check change in OvertimeRow, mod/Code/Rows.lua',
+      'Policy_HeavyWorkload_Protection: check change in OvertimeRow, mod/Code/Rows.lua, and the ' +
+      'settle of overtime, mod/Code/Settings.lua',
   ],
   [
     sectionUpgrades.includes('if not obj:CanDisableUpgrade(id) or obj:IsUpgradeOn(id) then'),
@@ -1267,8 +1269,8 @@ const pins: [boolean, string][] = [
           'self:CloseShift(shift) end',
       ),
     'closing the last shift, opening one while all are closed, or turning a building on then ' +
-      'changes its shifts or power in another way: SetShiftState and PowerShifts, ' +
-      "mod/Code/Rows.lua, and robot_shifts and ui_working's apply, mod/Code/Settings.lua",
+      'changes its shifts or power in another way: StoreShifts, PowerShifts and OpenShifts, ' +
+      "mod/Code/Shifts.lua, and ui_working's apply, mod/Code/Settings.lua",
   ],
 ];
 
@@ -1278,9 +1280,154 @@ for (const [holds, text] of pins) {
   }
 }
 
+// The game's rules the mod follows whole, each group pinned by a hash of its functions: what a law,
+// a bonus, or a place where only Robots work makes of the shifts a site chose (SettleShifts), what
+// a click makes of them, and what a building does of its closed slots.
+const laws = 'Lua/Factions/Laws.lua';
+const workplaces = 'Lua/Buildings/Workplace.lua';
+const training = 'Lua/Buildings/TrainingBuilding.lua';
+const residence = 'Lua/Buildings/Residence.lua';
+const robots = 'DLC/alan/Code/RobotWorkplace.lua';
+
+const robotShifts = file(robots);
+const cycle = robotShifts.slice(
+  robotShifts.indexOf('CycleWorkshiftState = function('),
+  robotShifts.indexOf('GetWorkshiftUIRow = function('),
+);
+
+const groups: { what: string; texts: string[]; hash: string; check: string }[] = [
+  {
+    what: 'Night Shift Protection',
+    texts: [
+      body(laws, 'BanWorkplaceNightShift'),
+      body(laws, 'IsNightShiftLawAffected'),
+      body(laws, 'UpdateNightShiftBan'),
+      body(laws, 'OnMsg.ConstructionComplete'),
+      body(robots, 'IsColonistShiftBanned'),
+    ],
+    hash: '8f34c8d731e2b43a',
+    check: 'NightRule, LosesNight, SettleShifts and OpenShifts, mod/Code/Shifts.lua',
+  },
+  {
+    what: "Full Automation, or a Robots-only workplace's shifts",
+    texts: [
+      body(robots, 'RobotWorkplace:EnforceFullAutomation'),
+      body(robots, 'RobotWorkplace:EnforceMachineDomeShifts'),
+      body(robots, 'RobotWorkplace:IsRobotsOnly'),
+      body(robots, 'RobotWorkplace:CanUseRobots'),
+      body(robots, 'OnMsg.WorkshiftOpen'),
+      body(robots, 'OnMsg.WorkshiftClose'),
+    ],
+    hash: 'fcdf05f707359c0d',
+    check: 'OpenState, SettleShifts, CycledStates and PowerShifts, mod/Code/Shifts.lua',
+  },
+  {
+    what: "a click on a shift, Full Automation's second one included",
+    texts: [
+      robotShifts.match(/^local robot_shift_cycle = .*$/m)?.[0] ?? '',
+      body(robots, 'CanCycleToState'),
+      body(robots, 'OnMsg.SelectedObjChange'),
+      body(robots, 'RobotWorkplace:IsLawSwitchedShift'),
+      body(robots, 'CycleFullAutomationShift'),
+      cycle,
+      body(shifts, 'ShiftsBuilding:CycleWorkshiftState'),
+    ],
+    hash: '5586d197a884eae5',
+    check: 'CYCLE, CycledStates, ClickShift and CycleShift, mod/Code/Shifts.lua',
+  },
+  {
+    what: 'the slots of a shift that opens, closes, or turns to Robots',
+    texts: [
+      body(workplaces, 'Workplace:OpenShift'),
+      body(workplaces, 'Workplace:CloseShift'),
+      body(workplaces, 'Workplace:CloseAllWorkplacesWithoutClosingShift'),
+      body(training, 'TrainingBuilding:OpenShift'),
+      body(training, 'TrainingBuilding:CloseShift'),
+      body(robots, 'RobotWorkplace:SetShiftState'),
+      body(robots, 'RobotWorkplace:SetShiftRobots'),
+    ],
+    hash: 'b6ffe9f998f0341d',
+    check: 'StoreShifts and SettleShifts, mod/Code/Shifts.lua',
+  },
+  {
+    what: 'the slots a click opens or closes',
+    texts: [
+      body(workplaces, 'Workplace:OpenPositions'),
+      body(workplaces, 'Workplace:ClosePositions'),
+      body(training, 'TrainingBuilding:OpenPositions'),
+      body(training, 'TrainingBuilding:ClosePositions'),
+      body(residence, 'Residence:ClosePositions'),
+    ],
+    hash: 'a05430321f2587b5',
+    check:
+      'SlotsClosedAfterToggle and ClickHome, mod/Code/Core.lua, ClickSlot and CloseShiftSlots, ' +
+      'mod/Code/Shifts.lua, and closed_residence_slots, mod/Code/Settings.lua',
+  },
+  {
+    what: 'the closed slots of a building whose workers, trainees or homes change in number',
+    texts: [
+      body(workplaces, 'Workplace:OnModifiableValueChanged'),
+      body(training, 'TrainingBuilding:OnModifiableValueChanged'),
+      body(residence, 'Residence:OnModifiableValueChanged'),
+      body(robots, 'RobotWorkplace:OnModifiableValueChanged'),
+    ],
+    hash: '228d0b88bbf0b50d',
+    check:
+      'FitClosed, mod/Code/Core.lua, LosesNight, mod/Code/Shifts.lua, and counted_slots and the ' +
+      'apply of closed_workplaces, closed_visitor_slots and closed_residence_slots, ' +
+      'mod/Code/Settings.lua',
+  },
+  {
+    what: "a property's value under a label's modifiers",
+    texts: [
+      body('Lua/Modifiers.lua', 'Modifiable:UpdateModifier'),
+      body('Lua/Modifiers.lua', 'Modifiable:ModifyValue'),
+      body('Lua/Modifiers.lua', 'Modifiable:ModifyValueWithNonAppliedModifications'),
+    ],
+    hash: '700750275a7979b3',
+    check: 'Modified, mod/Code/Core.lua',
+  },
+  {
+    what: 'the traits a Sanatorium keeps',
+    texts: [
+      body('Lua/Buildings/Sanatorium.lua', 'SanatoriumBase:ValidateTraits'),
+      body('Lua/Buildings/Sanatorium.lua', 'SanatoriumBase:CanCureRenegade'),
+    ],
+    hash: '4b66f18160f4bea9',
+    check: "trait1's settle, which runs ValidateTraits on a stand-in, mod/Code/Settings.lua",
+  },
+  {
+    what: "a new building's shifts, copied or not",
+    texts: [
+      body(shifts, 'ShiftsBuilding:GameInit'),
+      body(shifts, 'ShiftsBuilding:ApplyCopyParams'),
+      body(workplaces, 'Workplace:ApplyCopyParams'),
+      body(robots, 'RobotWorkplace:ApplyCopyParams'),
+    ],
+    hash: '469c15c19d6ad372',
+    check:
+      'HandOver, mod/Code/Core.lua, OpenShifts, mod/Code/Shifts.lua, and closed_shifts and ' +
+      'active_shift, mod/Code/Settings.lua',
+  },
+];
+
+for (const { what, texts, hash, check } of groups) {
+  const found = digest(...texts);
+
+  if (texts.includes('')) {
+    failures.push(`the game no longer has a function that decides ${what}: check ${check}`);
+  } else if (found !== hash) {
+    failures.push(
+      `the game changed ${what}: check ${check}, then set its hash in checks/pins.ts to ${found}`,
+    );
+  }
+}
+
 if (failures.length > 0) {
   console.log(`FAIL pins\n${failures.join('\n')}`);
   process.exitCode = 1;
 } else {
-  console.log(`PASS pins: ${pins.length} game rules, the toggles' broadcast parameters`);
+  console.log(
+    `PASS pins: ${pins.length + groups.length} game rules, the toggles' broadcast parameters`,
+  );
 }

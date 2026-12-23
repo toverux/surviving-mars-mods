@@ -27,7 +27,7 @@ One Lua file in a scratch folder, run with `bun tools/sm.ts -f`, that calls `Beg
 ## 3. Watch
 
 A second Lua file calls `SmrPlay.Watch(probe, timeout_ms)`: `probe` returns a one-line state and, as its second result, whether the scene is done.
-Start it under the Monitor tool with `tools/game.sh watch <file>`: each change of state, pause and resume arrives as an event, and the stream ends on `end done`, `end failed` or `end timeout`.
+Start it under the Monitor tool with `tools/game.sh watch <file>`: each change of state, pause and resume arrives as an event, and the stream ends on `end done`, `end failed`, `end timeout`, or `end gone` where the game no longer answers.
 Every change of the line is an event: keep it to milestones, the subject's state and the control's.
 On a stall, watch again with the drones' `command`s in the line: all `GoHome`, no task reaches them; `EmergencyPower` or `NoBattery`, batteries; `PickUp` then `CreateDumpingStockpile`, they could not deliver.
 

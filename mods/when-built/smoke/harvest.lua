@@ -184,7 +184,7 @@ Expect(Slots(a)[1] == NONE and Slots(b)[1] == NONE, "a broadcast None is not on 
 Pick(a, 1, "Goat")
 Expect(Slots(b)[1] == NONE, "a pick without broadcast reached the other site")
 
-M.Params(b).harvest_type = { "WhenBuiltGone", "Pig", NONE }
+WhenBuiltPanel.Params(b).harvest_type = { "WhenBuiltGone", "Pig", NONE }
 Expect(Slots(b)[1] == "Goat" and Slots(b)[2] == NONE, "a breed the game lacks is still picked")
 
 DoneObject(a)
@@ -207,9 +207,7 @@ for _, case in ipairs(pending) do
   end
 
   local ok, err = pcall(function()
-    local panel = XTemplateSpawn(bld:GetInfopanelTemplate(), terminal.desktop, bld)
-    panel:Open()
-
+    local panel = WhenBuiltPanel.OpenInfopanel(bld)
     local rows = ReadRows(panel)
     panel:delete()
     Compare(id, "rows", case.rows, rows)

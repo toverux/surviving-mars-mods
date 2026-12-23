@@ -12,15 +12,16 @@ Bare paths in this file start from `mods/when-built/`.
 - **Control**: what a setting's clicks, Set for all and hints do on a site, whatever window shows it.
 - **Strip**: the hex buttons at the top of a building's panel; its **sections** are listed under it. The mod's **header** has a strip of its own.
 - **View**: the read-only stand-in for the future building every panel value is read through: site settings, then template, then class, with modifiers.
+- **Settle**: turn what the player stored into what the building will have, once laws, bonuses and the place had their say (ADR 0006). The View answers settled, `Stored` as stored.
 - **Broadcast**: Ctrl+click, setting a value on every site of the same building.
 
 ## Structure
 
 Every file of `mod/Code/`, `smoke/` and `checks/` opens with a header saying what it holds.
 
-- `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Controls.lua`, `Header.lua` (strip buttons), `Rows.lua` (sections), `TraitsFilter.lua`, `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
-- `smoke/`: every step finds controls through `WhenBuiltPanel` (`controls.lua`). A setting's case goes in `place.lua`, its place on the panel in `ORDERS` (`panels.lua`), an error path in `faults.lua`; `defaults.lua` covers every untouched site by itself but a placer's, which is `rocket.lua`'s.
-- `checks/`: `buttons.txt` lists the game button actions left out, with the reason. To see `order.ts` or `pins.ts` fail, edit the rule in a copy of `ModTools/Src` under a fake `HOME`; for `strip.ts`, a pack of edited sprites in its `Packs/`.
+- `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Shifts.lua` (work shifts: settling, clicks, what the built building gets back), `Controls.lua`, `Header.lua` (strip buttons), `Rows.lua` (sections), `TraitsFilter.lua`, `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
+- `smoke/`: every step finds controls through `WhenBuiltPanel` (`controls.lua`). A setting's case goes in `place.lua`, its place on the panel in `ORDERS` (`panels.lua`), an error path in `faults.lua`; `defaults.lua` covers every untouched site by itself but a placer's, which is `rocket.lua`'s. `contexts.lua`, `laws.lua`, `sweep.lua` and `wide.sh` (with `wide.lua`) compare sites with their buildings under laws, bonuses and the like (`docs/contexts.md`).
+- `checks/`: `buttons.txt` lists the game button actions left out, with the reason, and `laws.txt` what each law, game rule, sponsor and commander does to a setting. To see `laws.ts`, `order.ts` or `pins.ts` fail, edit the rule in a copy of `ModTools/Src` under a fake `HOME`; for `strip.ts`, a pack of edited sprites in its `Packs/`.
 
 ## Commits
 
@@ -33,7 +34,7 @@ Before adding or moving one, shoot the built panel beside the site's and compare
 
 - **New setting**: a `SETTINGS` entry with its `strip` and `button` (`Header.lua`), its `section` and `row` (`Rows.lua`), or both where the game shows both, and its smoke case. A strip button `ToggleButton` cannot draw gets its own builder, on `AddButton`.
 - **Behaviour** lives in the control, which acts with no window: a button or row draws it and hands it its gestures. A strip button's hint is the game's own first line over the mod's Set for all.
-- **Contexts**: before calling a setting's work done, check that the building ends as its site showed in every context that can touch the setting, and in their combinations: laws, techs, the sponsor, Robots-only workplaces (a Machine Dome, a sponsor without colonists), bonuses to capacity, workers or visitors, spires, and the map (surface, underground, asteroid). Find them by reading what the game's code for the setting reads and what changes it in or after `GameInit`; give each one that matters a smoke case, and name to the user any left unchecked.
+- **Contexts**: a setting is done once its building ends as its site showed under every law, game rule, tech, sponsor, bonus and map that can touch it, alone and combined: follow `docs/contexts.md`.
 - **Drawing**: run the game's own functions, getters and class methods on the View (ADR 0005); an `Init` or `GameInit` value out of reach is a `SETTINGS` `initial`. `WithTags(text, view)` fills a game text's tags from the View; its params are only for a tag the mod computes.
 - **Validation**: a game update renaming what a setting uses is expected, and `Validate` then disables that setting alone with one log line. So an entry names every method it calls on the building in `get`, `set`, `toggle`, `shows` or `needs`, and in `check` the game globals its builder reads for that class alone.
 - **Shared fields**: check a rule against the settings sharing its fields, and against a disabled setting's key a copied site still carries (the View returns it). Call a method only under the setting naming it.

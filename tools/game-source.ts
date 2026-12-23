@@ -4,6 +4,7 @@
 //
 //   import { body, file, isKind, params } from '../../../tools/game-source.ts';
 
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -49,6 +50,10 @@ export function body(path: string, name: string): string {
 
   return start < 0 ? '' : text.slice(start, text.indexOf('\nend', start));
 }
+
+/** A short hash pinning texts a mod or the bridge follows whole. */
+export const digest = (...texts: string[]) =>
+  createHash('sha256').update(texts.join('\n')).digest('hex').slice(0, 16);
 
 /** The game's panel classes (XDefs), each a generated file of its own: its path, by class. */
 export const xdefs = new Map<string, string>();

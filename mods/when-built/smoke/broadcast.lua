@@ -22,7 +22,8 @@
 --              only Robots work, that second shift is theirs, or without them the site stays off.
 --   an upgrade a Ctrl+click on a factory's Factory AI row queues it on both factories and not on an
 --              ElectronicsFactory site, with a hint that toggles and never starts construction; a
---              second one unqueues it on both.
+--              second one unqueues it on both; on an open panel, the row's rollover follows each
+--              click.
 --   a resource on two dev universal depot sites (dev/DevBridge), a Ctrl+click on Metals cycles it
 --              on both, the other's other resources staying; a Shift+click on Fuel, then the
 --              gamepad's X on Metals, set every resource of the clicked site alone; on a small
@@ -104,7 +105,17 @@ local function Expect(ok, text)
   end
 end
 
-local Get, Params = WhenBuilt.Get, WhenBuilt.Params
+local Params = WhenBuiltPanel.Params
+
+-- What the site stores for the setting key, or default.
+local function Get(site, key, default)
+  local value = WhenBuilt.Get(site, key)
+  if value == nil then
+    return default
+  end
+
+  return value
+end
 
 -- Clicks the site's control for the setting key, and its item where it has several, how as
 -- WhenBuiltPanel.Click takes it. Returns the control and its hint.
@@ -395,6 +406,20 @@ Expect(
   Get(f1, "queued_upgrades") == nil and Get(f2, "queued_upgrades") == nil,
   "a second Ctrl+click did not unqueue Factory AI on both factory sites"
 )
+
+local open = WhenBuiltPanel.Open(f1)
+local ai = WhenBuiltPanel.Control(open, "queued_upgrades", AI)
+
+for _, status in ipairs { "starts when the building is complete", "construction cost" } do
+  WhenBuiltPanel.Click(ai)
+  local text = WhenBuiltPanel.Plain(ai:GetRolloverText(), f1)
+
+  Expect(
+    text:find(status, 1, true),
+    "after a click, the Factory AI rollover does not say '" .. status .. "': " .. text
+  )
+end
+open:delete()
 
 local function Mode(site, res)
   local view = WhenBuilt.View(site)

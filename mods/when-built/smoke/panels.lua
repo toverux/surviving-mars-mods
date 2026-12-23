@@ -60,6 +60,7 @@ local ORDERS = {
   DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
     .. "allow_service_in_connected accept_colonists",
   DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
+  Elevator = "notify priority ui_working user_include_in_lrt UIWorkRadius",
   Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
   ForestationPlant = "notify priority ui_working harvest_type UIRange",
   MicroGHabitat = "notify traits_filter priority ui_working accept_colonists "
@@ -142,7 +143,7 @@ for id in sorted_pairs(BuildingTemplates) do
         failures[#failures + 1] = id .. ": Filter by Traits says " .. text
       end
       for accepts, text_id in pairs { [true] = 13568, [false] = 13571 } do
-        WhenBuilt.Params(site).accept_colonists = accepts
+        WhenBuiltPanel.Params(site).accept_colonists = accepts
         row:OnContextUpdate(site)
         if TGetID(row:GetRolloverText()) ~= text_id then
           failures[#failures + 1] = id .. ": Immigration does not show the Habitat's own rollover"
@@ -261,7 +262,7 @@ if bakery:GetCopyParams().priority ~= nil then
   failures[#failures + 1] = "Bakery: a copied site carries its construction priority"
 end
 
-WhenBuilt.Params(bakery).priority = 1
+WhenBuiltPanel.Params(bakery).priority = 1
 if bakery:GetCopyParams().priority ~= 1 then
   failures[#failures + 1] = "Bakery: a copied site drops its settings"
 end
@@ -329,7 +330,7 @@ end
 -- pad's Y is Triangle.
 for _, id in ipairs { "MachinePartsFactory", "DomeMicro" } do
   local site = PlaceConstructionSite(UICity, id, point(150000, 470000), 0)
-  WhenBuilt.Params(site).ui_working = false
+  WhenBuiltPanel.Params(site).ui_working = false
 
   local window = WhenBuiltPanel.Open(site)
   local control = WhenBuiltPanel.Control(window, "ui_working")
@@ -401,7 +402,7 @@ end
 do
   local site = PlaceConstructionSite(UICity, "StationSmall", point(150000, 470000), 0)
 
-  WhenBuilt.Params(site).transport_states = { Metals = "stockpile", Polymers = "disabled" }
+  WhenBuiltPanel.Params(site).transport_states = { Metals = "stockpile", Polymers = "disabled" }
 
   SetLastExpandedResourceGroup(false) -- The first group opens.
 
@@ -534,7 +535,7 @@ end
 if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
   for _, robots in ipairs { { true, true, true }, { true, false, false } } do
     local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(150000, 470000), 0)
-    local params = WhenBuilt.Params(site)
+    local params = WhenBuiltPanel.Params(site)
     params.robot_shifts, params.closed_shifts = robots, { false, false, false }
 
     local window = WhenBuiltPanel.Open(site)
@@ -553,62 +554,50 @@ if WhenBuilt.SETTINGS_BY_KEY.robot_shifts then
   end
 end
 
--- Under the law forbidding Heavy Workload, the row draws the value a site carries, and a click
--- turns it off but never on, as the game's ToggleOvertime.
-local workload = LawDefs.Policy_HeavyWorkload_Protection
-if workload then
-  local active = ActiveLaws.Policy_HeavyWorkload_Protection
-  for _, carried in ipairs { true, false } do
-    local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(150000, 470000), 0)
-    WhenBuilt.Params(site).overtime = carried
+-- Under the law forbidding Heavy Workload, the row draws it off whatever the site carries, as its
+-- building will be, and a click never turns it on, as the game's ToggleOvertime. A site carrying it
+-- keeps it for the law's repeal.
+for _, carried in ipairs { true, false } do
+  local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(150000, 470000), 0)
+  WhenBuiltPanel.Params(site).overtime = carried
 
-    ActiveLaws.Policy_HeavyWorkload_Protection = workload
-    local window
-    local ok, row, drawn = pcall(function()
-      window = WhenBuiltPanel.Open(site)
+  local problem = WhenBuiltPanel.Under("H", function()
+    local window = WhenBuiltPanel.Open(site)
+    local row = WhenBuiltPanel.Control(window, "overtime")
+    local drawn = row and row.idIcon:GetRow()
 
-      local row = WhenBuiltPanel.Control(window, "overtime")
-      local drawn = row and row.idIcon:GetRow()
-
-      if row then
-        row:OnActivate(site, false)
-      end
-      return row, drawn
-    end)
-    ActiveLaws.Policy_HeavyWorkload_Protection = active
-
-    local problem = not ok and tostring(row)
-      or not row and "is missing"
-      or drawn ~= (carried and 2 or 1) and "draws it wrong"
-      or WhenBuilt.View(site).overtime and "leaves it on after a click"
-
-    if problem then
-      failures[#failures + 1] = "MachinePartsFactory: under Policy_HeavyWorkload_Protection, with "
-        .. "Heavy Workload "
-        .. tostring(carried)
-        .. ", the row "
-        .. problem
+    if row then
+      WhenBuiltPanel.Click(row)
     end
+    window:delete()
 
-    if window then
-      window:delete()
-    end
-    DoneObject(site)
+    return not row and "is missing"
+      or drawn ~= 1 and "draws it on"
+      or WhenBuilt.View(site).overtime and "turns it on when clicked"
+  end)
+  problem = problem
+    or WhenBuilt.View(site).overtime ~= carried and "loses the site's value for the law's repeal"
+
+  if problem then
+    failures[#failures + 1] = "MachinePartsFactory: under its ban, with Heavy Workload "
+      .. tostring(carried)
+      .. ", the row "
+      .. problem
   end
+  DoneObject(site)
 end
 
 -- Under the law forbidding services in connected Domes, the service row looks forbidden and has no
 -- hints, as the game's, whatever the value set.
-local law = LawDefs.Policy_Services_DomeFocused
-if law then
-  local active = ActiveLaws.Policy_Services_DomeFocused
+local law = "Policy_Services_DomeFocused"
+if WhenBuiltPanel.Has(LawDefs[law], law) then
   for _, allowed in ipairs { true, false } do
     local site = PlaceConstructionSite(UICity, "DomeMicro", point(150000, 470000), 0)
-    WhenBuilt.Params(site).allow_service_in_connected = allowed
+    WhenBuiltPanel.Params(site).allow_service_in_connected = allowed
 
-    ActiveLaws.Policy_Services_DomeFocused = law
+    WhenBuiltPanel.SetLaw(law, true)
     local ok, window = pcall(WhenBuiltPanel.Open, site)
-    ActiveLaws.Policy_Services_DomeFocused = active
+    WhenBuiltPanel.SetLaw(law, false)
 
     local row = ok and WhenBuiltPanel.Control(window, "allow_service_in_connected")
 

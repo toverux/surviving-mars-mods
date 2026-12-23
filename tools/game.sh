@@ -129,18 +129,76 @@ save_game() {
   echo "save error: $err" >&2; return 1
 }
 
-# Runs mods/$SMOKE_MOD/smoke/<step>.lua in the game; a step that does not run (a Lua error, no
-# reply) prints its error and a FAIL line, which smoke's FAIL test catches. A step has 30 s to
-# reply, more than sm.ts gives, since a long one passes 10 s on a slow run.
+# Runs the Lua on stdin in the game as the step $1 of $SMOKE_MOD, with a longer limit than sm.ts's
+# own: a hidden window slows the game to a crawl, and a step can wait for many frames. One that does
+# not run (a Lua error, no reply) prints its error and a FAIL line, and ends the run where the game
+# answers nothing more. The call moving the bar is on the Lua's own first line, for its errors to
+# keep their line numbers.
+run_step() {
+  local label="${1//[\"\\]/}"
+
+  {
+    printf 'SmrPlay.Progress("%s: %s", %d, %d) ' "$SMOKE_MOD" "$label" "$STEPS_DONE" "$STEPS"
+    cat
+  } | SM_TIMEOUT_MS="${SM_TIMEOUT_MS:-180000}" bun "$HERE/sm.ts" - 2>&1 \
+    || {
+      echo "FAIL $1: no result"
+      still_there "$1"
+    }
+  STEPS_DONE=$((STEPS_DONE + 1))
+}
+
+# Ends the shell of smoke's steps, and so the run, where the game answers nothing for 60 s after $1,
+# a step or a wait, failed: each one left would wait its whole time for a reply.
+still_there() {
+  wait_bridge 60 >/dev/null 2>&1 && return
+  echo "FAIL $1: the game stopped answering (restart it: tools/game.sh restart)"
+  exit 1
+}
+
+# Runs mods/$SMOKE_MOD/smoke/$1.lua as a step.
 step() {
-  SM_TIMEOUT_MS="${SM_TIMEOUT_MS:-30000}" \
-    bun "$HERE/sm.ts" -f "$MODS/$SMOKE_MOD/smoke/$1.lua" 2>&1 || echo "FAIL $1: no result"
+  run_step "$1" < <(cat "$MODS/$SMOKE_MOD/smoke/$1.lua" || echo "error('no smoke/$1.lua')")
 }
 
 # The shared health step (dev/health.lua) on $SMOKE_MOD's namespace.
 health() {
-  { printf 'local ID = "%s"\n' "$(mod_field "$SMOKE_MOD" id)"; cat "$ROOT/dev/health.lua"; } \
-    | bun "$HERE/sm.ts" - 2>&1 || echo "FAIL health: no result"
+  run_step health < <(printf 'local ID = "%s"\n' "$(mod_field "$SMOKE_MOD" id)"
+    cat "$ROOT/dev/health.lua")
+}
+
+# What a mod's smoke/wide.sh calls for each step of its wide run: its label, then its Lua.
+plan() {
+  WIDE_LABELS+=("$1")
+  WIDE_LUA+=("$2")
+}
+
+# Fills WIDE_LABELS and WIDE_LUA with the wide run of $SMOKE_MOD, none where it has no smoke/wide.sh
+# or the command had no --wide.
+plan_wide() {
+  WIDE_LABELS=() WIDE_LUA=()
+  [ -n "$WIDE_SEED" ] && [ -e "$MODS/$SMOKE_MOD/smoke/wide.sh" ] || return 0
+  # shellcheck source=/dev/null # each mod's own plan
+  . "$MODS/$SMOKE_MOD/smoke/wide.sh"
+}
+
+# How many steps the smoke of $SMOKE_MOD runs: its sequence's, its wide run's, and the health step.
+count_steps() {
+  plan_wide
+  echo $(($(grep -c '^step ' "$MODS/$SMOKE_MOD/smoke/sequence.sh" || true) + ${#WIDE_LUA[@]} + 1))
+}
+
+# The smoke of $SMOKE_MOD, no step of it where its generated payload is not current.
+smoke_mod() {
+  local i
+
+  payload "$SMOKE_MOD" || return 0
+  # shellcheck source=/dev/null # each mod's own sequence
+  . "$MODS/$SMOKE_MOD/smoke/sequence.sh" || echo "FAIL sequence"
+
+  plan_wide
+  for i in "${!WIDE_LUA[@]}"; do run_step "${WIDE_LABELS[i]}" <<<"${WIDE_LUA[i]}"; done
+  health
 }
 
 # A mod's generated payload (mods/<mod>/art/payload.py): PASS when current, else one FAIL line,
@@ -157,24 +215,31 @@ payload() {
 
 # Smoke runs paused under the play harness (dev/play.lua): a popup or disaster cannot reach it.
 # Each mod's mods/<mod>/smoke/sequence.sh calls step and sleep, its steps and waits its own, then
-# the health step runs on its namespace; the mods run in folder-name order, each one's lines under
-# its name. A mod whose generated payload is not current runs no step.
+# with --wide its smoke/wide.sh plans more, and the health step runs on its namespace; the mods run
+# in folder-name order, each one's lines under its name as they come.
 smoke() {
-  local folders failed="" out
+  local folders failed="" gone="" lines
+  local -A starts
   folders="$(mods_for "${1:-}")"
+  lines="$(mktemp)"
+
+  STEPS=0
+  for SMOKE_MOD in $folders; do starts[$SMOKE_MOD]=$STEPS STEPS=$((STEPS + $(count_steps))); done
 
   bun "$HERE/sm.ts" -f "$ROOT/dev/play.lua" >/dev/null
   bun "$HERE/sm.ts" 'SmrPlay.Begin("pause") return true' >/dev/null
   for SMOKE_MOD in $folders; do
-    if out="$(payload "$SMOKE_MOD")"; then
-      # shellcheck source=/dev/null # each mod's own sequence
-      out+="${out:+$'\n'}$(. "$MODS/$SMOKE_MOD/smoke/sequence.sh")" || out+=$'\n'"FAIL sequence"
-      out+=$'\n'"$(health)"
-    fi
-    printf '== %s\n%s\n' "$SMOKE_MOD" "$out" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'
-    case "$out" in *FAIL*) failed+=" $SMOKE_MOD" ;; esac
+    STEPS_DONE=${starts[$SMOKE_MOD]}
+    echo "== $SMOKE_MOD"
+    smoke_mod \
+      | sed -u -e 's/^"//' -e 's/"$//' -e 's/\\$//' -e 's/\\"/"/g' | tee "$lines" || gone=1
+    [ -z "$gone" ] || echo "FAIL $SMOKE_MOD: its steps ended early, and the run with them" \
+      | tee -a "$lines"
+    ! grep -q FAIL "$lines" || failed+=" $SMOKE_MOD"
+    [ -z "$gone" ] || break
   done
-  bun "$HERE/sm.ts" 'SmrPlay.End() return true' >/dev/null || failed+=" play"
+  rm -f "$lines"
+  [ -n "$gone" ] || bun "$HERE/sm.ts" 'SmrPlay.End() return true' >/dev/null || failed+=" play"
 
   [ -z "$failed" ] && return
   echo "FAIL smoke:$failed"
@@ -183,9 +248,9 @@ smoke() {
 
 fixture() {
   bun "$HERE/sm.ts" -f "$ROOT/dev/fixture.lua" >/dev/null
-  local result
+  local result start=$SECONDS
 
-  for _ in $(seq 1 60); do
+  while ((SECONDS - start < 240)); do
     sleep 3
     result="$(bun "$HERE/sm.ts" 'return tostring(rawget(_G, "SmrFixture"))' \
       2>/dev/null || true)"
@@ -205,7 +270,7 @@ fixture() {
 # changes until it ends. Step names after the mod run only those steps, on the map as it stands.
 testmap() {
   need_mod "${1:-}"
-  local mod="$1" only="" step last=""
+  local mod="$1" only="" step last="" heard=$SECONDS
   shift
 
   [ -d "$MODS/$mod/testmap" ] || { echo "no test map: mods/$mod/testmap" >&2; return 1; }
@@ -213,12 +278,14 @@ testmap() {
   { echo "$only"; cat "$ROOT/dev/testmap/lib.lua" "$MODS/$mod"/testmap/*.lua \
     "$ROOT/dev/testmap/build.lua"; } | bun "$HERE/sm.ts" - >/dev/null
 
-  # A bridge call can go unanswered while the new game loads.
+  # A bridge call can go unanswered while the new game loads, for less than these 180 s.
   for _ in $(seq 1 300); do
+    ((SECONDS - heard < 180)) || break
     sleep 2
     step="$(timeout 15 bun "$HERE/sm.ts" 'return SmrMapBuild and SmrMapBuild.step' 2>/dev/null \
       | tail -1 || true)"
     step="${step#\"}"; step="${step%\"}"
+    [ -z "$step" ] || heard=$SECONDS
     [ -n "$step" ] && [ "$step" != "$last" ] && { echo "$step"; last="$step"; }
     case "$step" in done*) return 0 ;; failed*) return 1 ;; esac
   done
@@ -332,24 +399,34 @@ dismiss() {
     return n'
 }
 
-# Runs a Lua file that starts SmrPlay.Watch, then prints the watch's lines as the game logs
-# them, until its end line.
+# Runs a Lua file that starts SmrPlay.Watch, then prints the watch's lines as the game logs them,
+# until its end line, or "end gone" once 90 s pass with none, its "alive" ones included, which are
+# not printed.
 watch() {
   local file; file="$(newest_log)"
   local from; from=$(($(wc -l <"$file") + 1))
 
   bun "$HERE/sm.ts" -f "$1" >/dev/null || return 1
-  local line
+  local line heard=$SECONDS
   exec 3< <(tail -n "+$from" -F "$file" 2>/dev/null)
   TAILING=$! # Global: the trap runs after the function has returned.
-  trap 'kill "$TAILING" 2>/dev/null || true' EXIT INT TERM
+  trap 'kill "$TAILING" 2>/dev/null || true' EXIT
+  trap 'exit 130' INT TERM
 
-  while IFS= read -r line <&3; do
+  while ((SECONDS - heard < 90)); do
+    IFS= read -r -t 10 line <&3 || continue
+    [[ $line == "SMRPLAY "* ]] || continue
+    heard=$SECONDS line="${line#SMRPLAY }"
+
     case "$line" in
-      "SMRPLAY end"*) printf '%s\n' "${line#SMRPLAY }"; break ;;
-      "SMRPLAY "*) printf '%s\n' "${line#SMRPLAY }" ;;
+      alive*) ;;
+      end*) printf '%s\n' "$line"; return ;;
+      *) printf '%s\n' "$line" ;;
     esac
   done
+
+  echo "end gone"
+  return 1
 }
 
 # Prints the path of a shot of the game. With no crop ($2), the whole screen as a 1280x720 JPEG.
@@ -413,6 +490,24 @@ image.crop(area).save(out)
   echo "$dir/$name-crop.png"
 }
 
+# --wide, or --wide=<seed>, anywhere after the command: smoke and verify run each mod's wide run
+# too, its random clicks from the seed, by default a new one each time.
+WIDE_SEED="" ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    --wide) WIDE_SEED=$((RANDOM + 2)) ;;
+    --wide=*)
+      WIDE_SEED="${arg#*=}"
+      [[ $WIDE_SEED =~ ^[0-9]+$ ]] || {
+        echo "the seed of --wide= is a number: $arg" >&2
+        exit 2
+      }
+      ;;
+    *) ARGS+=("$arg") ;;
+  esac
+done
+set -- "${ARGS[@]}"
+
 case "${1:-}" in
   start) start ;;
   stop) stop ;;
@@ -432,7 +527,7 @@ case "${1:-}" in
   log) log "${2:-}" ;;
   shot) shot "${2:-}" "${3:-}" "${4:-}" ;;
   *)
-    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod]|watch file.lua|verify [mod]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel|x1,y1,x2,y2|<lua window>] [pad]" >&2
+    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod] [--wide[=seed]]|watch file.lua|verify [mod] [--wide[=seed]]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel|x1,y1,x2,y2|<lua window>] [pad]" >&2
     exit 2
     ;;
 esac

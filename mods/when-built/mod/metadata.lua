@@ -27,6 +27,7 @@ return PlaceObj('ModDef', {
 		"Code/Lib.lua",
 		"Code/Core.lua",
 		"Code/Controls.lua",
+		"Code/Shifts.lua",
 		"Code/TraitsFilter.lua",
 		"Code/Header.lua",
 		"Code/Rows.lua",

@@ -6,10 +6,11 @@ symptoms:
   - 'freight lines never join'
   - 'game crashes natively while force-completing every template'
   - 'the bridge stops replying for good after a placement'
+  - 'not enough memory'
   - 'HexGetCable or HexGetPipe finds nothing where a line was just placed'
   - 'Destroy() leaves no ruin and Rebuild() has nothing to act on'
 tags: [smoke, bridge, placement, fixture, freight]
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Buildings placed from the bridge fail, misbehave or crash
@@ -20,7 +21,7 @@ updated: 2026-12-22
 
 ## Root cause and fix
 
-- Buildings placed at y=760000 on the fixture map land off the object hex grid: freight lines there never join. `freight.lua` places its lines at y=300000.
+- Place inside the map (`GetMapSize()`): past its edge a building is off the object hex grid, and freight lines there never join. The fixture's is 614400 on a side, so the domes and hubs `gamepad.lua` and `filter.lua` place at y=760000 are outside it, which their panel checks do not mind.
 - A hex is `const.GridSpacing` map units (1,000, 10 m): a building goes N hexes from another at `N * const.GridSpacing` along x, the same distance along y spanning more hexes.
 - A site outside every drone controller's range shows "Outside Drone controller range": quick-build a `DroneHub` nearby.
 - Dome sites (`labels.ConstructionSiteWithHeightSurfaces`) and freight lines (`labels.FreightStationConstructionSite`) are absent from `labels.ConstructionSite`: keep the handle `PlaceConstructionSite` returns.
@@ -30,9 +31,9 @@ updated: 2026-12-22
 - A probe building freight lines can leave `FreightStationPart` objects with no parent, which break later placements (`FreightStation.lua:134`): delete them with `ResolveMap(UICity):MapGet("map", "FreightStationPart")`.
 - `site:Complete(true)` updates labels on the next tick, and `site:SetUIWorking` updates `auto_connect` after the call returns: act in one bridge call, read the result in the next.
 - A placed site joins `labels.ConstructionSite` by itself, at its GameInit, a tick after placement: a bridge call that places a site finds it in no label until the next call. One added by hand stays in the label once deleted, and the dead entry breaks later label loops (`HexAxialDistance` returns nil). A placed cable or pipe joins the hex grid (`HexGetCable`, `HexGetPipe`) the same way: place a switch or valve's site in the call after its line, as `mods/when-built/smoke/switch.lua` does.
-- A `StationSmall` completed on the spot where another stands freezes the game for good, even paused: no error in the log, no bridge reply, only a restart helps. Seen with When Built and Train Lights both unloaded but the test game's other mods loaded, so the game alone was not isolated. Place stations apart, and run `smoke/check.lua` twice before `smoke/place.lua` again: the second run deletes the copies the next round's would land on.
+- Buildings on the same hexes, a dome inside another, or one end of a track tunnel alone near other tracks can send the game's own code round for good, even paused, until its memory is full: the bridge never answers again and only a restart helps. The log says `not enough memory`, or nothing (a `StationSmall` completed where another stands, this repo's mods unloaded too). Give each building a place of its own, as `Groups` does in `mods/when-built/smoke/sweep.lua`, and run `smoke/check.lua` twice before `smoke/place.lua` again: the second run deletes the copies the next round's would land on.
 - `Destroy()` on a building that leaves no ruin (`use_demolished_state = false`, every mechanized depot) returns at once with no error (`Building:Destroy`): check the building's `destroyed` before testing a ruin or its `Rebuild()`.
 
 ## Prevention
 
-`mods/when-built/smoke/defaults.lua` holds the working pattern: it skips `instant_build` and places spires in the fixture dome.
+`mods/when-built/smoke/defaults.lua` holds the working pattern: it skips `instant_build` and places what needs a dome (`dome_required`) in the fixture's, the rest on a grid inside the map.
