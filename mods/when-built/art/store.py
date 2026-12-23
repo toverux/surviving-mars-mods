@@ -320,7 +320,8 @@ def section_icon(name):
     centre, and a few larger than the others: each is centred here, and one too large is reduced
     to the room the others take."""
   icon = recolour(Image.open(f'{SECTIONS}/{name}.png'))
-  icon = icon.crop(icon.getchannel('A').getbbox())
+  # Nearly transparent pixels reach the corner of these files: only what shows is measured.
+  icon = icon.crop(icon.getchannel('A').point(lambda v: 255 if v > 32 else 0).getbbox())
   k = max(1, icon.width / 62, icon.height / 50)
 
   canvas = Image.new('RGBA', (round(72 * k), round(62 * k)), (0, 0, 0, 0))
