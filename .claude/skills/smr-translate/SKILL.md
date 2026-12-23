@@ -32,7 +32,8 @@ The game's strings are one table per language, `ID,Text,Translation,...`: unpack
 
 ## 3. One translator per language
 
-One agent per language, default model, in parallel, the briefing in the prompt:
+One agent per language, default model, in parallel, the briefing in the prompt.
+With five owed strings or fewer per language, one agent takes every language, the briefing holding for each:
 
 - Where each string shows, read from the mod's code: an infopanel row's name, its rollover text, a hint line (`<left_click> Toggle`), a notification, a log line; how narrow a row name is.
 - The `<...>` tags, verbatim, and what each shows (step 4's rule).
@@ -49,7 +50,9 @@ Done when `bun tools/strings.ts --check <mod>` passes: it checks each translatio
 Every new translation is read again by a second model and argued to agreement.
 With the `codex` CLI installed (`codex --version` answers), the reviewer is Codex: [`codex-review.md`](codex-review.md) has the model probe, the commands and Codex's known turns; probe the model before dispatching.
 Without it, the reviewer is a fresh agent per language, briefed as in step 3.
-One moderator agent per language, in parallel, each with its own scratch directory: it judges each finding on the merits, applies what is right, disputes the rest with reasons, and resumes the same reviewer until no disagreement is open.
+With five owed strings or fewer per language, one reviewer and one moderator take every language.
+Otherwise, one moderator agent per language, in parallel, each with its own scratch directory.
+A moderator judges each finding on the merits, applies what is right, disputes the rest with reasons, and resumes the same reviewer until no disagreement is open.
 
 Done when each moderator reports no open disagreement and step 3's checks still pass.
 
