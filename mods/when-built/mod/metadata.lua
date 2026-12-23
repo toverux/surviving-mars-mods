@@ -18,9 +18,9 @@ return PlaceObj('ModDef', {
 		PlaceObj('ModScreenshot', { 'path', "Mod/WhenBuilt/Images/screenshot-4.jpg" }),
 	},
 	'version_major', 1,
-	'version_minor', 3,
-	'version', 9,
-	'last_changes', "Set a dome's traits filter on its construction site: the dome takes it once built, and copying or rebuilding the dome keeps it.\nCtrl+click a dome site's Filter by Traits row, or press Y on a gamepad, to set the filter on every dome site at once. Right-click the row, or press X, to clear one site's filter.\nSet each resource's storage mode on the construction site of a waste rock dumping site or a Delicacies Depot.",
+	'version_minor', 4,
+	'version', 10,
+	'last_changes', "- The When Built section now mimics the vanilla panel for a finished building: same buttons, same order, same titles.\n- Link a Drone Hub Extender from its construction site, even to a hub or extender that is still a construction site itself.\n- Set up a rocket or an asteroid lander before it lands: priority, refueling, service area, and the lander's Extended Cargo Module.\n- Configurable elevator resources: shared, sent up, sent down or refused.\n- Choose what a Forestation Plant, an Open Farm or a ranch harvests.\n- Set a trade pad's export, import and amount.\n- Set a Habitat's immigration and traits filter. Ctrl+click on either now sets every Dome and Habitat site.\n- Set a Robotics Hub's service area and a mechanized depot's shuttle access.\n- Set a power switch or a pipe valve to split its grid as soon as it is built.\n- Get notified when a landscaping or Blast Mining project completes, with Notify When Done on its panel.\n- Copy the construction site of a depot or a dumping site, which the game only allows once it is built.\n- Sites placed from a copied construction site keep its construction priority.\n- Crop choices on a farm's site now show their output, water use and growth time.\n- Fixed shifts and slots that could differ from what the site showed once built, because of a law, a bonus, the sponsor or the dome.\n- Fixed homes under a capacity bonus opening slots you had closed on their site.\n- Fixed a site with every shift closed showing as on, though it was built turned off.\n- Fixed an elevator's two ends not keeping their own Drone range.\n- Fixed Notify When Built doing nothing on an RC rover's site.\n- Fixed clicks on the notification never reaching some of the completed buildings when they are on several maps.",
 	'lua_revision', 413407,
 	'saved_with_revision', 413407,
 	'code', {
@@ -37,7 +37,7 @@ return PlaceObj('ModDef', {
 	},
 	'steam_id', "3856617054",
 	'pdx_id', 172286,
-	'pdx_version', "7",
+	'pdx_version', "8",
 	'loctables', {
 		{ filename = "Mod/WhenBuilt/Localization/Brazilian.csv", language = "Brazilian" },
 		{ filename = "Mod/WhenBuilt/Localization/French.csv", language = "French" },
