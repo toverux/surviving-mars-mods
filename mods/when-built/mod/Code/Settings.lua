@@ -73,6 +73,8 @@ local M = WhenBuilt
 M.ROCKET_ROWS = { "refuel_disabled", "UIWorkRadius", "queued_upgrades" }
 
 local function Settings()
+  local MissingGlobal, MissingMethod = M.MissingGlobal, M.MissingMethod
+
   local PRIORITIES, BIRTH_POLICIES = {}, {}
   for priority = 1, const.MaxBuildingPriority do
     PRIORITIES[priority] = priority
@@ -142,15 +144,6 @@ local function Settings()
     return type(value) == "number"
   end
 
-  -- A check's reason for the first of the class's methods a setting's code calls that is missing.
-  local function MissingMethod(class, ...)
-    for _, method in ipairs { ... } do
-      if type((g_Classes[class] or empty_table)[method]) ~= "function" then
-        return "no " .. class .. ":" .. method
-      end
-    end
-  end
-
   -- The check of a setting whose slots CloseShiftSlots (Shifts.lua) closes.
   local function MissingForSlots()
     return MissingMethod("Colonist", "SetWorkplace", "UpdateWorkplace")
@@ -170,15 +163,6 @@ local function Settings()
       end
 
       return true
-    end
-  end
-
-  -- A check's reason for the first of the game globals a setting's code reads that is missing.
-  local function MissingGlobal(names)
-    for _, name in ipairs(names) do
-      if rawget(_G, name) == nil then
-        return "no " .. name
-      end
     end
   end
 

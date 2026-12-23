@@ -77,18 +77,23 @@ local function DrawBar(section)
 end
 
 -- Adds the When Built section to window, its title on the bar, or on the section's own line where
--- a game update breaks the bar.
+-- a game update breaks the bar. A project's has no rollover, which speaks of a building.
 local function AddHeader(window, site)
   local section = InfopanelSection:new({
     Title = T(594802000003, "When Built"),
     Icon = M.IMAGES .. "when_built.png",
     ShowRightTitle = false,
-    RolloverTitle = T(594802000004, "When Built"),
-    RolloverText = T(
-      594802000005,
-      "Settings the building gets when construction completes. The site's own priority and on/off buttons affect construction only."
-    ),
   }, window, site)
+
+  if not M.IsProject(site) then
+    section:SetRolloverTitle(T(594802000004, "When Built"))
+    section:SetRolloverText(
+      T(
+        594802000005,
+        "Settings the building gets when construction completes. The site's own priority and on/off buttons affect construction only."
+      )
+    )
+  end
 
   M.Guard("header bar", DrawBar, section)
   return section
@@ -143,6 +148,11 @@ end
 
 -- The mod's own button, as the game's toggles: the bell on their green hex when on.
 local function NotifyButton(strip, site, view, class, setting)
+  local project = M.IsProject(site)
+  if project and not M.projects_notify then
+    return
+  end
+
   local control = CycleControl(site, setting, {
     hint = T(981073571813), -- <left_click> Toggle
     hint_gamepad = T(557369093639), -- <ButtonA> Toggle
@@ -155,9 +165,14 @@ local function NotifyButton(strip, site, view, class, setting)
     -- Kept as the button's own colour: InfopanelButton:Open, after the open-time update, sets the
     -- halo back to that one, or to blue.
     self:Setbutton_color(on and "green" or "blue")
-    self:SetRolloverTitle(T(594802000008, "Notify When Built"))
+    self:SetRolloverTitle(
+      project and T(594802000057, "Notify When Done") or T(594802000008, "Notify When Built")
+    )
     self:SetRolloverText(table.concat({
-      T(
+      project and T(
+        594802000058,
+        "Show a notification when the project completes. Click it to view the area."
+      ) or T(
         594802000009,
         "Show a notification when construction completes. Click it to view the building."
       ),

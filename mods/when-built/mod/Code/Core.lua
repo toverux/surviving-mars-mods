@@ -23,12 +23,11 @@ M.IMAGES = "Mod/" .. CurrentModId .. "/Images/"
 
 ---- Settings model -------------------------------------------------------------
 
--- Site classes whose Complete is none the mod hooks to apply a site's settings
--- (ConstructionSite.Complete and GridSwitchConstructionSite.Complete, Hooks.lua): their rows would
--- apply nothing. smoke/panels.lua fails on a site class with a Complete of its own that it has not
--- classified.
+-- Site classes whose Complete is none the mod hooks (ConstructionSite's,
+-- GridSwitchConstructionSite's and a project's, LandscapeConstructionSiteBase's, Hooks.lua): their
+-- rows would apply nothing. smoke/panels.lua fails on a site class with a Complete of its own that
+-- it has not classified.
 M.OWN_COMPLETE = {
-  "LandscapeConstructionSiteBase",
   "CableConstructionSite",
   "PipeConstructionSite",
   "PassageConstructionSite",
@@ -931,6 +930,24 @@ end
 
 ---- Validation -----------------------------------------------------------------
 
+-- A check's reason for the first of the class's methods the mod's code calls that is missing.
+function M.MissingMethod(class, ...)
+  for _, method in ipairs { ... } do
+    if type((g_Classes[class] or empty_table)[method]) ~= "function" then
+      return "no " .. class .. ":" .. method
+    end
+  end
+end
+
+-- A check's reason for the first of the game globals the mod's code reads that is missing.
+function M.MissingGlobal(names)
+  for _, name in ipairs(names) do
+    if rawget(_G, name) == nil then
+      return "no " .. name
+    end
+  end
+end
+
 -- Why the setting cannot work in this game, or nil: a class it names is gone, or a method it calls
 -- by name (get, set, toggle, shows, needs, answers), its button class, a site method it needs
 -- that the mod could not add, or what its check() reports. Lookups run on built
@@ -1033,6 +1050,8 @@ function M.Validate()
       end
     end
   end
+
+  M.ValidateProjects()
 
   M.Banner(string.format("%d settings, %d disabled", #M.SETTINGS, #M.disabled), skipped)
 end

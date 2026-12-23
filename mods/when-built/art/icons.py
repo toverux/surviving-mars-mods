@@ -1,6 +1,6 @@
 """The mod's own icons, drawn as SVG and rendered through inkscape.
 Usage: python3 mods/when-built/art/icons.py
-Writes mod/Images/{when_built,notification}.png and, 8x for the store images,
+Writes mod/Images/{when_built,notification,notification_project}.png and, 8x for the store images,
 work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's).
 strip.py draws the strip's bell from the shapes here."""
 
@@ -36,6 +36,19 @@ STYLES = {
 BELL = dict(prims=[('circle', 24, 6, 3), ('path', 'M18.5,39 A5.5,5.5 0 0 0 29.5,39 Z'),
           ('path', 'M24,7 C15.5,7 11.5,13.5 11.5,22 L11.5,29 L6,36.5 L42,36.5 L36.5,29 L36.5,22 C36.5,13.5 32.5,7 24,7 Z')])
 
+# The rising steps of the build menu's Landscaping icon, their left sides on one slope.
+def steps(*tops):
+  """tops: each step's height in the box, from the left."""
+  sides = [(1, 9.5), (12.5, 21.5), (24.5, 47)]  # Along the ground.
+  lean = .37
+
+  def step(left, right, top):
+    shift = (44 - top) * lean
+    far = right if right == 47 else right + shift
+    return ('path', f'M{left},44 L{left + shift:.1f},{top} H{far:.1f} L{right},44 Z')
+
+  return [dict(prims=[step(*side, top)]) for side, top in zip(sides, tops)]
+
 MOTIFS = {
   'sliders': [dict(prims=[('line', 'M6,10 H42', 6.5), ('line', 'M6,24 H42', 6.5),
               ('line', 'M6,38 H42', 6.5)]),
@@ -47,6 +60,9 @@ MOTIFS = {
                 ('line', 'M8,11 H44', 5.5),
                 ('path', 'M2,8 H9 V20 H2 Z')]),
           dict(prims=[('line', 'M24,30 L30,37 L43,21', 7)], paint='b')],
+  # The check nests on the low steps, its outline on theirs.
+  'steps-check': steps(29, 20, 8) + [dict(prims=[('line', 'M4,14.5 L11,21.5 L25,5.5', 7)],
+                                          paint='b')],
   # Two sheets, as the game's Copy button.
   'copy': [dict(prims=[('path', 'M21,13 H37 A4,4 0 0 1 41,17 V39 A4,4 0 0 1 37,43 H21 A4,4 0 0 1 17,39 V17 A4,4 0 0 1 21,13 Z')]),
        dict(prims=[('path', 'M11,5 H27 A4,4 0 0 1 31,9 V31 A4,4 0 0 1 27,35 H11 A4,4 0 0 1 7,31 V9 A4,4 0 0 1 11,5 Z')],
@@ -65,6 +81,7 @@ HEADER_SCALE = 1.275
 OUTPUTS = {  # File: motif, style, scale of the rendering.
   f'{IMAGES}/when_built.png': ('sliders', 'steel', HEADER_SCALE),
   f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
+  f'{IMAGES}/notification_project.png': ('steps-check', 'gold', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
   f'{HERE}/work/cuts/glyph-notify.png': ('bell-ringing', 'cream', 8),
   f'{HERE}/work/cuts/glyph-copy.png': ('copy', 'cream', 8),

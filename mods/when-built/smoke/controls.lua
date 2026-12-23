@@ -2,7 +2,8 @@
 -- first by sequence.sh: the global WhenBuiltPanel. The mod marks each window it adds for a setting
 -- with the setting's key (WhenBuiltSetting), and with which of the setting's controls it is where
 -- it has several (WhenBuiltItem: a resource or its group, an upgrade, a shift, a slot, the uplink's
--- "target" beside its Link button).
+-- "target" beside its Link button). Its MarkProject marks a landscaping or Blast Mining project for
+-- the steps that need one.
 
 local Panel = {}
 
@@ -134,6 +135,59 @@ function Panel.Click(win, how)
   terminal.IsKeyPressed = pressed
   if not ok then
     error(err, 0)
+  end
+end
+
+-- The points of the map in view a project of the tool may go: at the rocks for a Clear one, which
+-- completes by itself at once with nothing to clear, else on a grid.
+local function Spots(tool)
+  local spots = {}
+
+  if tool == "LandscapeClearWasteRock" then
+    CurrentMap:MapForEach("map", "WasteRockObstructor", function(rock)
+      spots[#spots + 1] = rock:GetPos():SetInvalidZ()
+    end)
+  else
+    for y = 240000, 520000, 40000 do
+      for x = 100000, 520000, 60000 do
+        spots[#spots + 1] = point(x, y)
+      end
+    end
+  end
+
+  return spots
+end
+
+-- Marks a project of the tool on the first ground of the map in view that takes it, away from the
+-- places taken, which it joins, as the game's own tool does: a landscaping site placed like a
+-- building raises errors of the game's own. Returns its site, or nil where no ground takes it.
+function Panel.MarkProject(tool, radius, taken)
+  local controller = GetConstructionController(BuildingTemplates[tool].construction_mode)
+
+  for _, pt in ipairs(Spots(tool)) do
+    local free = not table.findfirst(taken, function(_, place)
+      return pt:Dist2D(place) < 60000
+    end)
+
+    if free then
+      controller:Activate(tool)
+      controller.brush_radius = Max(controller.brush_radius_min, (radius or 15) * guim)
+      controller:UpdateCursor(pt)
+
+      local marked = controller:BeginStroke()
+      if marked and not controller.paint_stroke then
+        controller:UpdateCursor(pt + point(50000, 0)) -- A ramp's other end.
+      end
+      marked = marked and controller:EndStroke()
+
+      local landscape = CurrentMap.Landscapes[LandscapeMark]
+      controller:Deactivate(nil, not marked and "cancel" or nil)
+
+      if marked and landscape.site then
+        taken[#taken + 1] = pt
+        return landscape.site
+      end
+    end
   end
 end
 

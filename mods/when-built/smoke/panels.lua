@@ -12,6 +12,12 @@ local COVERED = {
   ConstructionGroupLeader = true,
   FreightStationConstructionGroup = true,
   TrainTrackConstructionGroupLeader = true,
+  -- The projects (projects.lua).
+  LandscapeConstructionSiteBase = true,
+  LandscapeConstructionSite = true,
+  ClearWasteRockConstructionSite = true,
+  TerrainPaintConstructionSite = true,
+  BlastMiningConstructionSite = true,
 }
 
 local failures, count, titled = {}, 0, 0

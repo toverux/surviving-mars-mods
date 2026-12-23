@@ -502,6 +502,19 @@ const tradeAmount = [
   'InfopanelSlider:new({ BindTo = "TradeAmount",',
 ].map(flat);
 
+// The projects: every landscaping tool's site, and Blast Mining's (mod/Code/Projects.lua).
+const LANDSCAPE_SITE = 'Lua/Landscape/LandscapeConstructionSiteBase.lua';
+const BLAST_MINING = 'DLC/alan/Code/BlastMining.lua';
+const NOTIFICATIONS = 'CommonLua/Libs/Notifications/Notifications.lua';
+const NOTIFICATION_UI = 'CommonLua/Libs/Notifications/NotificationUI.lua';
+const IN_GAME = 'Lua/UI/InGameInterface.lua';
+
+const ownCompletes = [...files.values()]
+  .flatMap(text => [...text.matchAll(/^function (\w+):Complete\(/gm)].map(match => match[1]!))
+  .filter(name => isKind(name, 'LandscapeConstructionSiteBase'))
+  .sort()
+  .join(' ');
+
 const pins: [boolean, string][] = [
   [
     blackMarket.every(text => tradePad.includes(text)),
@@ -722,6 +735,83 @@ const pins: [boolean, string][] = [
     "a switch or valve's site no longer turns the element it stands on into the switch " +
       '(GridSwitchConstructionSite:Complete): check its Complete hook, mod/Code/Hooks.lua, and ' +
       'SiteClass, mod/Code/Core.lua',
+  ],
+  [
+    body(LANDSCAPE_SITE, 'LandscapeConstructionSiteBase:Complete').includes('DoneObject(self)'),
+    'a completing project no longer removes its site (LandscapeConstructionSiteBase:Complete): ' +
+      'check its Complete hook, mod/Code/Hooks.lua, which notifies only once the site is gone',
+  ],
+  [
+    ownCompletes === 'BlastMiningConstructionSite LandscapeConstructionSiteBase',
+    `the project classes with a Complete of their own are ${ownCompletes}: check that each still ` +
+      'completes through LandscapeConstructionSiteBase.Complete, its hook, mod/Code/Hooks.lua',
+  ],
+  [
+    body(BLAST_MINING, 'BlastMiningConstructionSite:EndProject').includes(
+      'LandscapeConstructionSiteBase.Complete(self)',
+    ) &&
+      !body(BLAST_MINING, 'BlastMiningConstructionSite:Complete').includes(
+        'LandscapeConstructionSiteBase.Complete',
+      ),
+    'a Blast Mining project no longer ends through LandscapeConstructionSiteBase.Complete, or ' +
+      'calls it at a blast: check its hook, mod/Code/Hooks.lua',
+  ],
+  [
+    body(NOTIFICATIONS, 'AddObjectToNotification').includes(
+      'objects:insert(object, object_params)',
+    ) &&
+      !/IsValid|IsKindOf\(object/.test(body(NOTIFICATIONS, 'AddObjectToNotification')) &&
+      body(NOTIFICATION_UI, 'NotificationGetItemObj').includes(
+        'if item.obj then return item.obj end',
+      ),
+    'a notification no longer takes an entry that is no object, or tells entries apart by their ' +
+      'obj: check the project notification, mod/Code/Projects.lua',
+  ],
+  [
+    body(IN_GAME, 'ViewObjectMars').includes(
+      'if not IsValidPos(obj) and not IsValid(obj) then return end',
+    ),
+    'ViewObjectMars no longer takes a point: check ViewProject, mod/Code/Projects.lua',
+  ],
+  [
+    body('CommonLua/Core/map.lua', 'ChangeCurrentMapSlot').includes(
+      'if not map_slot or map_slot == GetCurrentMapSlot() then return end',
+    ),
+    'ChangeCurrentMapSlot no longer returns at once on the map in view: check ViewProject, ' +
+      'mod/Code/Projects.lua',
+  ],
+  [
+    body(NOTIFICATION_UI, 'XGameNotification:CycleItems').includes(
+      'local index = self.last_cycle_idx or 0',
+    ) &&
+      flat(body(NOTIFICATION_UI, 'OnMsg.CurrentMapChangeDone')).endsWith(
+        'RebuildNotifications()',
+      ) &&
+      /Msg\("CurrentMapChange",[^]*Msg\("CurrentMapChangeDone",/.test(
+        body('CommonLua/Core/map.lua', 'ChangeCurrentMapSlot'),
+      ),
+    'a notification no longer counts its clicks in last_cycle_idx, or a change of map no longer ' +
+      'draws it anew between its two messages: check cycles, mod/Code/Hooks.lua',
+  ],
+  [
+    body(NOTIFICATIONS, 'AddObjectToNotification').includes(
+      'Msg("AddNotificationObject", notification,',
+    ) &&
+      body('Lua/MarsNotifications.lua', 'CloseNotificationPopup').includes(
+        'if ctrl ~= except and ctrl.popup then',
+      ),
+    'a notification no longer tells of a new entry, or a click on the map no longer spares one ' +
+      'with no hover list: check OnMsg.AddNotificationObject, mod/Code/Hooks.lua',
+  ],
+  [
+    body('Lua/MarsNotifications.lua', 'XMarsNotification:SelectItem').includes(
+      'self.close_popup_on_leave = false',
+    ) &&
+      body('Lua/MarsNotifications.lua', 'XMarsNotification:ScheduleClosePopupCheck').includes(
+        'if not self.close_popup_on_leave then return end',
+      ),
+    'a click on a notification no longer holds its hover list open through close_popup_on_leave: ' +
+      'check cycles, mod/Code/Hooks.lua',
   ],
   [
     ['normal_priority', 'high_priority', 'urgent_priority'].every(icon =>

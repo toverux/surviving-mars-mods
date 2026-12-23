@@ -23,6 +23,10 @@
 --            failure and one log line.
 --   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
 --            place, with one failure and one log line.
+--   projects with the hook on a project's Complete or their notification gone, a project's section
+--            keeps its title over the note that features are off, with no button and one log line,
+--            its completion raising nothing, and a building's keeps Notify. A break in reading the
+--            project leaves it to complete, with one failure and one log line.
 --   empty    with every strip setting disabled, the section has no strip.
 --   uplink   the game's Uplink section class gone, or raising an error as it builds, costs an
 --            extender's site that section alone, its Link button and the other controls in place,
@@ -546,6 +550,61 @@ DoneObject(site)
 Expect(M.failures["header bar"] == 1, "bar: not recorded once")
 Expect(SmrPlay.Logged("header bar failed") == 1, "bar: not one log line")
 M.failures["header bar"] = nil
+
+-- projects
+local project = WhenBuiltPanel.MarkProject("LandscapeTerrace", nil, {})
+local plant = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+WhenBuiltPanel.Params(project).notify = true
+
+local function ProjectsOff(case, line)
+  local logged = SmrPlay.Logged(line)
+  M.Validate()
+  local shown, building = Shown(project), Shown(plant)
+
+  Expect(not shown.notify and not shown.strip, "projects: " .. case .. ", the button is there")
+  Expect(shown.note == 594802000042, "projects: " .. case .. ", no note that features are off")
+  Expect(building.notify and building.priority, "projects: " .. case .. ", a building lost its own")
+  Expect(#M.disabled == 1, "projects: " .. case .. ", disabled " .. #M.disabled .. " features")
+  Expect(
+    SmrPlay.Logged(line) == logged + 1,
+    "projects: " .. case .. ", " .. SmrPlay.Logged(line) - logged .. " log lines"
+  )
+end
+
+local hook = M.PROJECT_HOOK
+M.PROJECT_HOOK = nil
+M.hook_problems[1] = { what = "hook of projects", why = "injected" }
+ProjectsOff("no hook", "disabled hook of projects: injected")
+M.PROJECT_HOOK, M.hook_problems[1] = hook, nil
+
+local preset = NotificationPresets[M.PROJECT_NOTIFICATION]
+NotificationPresets[M.PROJECT_NOTIFICATION] = nil
+ProjectsOff("no preset", "disabled notification of projects: no notification preset")
+
+project:Complete(true)
+Expect(not IsValid(project), "projects: no preset, one did not complete")
+NotificationPresets[M.PROJECT_NOTIFICATION] = preset
+M.Validate()
+Expect(#M.disabled == 0, "projects: still disabled after restoring")
+Expect(not FindNotification(M.PROJECT_NOTIFICATION), "projects: no preset, one notified")
+Expect(not next(M.failures), "projects: recorded a failure")
+
+project = WhenBuiltPanel.MarkProject("LandscapeTerrace", nil, {})
+WhenBuiltPanel.Params(project).notify = true
+config.DisableErrorReporting = true
+local get = M.Get
+M.Get = function()
+  error("injected project")
+end
+project:Complete(true)
+M.Get = get
+config.DisableErrorReporting = reporting
+
+Expect(not IsValid(project), "projects: a break in reading one kept it from completing")
+Expect(#table.keys(M.failures) == 1, "projects: " .. #table.keys(M.failures) .. " failures")
+Expect(not FindNotification(M.PROJECT_NOTIFICATION), "projects: one it could not read notified")
+M.failures = {}
+DoneObject(plant)
 
 -- empty
 local shown = WithDisabled(function(setting)

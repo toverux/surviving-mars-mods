@@ -423,6 +423,40 @@ end, function(original, hook)
   end
 end)
 
+-- A project that asked for it notifies once this Complete has removed its site. Every project
+-- completes here: the landscaping tools' sites inherit this Complete, and Blast Mining, whose own
+-- only fires a blast, calls it by this class as the project ends. Canceling does not come here.
+-- The hook runs twice: on the site alone, answering what to list, then with that once it is gone.
+M.PROJECT_HOOK = M.Hook(
+  "LandscapeConstructionSiteBase",
+  "Complete",
+  "NotifyProject",
+  function(site, project)
+    local context = "project (" .. tostring(site.building_class) .. ")"
+    if project then
+      M.Guard(context, AddObjectToNotification, project, nil, M.PROJECT_NOTIFICATION)
+      return
+    end
+
+    local ok, read = M.Guard(context, M.ReadProject, site)
+
+    return ok and read or nil
+  end,
+  function(original, hook)
+    local function Completed(site, project, ...)
+      if project and not IsValid(site) then
+        hook(site, project)
+      end
+
+      return ...
+    end
+
+    return function(site, ...)
+      return Completed(site, hook(site), original(site, ...))
+    end
+  end
+)
+
 -- A hub or extender's site removed other than by completing (canceled, deleted) ends the wait of
 -- each built extender waiting on it, which stays unlinked.
 OnMsg.ConstructionSiteRemoved = M.Guarded("uplink gone", function(site)
@@ -629,6 +663,52 @@ OnMsg.SelectedObjChange = M.Guarded("rocket range", function(obj)
 
     ShowHexRange(obj, bind, { bind_func = bind, anchor = obj, sources = { obj }, style = "auto" })
   end
+end)
+
+-- A change of map draws the notifications anew, and a click on one then starts again at its first
+-- entry, never to reach those past it. The mod's own keep their place, whoever changed the map.
+-- They also stay held open, as a click leaves them: else the pointer leaving closes the hover list,
+-- which forgets the place (traced in ScheduleClosePopupCheck and DestroyRolloverPopup,
+-- MarsNotifications.lua).
+local cycles = {}
+
+-- Runs fn on the window of each of the mod's notifications on screen, and its preset's id.
+local function OnNotifications(fn)
+  for _, win in ipairs(GetGameNotificationsDlg() or empty_table) do
+    local notification = ResolvePropObj(win.context, "NotificationPreset")
+    local id = notification and notification.id
+
+    if id == M.NOTIFICATION or id == M.PROJECT_NOTIFICATION then
+      fn(win, id)
+    end
+  end
+end
+
+OnMsg.CurrentMapChange = M.Guarded("notification cycles", function()
+  OnNotifications(function(win, id)
+    cycles[id] = win.last_cycle_idx
+  end)
+end)
+
+OnMsg.CurrentMapChangeDone = M.Guarded("notification cycles", function()
+  OnNotifications(function(win, id)
+    if cycles[id] then
+      win.last_cycle_idx, win.close_popup_on_leave = cycles[id], false
+    end
+  end)
+  cycles = {}
+end)
+
+-- A new entry starts the round again, as in the game, where a click on the map forgets the place by
+-- closing the hover list: one kept across a change of map has no list to close, so that click
+-- spares it (traced in CloseNotificationPopup, MarsNotifications.lua).
+-- With no list open, DestroyRolloverPopup only forgets the place.
+OnMsg.AddNotificationObject = M.Guarded("notification cycles", function(notification)
+  OnNotifications(function(win, id)
+    if id == notification.id and not win.popup then
+      win:DestroyRolloverPopup()
+    end
+  end)
 end)
 
 -- Activate and RecreateCursorObj set the cursor's range from the template and draw it

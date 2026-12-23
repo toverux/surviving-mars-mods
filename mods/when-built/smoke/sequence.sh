@@ -43,6 +43,11 @@ sleep 2
 step rocket
 sleep 2
 step rocket
+step projects
+sleep 2
+step projects
+sleep 2
+step projects
 step panels
 step gamepad
 step broadcast
