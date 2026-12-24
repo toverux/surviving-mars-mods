@@ -12,7 +12,7 @@ Placement traps (map spots off the grid, templates that cannot be force-complete
 ## 1. Quiet
 
 `bun tools/sm.ts -f dev/play.lua` once per game session, then `SmrPlay.Begin()` before anything that runs game time.
-Popups and story events then take their first choice instead of pausing the game, no disaster starts, and time runs fast.
+Popups and story events then take their first choice instead of pausing the game, no disaster starts, Ctrl, Shift, and Alt read as up whatever the keyboard says, and time runs fast.
 `game.sh smoke` runs under the same harness, paused.
 
 ## 2. Scene
@@ -37,4 +37,4 @@ On a stall, watch again with the drones' `command`s in the line: all `GoHome`, n
 
 ## 5. Clear
 
-`SmrPlay.Clear()` deletes what the helpers placed, then `SmrPlay.End()` before any save: it restores the popups and disasters and pauses the game.
+`SmrPlay.Clear()` deletes what the helpers placed, then `SmrPlay.End()` closes every scene, and comes before any save: it restores the popups, the disasters, and the three keys, which stay dead for the player without it, and pauses the game.

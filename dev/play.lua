@@ -65,6 +65,22 @@ local function HoldActive(held)
   P.background = nil
 end
 
+local MODIFIERS = { [const.vkControl] = true, [const.vkShift] = true, [const.vkAlt] = true }
+
+-- Whether Ctrl, Shift, and Alt read as up whatever the keyboard says. The game reads them even
+-- with its window in the background, so one held for another window changes what a check's click
+-- does: a Ctrl+click goes round a notification's entries backwards. P.pressed is the game's own
+-- read while held.
+local function HoldModifiers(held)
+  local pressed = P.pressed or terminal.IsKeyPressed
+
+  terminal.IsKeyPressed = not held and pressed
+    or function(vk)
+      return not MODIFIERS[vk] and pressed(vk)
+    end
+  P.pressed = held and pressed or nil
+end
+
 local BAR_WIDTH, BAR_HEIGHT = 480, 8
 -- Steep, for no rock wall to stand between the camera and the ground of an underground.
 local VIEW_BACK, VIEW_UP = 60 * guim, 170 * guim
@@ -136,15 +152,16 @@ end
 -- Game time runs at speed (default 4, or "pause") with nothing to stop or disturb it: popups and
 -- story events take their first choice without pausing, as under the game's own tests
 -- (config.NoUserInteraction), no disaster starts (the NoDisasters game rule), the developer menu's
--- search box takes no focus, and the game keeps its own with its window in the background. End
--- undoes all four, and takes Progress's label away, before a save: a popup answered this way can
--- leave the game unable to save.
+-- search box takes no focus, the game keeps its own with its window in the background, and no key
+-- held on the keyboard modifies a click. End undoes all five, and takes Progress's label away,
+-- before a save: a popup answered this way can leave the game unable to save.
 function P.Begin(speed)
   table.change(config, "SmrPlay", { NoUserInteraction = true })
   Game.game_rules = Game.game_rules or {}
   table.change(Game.game_rules, "SmrPlay", { NoDisasters = true })
   SetSearchFocus(false)
   HoldActive(true)
+  HoldModifiers(true)
 
   SetGameSpeed(speed or 4)
 end
@@ -154,6 +171,7 @@ function P.End()
   table.restore(Game.game_rules, "SmrPlay", true)
   SetSearchFocus(true)
   HoldActive(false)
+  HoldModifiers(false)
   SetGameSpeed("pause")
   P.HideProgress()
 end

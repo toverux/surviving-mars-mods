@@ -223,16 +223,6 @@ local function ExpectApplied(filter, what)
   Expect(next(dome.traits_filter) == nil, what .. " reached the built Dome")
 end
 
--- IsMassUIModifierPressed reads Ctrl through terminal.IsKeyPressed: a keystroke elsewhere on the
--- machine can hold the real one.
-local pressed = terminal.IsKeyPressed
-terminal.IsKeyPressed = function(key)
-  if key == const.vkControl then
-    return false
-  end
-  return pressed(key)
-end
-
 local ok, err = pcall(function()
   -- dialog
   local window, button, immigration = Open(site)
@@ -614,7 +604,6 @@ local ok, err = pcall(function()
   CloseDialog("DomeTraits")
   window:delete()
 end)
-terminal.IsKeyPressed = pressed
 
 Expect(ok, "error: " .. tostring(err))
 CloseCommandCenter()
