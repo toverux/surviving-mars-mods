@@ -4,7 +4,8 @@
 -- this order, but for a rocket's rows (ROCKET_ROWS); the building takes the settings in this order.
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
 --   class     the buildings that have it (default: every one); except, the classes among them that
---             do not; when(view, class) narrows it.
+--             do not; unless, the name of a class member that is true on those that do not either;
+--             when(view, class) narrows it.
 --   strip     where the game shows it as a button of its panel's top strip: the panel class
 --             (Lua/XDef) creating that button, or several, each for its buildings; true for the
 --             mod's own button, which comes first.
@@ -61,6 +62,12 @@
 --             building itself (default: the View).
 --   write     write(params, view, resources, mode): records mode for each resource in params, the
 --             site's table, view being the site's View.
+--   row_title row_title(name, mode): the title of a resource's row, name being the resource's
+--             (default: name).
+--   row_hints row_hints(mode): its hint and its gamepad hint, whole, mode being the one a click
+--             sets (default: the game's).
+-- A compatibility entry (Compat.lua) marks each setting it adds:
+--   compat    true: taken out and added again each time the mods load.
 -- Validate (Core.lua) disables an entry whose names are gone from the game, so name every method an
 -- entry calls on the building in get, set, toggle, shows, or needs. The mod builds the table under
 -- Guard: a vanilla name it reads failing leaves the mod without settings, logged, rather than
@@ -72,15 +79,30 @@ local M = WhenBuilt
 -- all, in an order of its own. checks/order.ts pins it.
 M.ROCKET_ROWS = { "refuel_disabled", "UIWorkRadius", "queued_upgrades" }
 
+-- The check of a value giving resources a state, { [res] = state }, states listing those allowed.
+function M.ResourceStates(states)
+  return function(value)
+    if type(value) ~= "table" then
+      return false
+    end
+
+    for res, state in pairs(value) do
+      if type(res) ~= "string" or not table.find(states, state) then
+        return false
+      end
+    end
+
+    return true
+  end
+end
+
 local function Settings()
   local MissingGlobal, MissingMethod = M.MissingGlobal, M.MissingMethod
+  local ResourceStates = M.ResourceStates
 
-  local PRIORITIES, BIRTH_POLICIES = {}, {}
+  local PRIORITIES = {}
   for priority = 1, const.MaxBuildingPriority do
     PRIORITIES[priority] = priority
-  end
-  for policy = 0, BirthPolicy.MAX - 1 do
-    BIRTH_POLICIES[#BIRTH_POLICIES + 1] = policy
   end
 
   local SCHOOLS = { "SchoolBase", "SanatoriumBase" }
@@ -147,23 +169,6 @@ local function Settings()
   -- The check of a setting whose slots CloseShiftSlots (Shifts.lua) closes.
   local function MissingForSlots()
     return MissingMethod("Colonist", "SetWorkplace", "UpdateWorkplace")
-  end
-
-  -- The check of a value giving resources a state, { [res] = state }, states listing those allowed.
-  local function ResourceStates(states)
-    return function(value)
-      if type(value) ~= "table" then
-        return false
-      end
-
-      for res, state in pairs(value) do
-        if type(res) ~= "string" or not table.find(states, state) then
-          return false
-        end
-      end
-
-      return true
-    end
   end
 
   -- A check's reason for what the rows of a station and of an elevator read that is missing.
@@ -497,7 +502,8 @@ local function Settings()
       when = Shelters,
       broadcast = "DomeBuildings",
       broadcast_name = DOMES,
-      values = BIRTH_POLICIES,
+      -- Each with its look, in the order CycleBirthPolicy goes through them.
+      values = { BirthPolicy.Forbidden, BirthPolicy.Enabled, BirthPolicy.Limited },
       toggle = "CycleBirthPolicy",
       title = T(8728), -- Birth Control Policy
       looks = {
@@ -1137,6 +1143,9 @@ local function Settings()
       section = "sectionMultiResourceStorage",
       row = M.ResourceRows,
       broadcast = { class = "Station" },
+      -- A station replacing the setter has states of its own, which these would offer, copy and
+      -- apply wrongly: a compatibility entry may give it rows (Compat.lua).
+      unless = "WhenBuiltOwnTransportStates",
       when = function(view)
         return view.show_depot_details
       end,
@@ -1512,6 +1521,17 @@ local function Settings()
     },
   }
 end
+
+-- Marks each class with a SetAcceptResourceState of its own, for its subclasses to inherit the
+-- mark. Before the game builds its classes: it then copies every inherited method into each, and
+-- none tells its own.
+OnMsg.ClassesPreprocess = M.Guarded("own transport states", function(classdefs)
+  for name, def in pairs(classdefs) do
+    if name ~= "Station" and rawget(def, "SetAcceptResourceState") then
+      def.WhenBuiltOwnTransportStates = true
+    end
+  end
+end)
 
 local ok, settings = M.Guard("settings table", Settings)
 

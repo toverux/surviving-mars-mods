@@ -118,10 +118,15 @@ local function GuardedText(context, site, fn)
   end
 end
 
+local function Image(name)
+  return name:find("/", 1, true) and name or SECTIONS .. name
+end
+
 -- A row drawn like the policy rows of a Dome (sectionDome) or a Habitat (sectionMicroGHabitat):
 -- setting.looks[value] = { icon, back, title, color, text }, value being what setting.shows
--- returns, or the setting's value; setting.title and the look's text its rollover. A title or text
--- may be a function of the View and the class. Under setting.overridden, the row has no hints.
+-- returns, or the setting's value; setting.title and the look's text its rollover. An image is one
+-- of the game's sections, by its name, or any other by its path. A title or text may be a function
+-- of the View and the class. Under setting.overridden, the row has no hints.
 local function PolicyRow(window, site, view, class, setting)
   local control = CycleControl(site, setting, {
     hint = function(view)
@@ -138,8 +143,8 @@ local function PolicyRow(window, site, view, class, setting)
       end
 
       local look = setting.looks[value]
-      self:SetIcon(SECTIONS .. look[1])
-      self:SetIconBack(SECTIONS .. look[2])
+      self:SetIcon(Image(look[1]))
+      self:SetIconBack(Image(look[2]))
       self:SetTitle(Text(look[3], view, class))
       self:SetRolloverImageColor(look[4], true)
       self:SetRolloverTitle(Text(setting.title, view, class))
@@ -188,28 +193,30 @@ local function ResourceRow(window, site, view, setting, res)
     return depot[setting.mode](depot, res)
   end
 
-  -- A depot row never reads sectionStorageRow, which only the station setting's check names: a game
-  -- update renaming it leaves the depot rows drawing.
-  local function hints(view)
-    if view.storage_row_hint then
-      return view:GetStorageRowHints()
+  -- The mouse's hint, then the gamepad's. A depot row never reads sectionStorageRow, which only the
+  -- station setting's check names: a game update renaming it leaves the depot rows drawing.
+  local function Hints(view)
+    if setting.row_hints then
+      return setting.row_hints(NextValue(cycle, Mode(view), 1))
     end
-    return sectionStorageRow.RolloverHint, sectionStorageRow.RolloverHintGamepad
+
+    local hint, hint_gamepad
+    if view.storage_row_hint then
+      hint, hint_gamepad = view:GetStorageRowHints()
+    else
+      hint, hint_gamepad = sectionStorageRow.RolloverHint, sectionStorageRow.RolloverHintGamepad
+    end
+
+    return WithTags(hint, view), WithTags(hint_gamepad, view)
   end
 
   local control = NewControl(site, setting, {
     item = res,
     all = view.storage_row_hint,
     own_hints = true,
-    hint = function(view)
-      local hint = hints(view)
-
-      return WithTags(hint, view)
-    end,
+    hint = Hints,
     hint_gamepad = function(view)
-      local _, hint = hints(view)
-
-      return WithTags(hint, view)
+      return select(2, Hints(view))
     end,
     change = function(step, broadcast, all)
       local view = View(site)
@@ -229,14 +236,14 @@ local function ResourceRow(window, site, view, setting, res)
   return AddRow(window, control, {
     title_align = "left",
     update = function(self, view)
-      local depot = Depot(view)
-      local style = Mode(view) == setting.modes[#setting.modes] and "InfopanelResourceNoAccept"
+      local depot, mode = Depot(view), Mode(view)
+      local style = mode == setting.modes[#setting.modes] and "InfopanelResourceNoAccept"
         or "InfopanelResourceAccept"
 
       self:SetIcon(depot:GetResAcceptIcon(res))
       self:SetIconBack(SECTIONS .. "ip_sections_base.png")
       self.idSectionTitle:SetTextStyle(style)
-      self:SetTitle(name)
+      self:SetTitle(setting.row_title and setting.row_title(name, mode) or name)
       self:SetRolloverTitle(name)
       self:SetRolloverText(depot:ResourceRolloverText(res))
     end,
@@ -1180,8 +1187,8 @@ local function QueuedRollover(view, tier, id)
   }
 end
 
--- Whether an upgrade comes with its building, as Red Horizon's Agridome installs its own: it costs
--- nothing and stays on, so the player has no say in it.
+-- Whether an upgrade comes with its building, which installs it itself: it costs nothing and stays
+-- on, so the player has no say in it.
 local function ComesInstalled(upgrade)
   return not upgrade.can_disable
     and upgrade.upgrade_time == 0
@@ -1197,7 +1204,13 @@ local function UpgradeRows(window, site, view, class, setting)
   for tier, upgrade in ipairs(view.upgrades or empty_table) do
     local id = upgrade.id
 
-    if UIColony:IsUpgradeUnlocked(id) and not ComesInstalled(upgrade) then
+    -- One the building will have without being asked, as every one of its kind shares it, is left
+    -- out too.
+    local offered = UIColony:IsUpgradeUnlocked(id)
+      and not ComesInstalled(upgrade)
+      and not view:HasUpgrade(id)
+
+    if offered then
       local control = NewControl(site, setting, {
         item = id,
         hint = T(981073571813), -- <left_click> Toggle

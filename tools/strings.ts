@@ -96,6 +96,10 @@ function codeStrings(mod: Mod): { strings: Map<string, string>; errors: string[]
   return { strings, errors };
 }
 
+// The file of a mod holding what other mods need (mods/when-built/mod/Code/Compat.lua): a T there
+// with its English is another mod's string, under that mod's id.
+const COMPAT = 'Compat.lua';
+
 // The game string ids the mod's code uses, each with its first use (file:line).
 function codeGameIds(mod: Mod): Map<string, string> {
   const ids = new Map<string, string>();
@@ -104,10 +108,11 @@ function codeGameIds(mod: Mod): Map<string, string> {
   for (const name of readdirSync(code).filter(name => name.endsWith('.lua')).sort()) {
     const source = readFileSync(join(code, name), 'utf8');
 
-    for (const match of source.matchAll(/\bT\s*[({]\s*(?:--[^\n]*\n\s*)*(\d+)/g)) {
+    for (const match of source.matchAll(/\bT\s*[({]\s*(?:--[^\n]*\n\s*)*(\d+)(\s*,\s*")?/g)) {
       const id = match[1]!;
+      const foreign = name === COMPAT && match[2] !== undefined;
 
-      if (!id.startsWith(ID_PREFIX) && !ids.has(id)) {
+      if (!id.startsWith(ID_PREFIX) && !foreign && !ids.has(id)) {
         ids.set(id, `${name}:${source.slice(0, match.index).split('\n').length}`);
       }
     }

@@ -1,0 +1,19 @@
+The mods When Built is tested beside, which `tools/game.sh mods on when-built` turns on: a Steam
+Workshop id, then its title. docs/compatibility.md says what each covers.
+
+3798642533 Red Horizon: Content Pack
+3816492950 Super buildings
+3701412820 Tyrrant - Alpha Pack v2
+3849695820 Better Depots
+3604577970 MEGA Dumping Site
+3816401225 Helium-3 & Hydrogen
+3606339358 WW Rehabilitation Center
+3606348656 WW Technical School
+3607718089 WW Outpost Barrack
+3603913068 Unlock All Domes
+3759699532 Mega Dome 2
+3766517140 Shuttle Hub 2.0
+3801970071 Automated Food Farm
+3812566530 Auto Pod Recycling Pad
+3767806696 Nurseries Limit Births
+3813142702 Relaunched Fix Pack: Opt-In Modules

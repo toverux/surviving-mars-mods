@@ -61,7 +61,7 @@ local function AddSections(window, site)
     InfopanelText:new({
       Text = T {
         594802000042,
-        "Features off: <count>. This game version changed what they use. The game log lists them.",
+        "Features off: <count>. An update changed what they use. The game log lists them.",
         count = #M.disabled,
       },
     }, InfopanelSection.__content(section, site), site)

@@ -12,7 +12,7 @@ ID,Text,Translation,VoiceActor,Context
 594802000009,Show a notification when construction completes. Click it to view the building.,İnşaat tamamlandığında bildirim göster. Binayı görmek için bildirime tıkla.,,
 594802000056,Traits set:<right><em><count></em>,Belirlenen bireysel özellik:<right><em><count></em>,,
 594802000011,Priority When Built,İnşa sonrası öncelik,,
-594802000042,Features off: <count>. This game version changed what they use. The game log lists them.,Devre dışı kalan özellik sayısı: <count>. Bu oyun sürümünde dayandıkları işlevler değişti. Oyun günlüğü bunları listeler.,,
+594802000042,Features off: <count>. An update changed what they use. The game log lists them.,Devre dışı kalan özellik sayısı: <count>. Dayandıkları kod bir güncellemeyle değişti. Oyun günlüğü bunları listeler.,,
 594802000059,Project Complete,Proje tamamlandı,,
 594802000014,<left_click> Change,<left_click> Değiştir,,
 594802000015,<left_click> Select next storage mode <right_click> Select previous storage mode,<left_click> Sonraki depolama modunu seç <right_click> Önceki depolama modunu seç,,

@@ -33,6 +33,7 @@ return PlaceObj('ModDef', {
 		"Code/Header.lua",
 		"Code/Rows.lua",
 		"Code/Settings.lua",
+		"Code/Compat.lua",
 		"Code/Hooks.lua",
 	},
 	'steam_id', "3856617054",

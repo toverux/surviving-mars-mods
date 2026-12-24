@@ -51,11 +51,19 @@ local function LabelsOf(bld)
   return labels
 end
 
-local function Checked(class)
-  local settings = {}
+-- By building of the mods beside When Built (smoke/mods.txt), the settings it changes by itself as
+-- it starts with no row to show them: the difference reaches no one.
+local UNSHOWN = {
+  SMROptInTrainHub6 = {
+    UIWorkRadius = true,
+  },
+}
+
+local function Checked(id, class)
+  local settings, unshown = {}, UNSHOWN[id] or empty_table
 
   for _, setting in ipairs(M.SETTINGS) do
-    if Panel.Compared(setting) and M.Has(class, setting) then
+    if Panel.Compared(setting) and M.Has(class, setting) and not unshown[setting.key] then
       settings[#settings + 1] = setting
     end
   end
@@ -116,7 +124,7 @@ if not pending then
     local site, class = sites[i], Panel.TemplateClass(id)
     local view = M.View(site)
     local expected = {}
-    for _, setting in ipairs(Checked(class)) do
+    for _, setting in ipairs(Checked(id, class)) do
       expected[setting.key] = Copy(view[setting.key])
     end
     for _, field in ipairs(Panel.FIELDS) do
@@ -125,7 +133,7 @@ if not pending then
 
     local answers = {}
 
-    for _, setting in ipairs(Checked(class)) do
+    for _, setting in ipairs(Checked(id, class)) do
       if setting.answers and M.Matches(setting, view, class) then
         for _, res in ipairs(setting.resources(view, class)) do
           for getter in sorted_pairs(setting.answers) do

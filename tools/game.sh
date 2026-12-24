@@ -348,21 +348,34 @@ link() {
   return $status
 }
 
+# The lines of a list the game's Lua chunk $1 answers, as sm.ts prints it: one quoted string.
+bridge_lines() { bun "$HERE/sm.ts" "$1" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'; }
+
+# The enabled store copies of the repo's mods, one "<provider> <provider id> <mod id>" per line.
+store_copies() {
+  local folder ids=""
+
+  for folder in $(mod_folders); do ids+="[\"$(mod_field "$folder" id)\"] = true, "; done
+  bridge_lines "local ids, t = { $ids }, {} for _, e in ipairs(g_ModManager.active_playset.subscribed_mods) do if e.is_enabled and e.provider ~= 'local' and ids[e.id] then t[#t + 1] = e.provider .. ' ' .. e.provider_id .. ' ' .. e.id end end return table.concat(t, '\\n')"
+}
+
 # FAIL lines for each link of `link` that is missing or points elsewhere, and for a store copy of
 # a mod of the repo the running game's playset enables, which loads beside the link's payload.
 check_links() {
-  local folder id ids="" copies status=0
+  local folder id copies status=0
 
   for folder in $(mod_folders); do
     id="$(mod_field "$folder" id)"
-    ids+="[\"$id\"] = true, "
     [ "$(readlink "$APPDATA/Mods/$id" || true)" = "$MODS/$folder/mod" ] \
       || { echo "FAIL link: Mods/$id is not mods/$folder/mod (run: tools/game.sh link)"; status=1; }
   done
-  copies="$(bun "$HERE/sm.ts" "local ids, t = { $ids }, {} for _, e in ipairs(g_ModManager.active_playset.subscribed_mods) do if e.is_enabled and e.provider ~= 'local' and ids[e.id] then t[#t + 1] = e.id .. ' (' .. e.provider .. ' ' .. e.provider_id .. ')' end end return table.concat(t, ', ')")" \
-    || { echo "FAIL link: the game's playset could not be read"; status=1; copies='""'; }
-  [ "$copies" = '""' ] \
-    || { echo "FAIL link: store copy enabled in the game, disable it: $copies"; status=1; }
+  copies="$(store_copies)" \
+    || { echo "FAIL link: the game's playset could not be read"; status=1; copies=""; }
+  [ -z "$copies" ] || {
+    echo "FAIL link: store copy enabled in the game, disable it:" \
+      "$(sed -E 's/^(.*) (.*)$/\2 (\1)/' <<<"$copies" | paste -sd , | sed 's/,/, /g')"
+    status=1
+  }
   [ "$(readlink "$APPDATA/Mods/DevBridge" || true)" = "$BRIDGE" ] \
     || {
       echo "FAIL link: Mods/DevBridge is not dev/DevBridge (run: tools/game.sh link)"
@@ -370,6 +383,120 @@ check_links() {
     }
   [ $status = 0 ] && echo "PASS links"
   return $status
+}
+
+# Other mods on for a test, on top of the player's own set, and that set back afterwards. The game
+# holds the set (its playset), so its file here is the only copy of what the player had: it is
+# written before any change, never over one still waiting, and stays until the set is back. A
+# crashed run is thus undone by `mods off`, which then keeps it as $PLAYSET.last: a sync of the
+# Paradox account landing later can still change the set.
+PLAYSET="$APPDATA/SmrPlayset.txt"
+
+# The playset's enabled mods, one "<provider> <provider id>" per line.
+enabled_mods() {
+  bridge_lines 'local t = {} for _, e in ipairs(g_ModManager.active_playset.subscribed_mods) do if e.is_enabled then t[#t + 1] = e.provider .. " " .. e.provider_id end end return table.concat(t, "\n")'
+}
+
+playset_is() { [ "$(enabled_mods | sort)" = "$1" ]; }
+
+playset_saved() {
+  [ "$(bun "$HERE/sm.ts" 'return not IsValidThread(SaveAccountStorageThread)')" = true ]
+}
+
+# Waits until the Paradox account's sync is over: it starts with the engine, ends well after the
+# bridge answers, and can change the set. Fails at once where no game answers.
+playset_settled() {
+  bun "$HERE/sm.ts" 'return true' >/dev/null || return 1
+  retry 60 playset_synced || { echo "the game's mods did not sync" >&2; return 1; }
+}
+
+# mod_data_synced holds the sync's thread, then true before its last part, which changes the set:
+# the thread is kept in SmrSync, to see it end.
+playset_synced() {
+  [ "$(bun "$HERE/sm.ts" '
+    local synced = g_ModManager:GetProviderManager("paradox").mod_data_synced
+
+    if synced ~= true then rawset(_G, "SmrSync", synced) end
+    return synced == true and not IsValidThread(rawget(_G, "SmrSync"))')" = true ]
+}
+
+# Runs a command each second until it succeeds, up to $1 times.
+retry() {
+  local tries="$1"; shift
+  for _ in $(seq 1 "$tries"); do "$@" && return; sleep 1; done
+  return 1
+}
+
+# Enables exactly the mods on stdin (enabled_mods' lines) and restarts the game, which loads them.
+# Fails, changing nothing, where one is not subscribed. SetActivePlayset saves the set and reloads
+# nothing; AsyncApplyPlayset would ask to restart first.
+enable_mods() {
+  local input line wanted="" reply
+
+  input="$(sort)"
+  while read -r line; do [ -z "$line" ] || wanted+="[\"$line\"] = true, "; done <<<"$input"
+  reply="$(bun "$HERE/sm.ts" "
+    local wanted, set, missing = { $wanted }, g_ModManager.active_playset, {}
+    local found = {}
+
+    for _, e in ipairs(set.subscribed_mods) do
+      found[e.provider .. ' ' .. e.provider_id] = true
+    end
+    for mod in sorted_pairs(wanted) do
+      if not found[mod] then missing[#missing + 1] = mod end
+    end
+    if #missing > 0 then return 'not subscribed: ' .. table.concat(missing, ', ') end
+
+    for _, e in ipairs(set.subscribed_mods) do
+      local on = wanted[e.provider .. ' ' .. e.provider_id] or false
+      if (e.is_enabled or false) ~= on then set:SetEntryEnabled(e, on) end
+    end
+    g_ModManager:SetActivePlayset(set:Clone())
+    return 'set'")" || return 1
+  [ "$reply" = '"set"' ] || { echo "${reply//\"/}" >&2; return 1; }
+
+  # The save is queued for a second later, and for after the engine's start in a game just up.
+  retry 60 playset_saved || { echo "the game did not save the set" >&2; return 1; }
+  stop; start
+  wait_bridge || { echo "the game did not come back up" >&2; return 1; }
+
+  playset_settled || return 1
+  playset_is "$input" || { echo "the game did not keep the set" >&2; return 1; }
+}
+
+# The mods $1's tests also run beside, mods/$1/smoke/mods.txt: a Steam Workshop id, then its title,
+# one per line.
+test_mods() { sed -nE 's/^([0-9]+) .*/steam \1/p' "$MODS/$1/smoke/mods.txt"; }
+
+mods() {
+  case "${1:-}" in
+    on)
+      need_mod "${2:-}"
+      [ -e "$MODS/$2/smoke/mods.txt" ] \
+        || { echo "no test mods: mods/$2/smoke/mods.txt" >&2; return 1; }
+      [ -e "$PLAYSET" ] && {
+        echo "test mods are on already, the player's set waiting in $PLAYSET:" \
+          "tools/game.sh mods off" >&2
+        return 1
+      }
+      playset_settled || return 1
+      enabled_mods >"$PLAYSET.new"
+      mv "$PLAYSET.new" "$PLAYSET"
+      # Without the store copies, on which verify fails: each loads beside its link.
+      { grep -vxFf <(store_copies | cut -d ' ' -f 1,2) "$PLAYSET"; test_mods "$2"; } \
+        | sort -u | enable_mods \
+        || { echo "undo it: tools/game.sh mods off" >&2; return 1; }
+      echo "test mods of $2 on, $(wc -l <"$PLAYSET") of the player's kept for:" \
+        "tools/game.sh mods off"
+      ;;
+    off)
+      [ -e "$PLAYSET" ] || { echo "no player's set waiting: nothing to undo"; return; }
+      playset_settled && enable_mods <"$PLAYSET" || return 1
+      mv "$PLAYSET" "$PLAYSET.last"
+      echo "the player's set is back, a copy kept in $PLAYSET.last"
+      ;;
+    *) echo "usage: $0 mods on <mod>|off" >&2; return 2 ;;
+  esac
 }
 
 verify() {
@@ -522,12 +649,13 @@ case "${1:-}" in
   watch) watch "$2" ;;
   verify) verify "${2:-}" ;;
   link) link "${2:-}" "${3:-}" ;;
+  mods) mods "${2:-}" "${3:-}" ;;
   errors) mod_errors ;;
   dismiss) dismiss ;;
   log) log "${2:-}" ;;
   shot) shot "${2:-}" "${3:-}" "${4:-}" ;;
   *)
-    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod] [--wide[=seed]]|watch file.lua|verify [mod] [--wide[=seed]]|link [mod [payload]]|errors|dismiss|log [pattern]|shot [name] [panel|x1,y1,x2,y2|<lua window>] [pad]" >&2
+    echo "usage: $0 start|stop|restart|wait [s]|load [save]|save [name]|reload <mod>|fixture|testmap <mod> [step...]|smoke [mod] [--wide[=seed]]|watch file.lua|verify [mod] [--wide[=seed]]|link [mod [payload]]|mods on <mod>|mods off|errors|dismiss|log [pattern]|shot [name] [panel|x1,y1,x2,y2|<lua window>] [pad]" >&2
     exit 2
     ;;
 esac

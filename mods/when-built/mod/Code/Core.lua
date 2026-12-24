@@ -264,10 +264,12 @@ end
 
 local Is = IsKindOfClasses -- A class name or a list of them.
 
--- Whether obj (a building or its class) is of the setting's classes and not of its except ones.
+-- Whether obj (a building or its class) is of the setting's classes and not of its except ones,
+-- nor marked with its unless.
 local function Has(obj, setting)
   return (not setting.class or Is(obj, setting.class))
     and not (setting.except and Is(obj, setting.except))
+    and not (setting.unless and obj[setting.unless])
 end
 
 -- Whether setting is one a building of class has, view being its site's View.
@@ -306,12 +308,38 @@ local CLASS_LABELS = {
   ResourceProducer = "ResourceProducer",
   ShiftsBuilding = "ShiftsBuilding",
   SolarPanelBuilding = "SolarPanelBuilding",
+  Station = "Station",
   TerraformingBuilding = "TerraformingBuildingBase",
   TrainingBuilding = "TrainingBuilding",
   WaterReclamationSpires = "WaterReclamationSpire",
   Workforce = "Workforce",
   Workplace = "Workplace",
 }
+
+-- The Dome a building outside every Dome joins as it is built, by its class: fn(site) answering the
+-- Dome and the labels of it the building joins, or nil. None of the game's does; a compatibility
+-- entry fills this (Compat.lua).
+M.JOINED_DOMES = {}
+
+-- The Dome whose modifiers reach a site's building, and the labels of it the building joins: nil
+-- for all of its own, as in the Dome it stands in.
+local function DomeOf(site, class)
+  if IsValid(site.parent_dome) then
+    return site.parent_dome
+  end
+
+  for name, joined in pairs(M.JOINED_DOMES) do
+    if IsKindOf(class, name) then
+      local ok, dome, labels = M.Guard("dome of " .. class.class, joined, site)
+
+      if ok and IsValid(dome) then
+        return dome, labels
+      end
+    end
+  end
+
+  return site.parent_dome
+end
 
 -- The labels the building will join (Building:AddToCityLabels, and its class's own), recorded
 -- instead of joined, each once, as a modifier reaches a building once however many times it joins.
@@ -370,15 +398,16 @@ end
 
 -- A modifiable property's value with the label modifiers (techs, laws, upgrades) the building will
 -- get, kept to the property's bounds as Modifiable:UpdateModifier keeps it.
-local function Modified(site, labels, view, key, value)
-  local containers = { UIColony, site.city }
-  if IsValid(site.parent_dome) then
-    containers[#containers + 1] = site.parent_dome
+-- dome_labels: those of the building's Dome it joins, where they are not labels.
+local function Modified(labels, dome_labels, view, key, value)
+  local containers = { UIColony, view.city }
+  if IsValid(view.parent_dome) then
+    containers[#containers + 1] = view.parent_dome
   end
 
   local modifiers, found = {}, false
   for _, container in ipairs(containers) do
-    for _, label in ipairs(labels) do
+    for _, label in ipairs(container == view.parent_dome and dome_labels or labels) do
       for _, modifier in pairs((container.label_modifiers or empty_table)[label] or empty_table) do
         modifiers[#modifiers + 1] = modifier
         found = found or modifier.prop == key
@@ -462,11 +491,12 @@ local function View(site)
   end
 
   local params = Stored(site) or empty_table
+  local dome, dome_labels = DomeOf(site, class)
 
   local labels
   local function Modify(view, value, key)
     labels = labels or Labels(view, class)
-    return Modified(site, labels, view, key, value)
+    return Modified(labels, dome_labels, view, key, value)
   end
 
   local function Lookup(view, key)
@@ -515,7 +545,7 @@ local function View(site)
       city = site.city,
       player = site.player,
       class = class.class,
-      parent_dome = site.parent_dome,
+      parent_dome = dome,
       ResolveValue = ResolveValue,
       -- The building's reads the modifiers applied to it, which the View has none of.
       ModifyValue = Modify,
@@ -1017,11 +1047,14 @@ local function Broken(setting)
 end
 
 -- Splits M.ALL into the working M.SETTINGS and M.disabled, logs the load banner. Runs once the game
--- has built its classes and building templates: at ModsReloaded on startup, at once on a code
--- reload (Hooks.lua).
+-- has built its classes and building templates, and every mod has loaded: at ModsReloaded on
+-- startup, at once on a code reload (Hooks.lua).
 function M.Validate()
   M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER, M.SETTLED_BY = {}, {}, {}, {}
   M.disabled = table.icopy(M.hook_problems)
+
+  -- First, as an entry can add a setting.
+  M.Guard("compatibility", M.ApplyCompat)
 
   local skipped = {}
   for _, setting in ipairs(M.ALL or empty_table) do

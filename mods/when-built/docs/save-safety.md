@@ -18,6 +18,10 @@ Sites placed unbuilt, at positions the check finds them by, each with what the s
 - A release with the Refuel setting (`refuel_disabled`): `place.lua` has no case for the rockets, whose site completes into a placer. Place the lander and rover sites of `smoke/rocket.lua`'s first run, with its settings.
 - A release before the `Smr` rename names the dev depot `WhenBuiltDevDepot`: place `SmrDevDepot`.
 
+From a release with `Compat.lua`, also this, with the Fix Pack of `smoke/mods.txt` loaded in both games:
+
+- **Depot**: a surface Elevator Depot site (`SMROptInElevatorDepotDev`) with `WhenBuiltElevatorDepotRows` set to `{ Metals = "disabled", Concrete = "to_surface" }`. It completes with both (`SMRElevatorDepot.State`).
+
 From a release with projects, also these, marked by `WhenBuiltPanel.MarkProject` (`smoke/controls.lua`):
 
 - **Pending**: a Flatten project on the surface and a Clear one underground, Notify on, completed right before the save: Project Complete, which lasts a minute of real time, counts two.
@@ -43,6 +47,7 @@ From a release with the uplink setting, also these, under the play harness, arou
 ## Without the mod
 
 - Every site completes, the ruin's `Rebuild()` site too, each building holding only what the game copies itself (`ApplyCopyParams`).
+- The Elevator Depot completes with every resource on Import, the pack's default.
 - The building of a case with `counted_slots` closes the slots as stored.
 - Every switch completes connected.
 - The lander's site completes into a rocket with the game's defaults: the game copies onto the placer alone.

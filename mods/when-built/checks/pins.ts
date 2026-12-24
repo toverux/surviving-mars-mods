@@ -1501,6 +1501,16 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
       'active_shift, mod/Code/Settings.lua',
   },
   {
+    what: "a Dome's birth policies, or the order a click goes through them",
+    texts: [
+      file('Lua/Buildings/Community.lua').match(/^BirthPolicy = \{[^]*?^\}/m)?.[0] ?? '',
+      body('Lua/Buildings/Community.lua', 'Community:CycleBirthPolicy'),
+      body('Lua/Buildings/Community.lua', 'Community:CyclePolicy'),
+    ],
+    hash: '90f38f710ebca65a',
+    check: "birth_policy's values and looks, mod/Code/Settings.lua",
+  },
+  {
     what: "what an elevator's two ends share, its resource states, or their copy",
     texts: [
       ...[...file(elevator).matchAll(/^function ElevatorBase:(Set\w+|Toggle\w+)\(/gm)].map(

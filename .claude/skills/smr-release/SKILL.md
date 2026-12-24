@@ -33,6 +33,7 @@ tools/game.sh verify <mod> --wide
 ```
 
 It must pass whole.
+Where the mod has a `mods/<mod>/smoke/mods.txt`, it must also pass beside those mods: the run its `docs/compatibility.md` gives, "The run beside them", to the bar set there.
 A language table `mise check` finds stale or untranslated goes to `/smr-translate <mod>`, which only the user can run: ask for it, and resume here once it is done.
 
 ## 3. Choose the version

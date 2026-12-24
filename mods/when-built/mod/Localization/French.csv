@@ -12,7 +12,7 @@ ID,Text,Translation,VoiceActor,Context
 594802000009,Show a notification when construction completes. Click it to view the building.,Afficher une notification à la fin de la construction. Cliquez dessus pour voir le bâtiment.,,
 594802000056,Traits set:<right><em><count></em>,Traits définis :<right><em><count></em>,,
 594802000011,Priority When Built,Priorité après construction,,
-594802000042,Features off: <count>. This game version changed what they use. The game log lists them.,Fonctionnalités désactivées : <count>. Cette version du jeu a modifié ce qu’elles utilisent. Le journal du jeu les répertorie.,,
+594802000042,Features off: <count>. An update changed what they use. The game log lists them.,Fonctionnalités désactivées : <count>. Une mise à jour a modifié ce qu’elles utilisent. Le journal du jeu les répertorie.,,
 594802000059,Project Complete,Projet terminé,,
 594802000014,<left_click> Change,<left_click> Modifier,,
 594802000015,<left_click> Select next storage mode <right_click> Select previous storage mode,<left_click> Passer au mode de stockage suivant <right_click> Revenir au mode précédent,,

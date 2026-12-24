@@ -8,6 +8,7 @@ return {
 	PlaceObj('ModItemCode', { 'name', "Header", 'CodeFileName', "Code/Header.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Rows", 'CodeFileName', "Code/Rows.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Settings", 'CodeFileName', "Code/Settings.lua" }),
+	PlaceObj('ModItemCode', { 'name', "Compat", 'CodeFileName', "Code/Compat.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Hooks", 'CodeFileName', "Code/Hooks.lua" }),
 	PlaceObj('ModItemLocTable', { 'language', "Brazilian", 'filename', "Mod/WhenBuilt/Localization/Brazilian.csv" }),
 	PlaceObj('ModItemLocTable', { 'language', "French", 'filename', "Mod/WhenBuilt/Localization/French.csv" }),
