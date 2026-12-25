@@ -98,7 +98,12 @@ local function Order(window)
 end
 
 for id in sorted_pairs(BuildingTemplates) do
-  local ok, site = pcall(PlaceConstructionSite, UICity, id, point(150000, 470000), 0)
+  -- A template with no class, such as the nameless one a mod can add, raises once its site is on the
+  -- map, and the site left behind breaks the game's construction cursor for the steps after.
+  local ok, site = false, nil
+  if WhenBuiltPanel.TemplateClass(id) then
+    ok, site = pcall(PlaceConstructionSite, UICity, id, point(150000, 470000), 0)
+  end
   if ok and IsValid(site) then
     count = count + 1
 
