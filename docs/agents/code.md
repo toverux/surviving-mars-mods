@@ -9,6 +9,7 @@ The rules for every mod's Lua and for the shared library in `lib/`.
 - Check a rule against what else moves its value: laws (`ActiveLaws`, and a `LawDef` `OnStart`, which reaches built buildings, never sites) and a DLC overriding the method or adding a state (alan's Robots shifts). Give each interaction a case in the mod's `smoke/`, one for a fallback path also checking the condition that sends it there; pin a copied rule in the mod's `checks/`, reading the game's source through `tools/game-source.ts`.
 - A building template with `Obsolete = true` never reaches `BuildingTemplates`, so no player builds it (the Fungi and Meat storages): check the flag before counting a class's templates.
 - Run mod code the game calls under `M.Guard`, and return the game's own result from every hook; a hook answering in the game's place (When Built's range preview) falls back to it.
+- An engine (C) function given a deleted object, or a table standing in for one, logs `HGE::l_…: Expected luaGameObject` and returns a junk value instead of raising: no `Guard` catches it, and the game can flag the mod. Test `IsValid` first. A hook placed before a game method also runs before that method's own checks: `ConstructionSite:Complete` can be called on a site already gone.
 - Never use `CurrentModPath`: it breaks on Steam and Paradox installs.
 - At hh:00 `NewMinute` fires before `NewHour` sets `UIColony.hour`: read the time from the handler's arguments, not `GetTimeOfDay()`.
 - `table.is_subset` compares keys, never values: compare two maps with `table.equal_values`.
