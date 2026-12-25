@@ -47,6 +47,9 @@
 --             building's).
 --   follow    follow(site, value): what else on the site changes once a CycleControl sets the
 --             value, as the building's setter changes it.
+--   pose      pose(body, view, class): moves body, an object drawing the building, as the setting
+--             moves the finished building's model (Pose.lua), leaving a model that lacks what it
+--             moves as it is.
 --   needs     other methods of the building its functions call, or the game calls on the site in
 --             the building's place, checked like get/set/toggle/shows.
 --   answers   { [getter] = fn(view, res) }: the building's per-resource getters, which read
@@ -780,6 +783,9 @@ local function Settings()
         bld.UIRange = value
         bld:OnPostChangeRange()
       end,
+      pose = function(body, view, class)
+        M.PoseBall(body, view.UIRange, class)
+      end,
     },
     -- Apart from UIWorkRadius: without the DLC, its missing class would disable drone hubs' too.
     {
@@ -797,7 +803,10 @@ local function Settings()
       strip = "customStirlingGenerator",
       button = M.ToggleButton,
       toggle = "ToggleOpenedState",
-      needs = { "GetUIOpenStatus" },
+      pose = function(body, view)
+        M.PoseState(body, view:IsOpened() and "idleOpened" or "idle")
+      end,
+      needs = { "GetUIOpenStatus", "IsOpened" },
       game_button = { class = "customStirlingGenerator" },
     },
     {
@@ -1518,6 +1527,9 @@ local function Settings()
       strip = "ipSwitch",
       button = M.SwitchButton,
       toggle = "Switch",
+      pose = function(body, view)
+        M.PoseState(body, view.switched_state and view.off_state or view.on_state)
+      end,
     },
   }
 end

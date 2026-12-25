@@ -14,13 +14,14 @@ Bare paths in this file start from `mods/when-built/`.
 - **Strip**: the hex buttons at the top of a building's panel; its **sections** are listed under it. The mod's **header** has a strip of its own.
 - **View**: the read-only stand-in for the future building every panel value is read through: site settings, then template, then class, with modifiers.
 - **Settle**: turn what the player stored into what the building will have, once laws, bonuses and the place had their say (ADR 0006). The View answers settled, `Stored` as stored.
+- **Pose**: how a model stands to show a setting (an open Stirling Generator, a scrubber's ball at its range's height). A site's follows its settings at once; the finished building starts from the game's pose and plays the game's own animation.
 - **Broadcast**: Ctrl+click, setting a value on every site of the same building.
 
 ## Structure
 
 Every file of `mod/Code/`, `smoke/` and `checks/` opens with a header saying what it holds.
 
-- `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Shifts.lua` (work shifts: settling, clicks, what the built building gets back), `Projects.lua` (what a project is, its notification), `Controls.lua`, `Header.lua` (strip buttons), `Rows.lua` (sections), `TraitsFilter.lua`, `Compat.lua` (what one other mod needs, an entry each), `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
+- `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Shifts.lua` (work shifts: settling, clicks, what the built building gets back), `Projects.lua` (what a project is, its notification), `Controls.lua`, `Pose.lua` (the model of a site and of the construction cursor), `Header.lua` (strip buttons), `Rows.lua` (sections), `TraitsFilter.lua`, `Compat.lua` (what one other mod needs, an entry each), `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
 - `smoke/`: every step finds controls through `WhenBuiltPanel` (`controls.lua`). A setting's case goes in `place.lua`, its place on the panel in `ORDERS` (`panels.lua`), an error path in `faults.lua`, a project's in `projects.lua`; `defaults.lua` covers every untouched site by itself but a placer's, which is `rocket.lua`'s. `contexts.lua`, `laws.lua`, `sweep.lua` and `wide.sh` (with `wide.lua`) compare sites with their buildings under laws, bonuses and the like (`docs/contexts.md`). `compat.lua` holds a case per entry of `Compat.lua`, skipped while its mod is off; `mods.txt` lists the mods `tools/game.sh mods on when-built` turns on for it.
 - `checks/`: `buttons.txt` lists the game button actions left out, with the reason, and `laws.txt` what each law, game rule, sponsor and commander does to a setting. To see `laws.ts`, `order.ts` or `pins.ts` fail, edit the rule in a copy of `ModTools/Src` under a fake `HOME`; for `strip.ts`, a pack of edited sprites in its `Packs/`.
 
@@ -34,6 +35,7 @@ A setting shows as the finished building's panel shows it: the game's place, for
 Before adding or moving one, shoot the built panel beside the site's and compare the whole block.
 
 - **New setting**: a `SETTINGS` entry with its `strip` and `button` (`Header.lua`), its `section` and `row` (`Rows.lua`), or both where the game shows both, and its smoke case. A strip button `ToggleButton` cannot draw gets its own builder, on `AddButton`.
+- **Model**: a setting that changes the finished building's model has a `pose`, compared with the building's in `smoke/pose.lua`. Under pause only a state set with no cross-fade and an offset set with no duration show.
 - **Behaviour** lives in the control, which acts with no window: a button or row draws it and hands it its gestures. A strip button's hint is the game's own first line over the mod's Set for all.
 - **Contexts**: a setting is done once its building ends as its site showed under every law, game rule, tech, sponsor, bonus and map that can touch it, alone and combined: follow `docs/contexts.md`.
 - **Drawing**: run the game's own functions, getters and class methods on the View (ADR 0005); an `Init` or `GameInit` value out of reach is a `SETTINGS` `initial`. `WithTags(text, view)` fills a game text's tags from the View; its params are only for a tag the mod computes.
@@ -48,6 +50,7 @@ Before adding or moving one, shoot the built panel beside the site's and compare
 The mod writes `site.copy_params` keys, and on a built extender `uplink_handle`, the handle of the target site it waits on (`LinkUplink`, `Core.lua`), cleared once the wait ends.
 A pending Project Complete notification holds the plain entries of `ReadProject` (`Projects.lua`): their names and shapes are save keys too.
 The link mode also leaves the game's `interaction_mode` field on an extender's site.
+A site's model keeps its pose in a save; without the mod it stays so until the site completes, into a building with the game's own.
 `/smr-save-safety when-built` runs the stage, the check and the without-the-mod condition of `docs/save-safety.md`.
 
 ## After a game update

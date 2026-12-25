@@ -43,6 +43,11 @@ sleep 2
 step rocket
 sleep 2
 step rocket
+step pose
+sleep 2
+step pose
+sleep 5
+step pose
 step projects
 sleep 2
 step projects

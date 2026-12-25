@@ -14,6 +14,8 @@
 --            the pack's gone, the site has no row at all, with one log line naming the mod.
 --   barrack  WW Outpost Barrack: a bonus of the nearest Dome shows on the site as on the building,
 --            one on a label of the Dome it does not join on neither, and no farther Dome counts.
+--            Its construction cursor, no placed object, is not asked for its nearest Dome: the
+--            game's distance to it is an engine error in the log.
 -- Any entry disabled fails the step.
 
 local M = WhenBuilt
@@ -315,6 +317,18 @@ local function Barrack()
       )
     end
   end
+
+  local controller = GetConstructionController("construction")
+  local joined, asked = M.JOINED_DOMES.DomeLessResidence, 0
+
+  M.JOINED_DOMES.DomeLessResidence = function(...)
+    asked = asked + 1
+    return joined(...)
+  end
+  controller:Activate("BT_OutdomeBarrack", {})
+  controller:Deactivate()
+  M.JOINED_DOMES.DomeLessResidence = joined
+  Expect(asked == 0, "barrack: its cursor is asked for its nearest Dome")
 
   SetAll(true)
   local ok, shown, built = pcall(function()

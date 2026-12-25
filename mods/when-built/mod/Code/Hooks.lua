@@ -572,6 +572,14 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
   end
 end)
 
+-- After the one above, which gives the site the settings it is posed by.
+OnMsg.ConstructionSitePlaced = M.PoseSite
+
+-- The sites of a save made without the mod, or by a release that did not pose them.
+OnMsg.LoadGame = M.Guarded("pose loaded sites", function()
+  AllMapsForEach(true, "ConstructionSite", M.PoseSite)
+end)
+
 -- Selecting a built extender draws arrows up its uplink chain (DroneHubExtender.lua's
 -- OnMsg.SelectionChange), whose walk stops at an extender waiting on a site; selecting an extender
 -- or its site draws them up the chain by the game's walk through built links, waits and site
@@ -712,7 +720,8 @@ OnMsg.AddNotificationObject = M.Guarded("notification cycles", function(notifica
 end)
 
 -- Activate and RecreateCursorObj set the cursor's range from the template and draw it
--- (Construction.lua); this runs after both and redraws it.
+-- (Construction.lua); this runs after both and redraws it. They also make its model, which is then
+-- posed as the site's will be.
 local function CursorRange(controller)
   local params, cursor = controller.copy_params, controller.cursor_obj
   local range = params and StoredRange(function(key)
@@ -725,14 +734,13 @@ local function CursorRange(controller)
   end
 end
 
+local function DressCursor(controller)
+  M.Guard("cursor range", CursorRange, controller)
+  M.Guard("cursor pose", M.PoseCursor, controller)
+end
+
 for _, method in ipairs { "Activate", "RecreateCursorObj" } do
-  M.Hook(
-    "ConstructionController",
-    method,
-    "CursorRange" .. method,
-    M.Guarded("cursor range", CursorRange),
-    M.After
-  )
+  M.Hook("ConstructionController", method, "CursorRange" .. method, DressCursor, M.After)
 end
 
 -- The site's stand-in methods are new on sites; the mod leaves alone one the game or another mod

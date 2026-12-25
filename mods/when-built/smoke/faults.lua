@@ -38,6 +38,10 @@
 --            keeps its colonist slots closed.
 --   failing  a setting raising an error is one failure and one log line, and the game's own result
 --            comes back whole (GetCopyParams).
+--   pose     a pose raising an error, or the lookup of the game's ghost, leaves the site's model as
+--            it was and the setting set, each time a failure, with one log line; a model without
+--            the state or the ball is left as it is, with no failure, and so is a site already
+--            gone.
 --   tag      a View getter raising an error in a text's tag leaves that tag empty, not the site's
 --            value, and the rest of the text whole, with one failure and one log line.
 --   ctrl     the game's Ctrl test failing: a button's click still sets the clicked site, with one
@@ -775,6 +779,58 @@ Expect(
 Expect(M.failures[context] == 1, "failing: not recorded once")
 Expect(SmrPlay.Logged(context .. " failed") > 0, "failing: no log line")
 M.failures[context] = nil
+
+-- pose
+local opened = table.find_value(M.ALL, "key", "opened")
+local pose = opened.pose
+opened.pose = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+
+local posed = PlaceConstructionSite(UICity, "StirlingGenerator", point(100000, 470000), 0)
+M.Set(posed, "opened", true)
+
+opened.pose = pose
+config.DisableErrorReporting = reporting
+
+context = "pose opened (StirlingGenerator)"
+Expect(posed:GetStateText() == "idle", "pose: the model moved")
+Expect(M.View(posed).opened == true, "pose: the setting is not set")
+Expect(M.failures[context] == 2, "pose: not recorded as the site was placed and set")
+Expect(SmrPlay.Logged(context .. " failed") == 1, "pose: not one log line")
+M.failures[context] = nil
+
+local proxy = GetConstructionProxy
+GetConstructionProxy = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+
+-- Its site is set open, which the model does not show yet.
+local set, problem = pcall(M.Set, posed, "priority", 3)
+
+GetConstructionProxy = proxy
+config.DisableErrorReporting = reporting
+
+context = "pose site"
+Expect(set, "pose: the failing lookup reached the click: " .. tostring(problem))
+Expect(M.Get(posed, "priority") == 3, "pose: the failing lookup cost the setting")
+Expect(posed:GetStateText() == "idle", "pose: the failing lookup moved the model")
+Expect(M.failures[context] == 1, "pose: the failing lookup is not recorded")
+Expect(SmrPlay.Logged(context .. " failed") == 1, "pose: the failing lookup is not one log line")
+M.failures[context] = nil
+
+M.PoseSite(posed)
+M.PoseState(posed, "working") -- A state of other models, for which the game shows idle.
+Expect(posed:GetStateText() == "idleOpened", "pose: a model without the state moved")
+
+posed:ChangeEntity("TriboelectricScrubberSphere") -- Neither the state nor the ball's spots.
+M.PoseSite(posed)
+M.PoseBall(posed, 8, TriboelectricScrubber)
+Expect(not next(M.failures), "pose: a model without the state or the ball recorded a failure")
+DoneObject(posed)
+M.PoseSite(posed) -- An engine error in the log otherwise, which fails verify.
 
 -- tag
 local priority = rawget(factory, "GetUIPriority")

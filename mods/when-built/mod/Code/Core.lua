@@ -132,7 +132,7 @@ end
 -- Changes the site's settings by edit(params), run on the table of each site that shares them, or,
 -- under own, on this site's alone. Each is a copy, made on every call: in a save by an earlier
 -- release, the sites one Copy placed hold the same table, and writing it in place would change them
--- all.
+-- all. A site's model follows its settings, whichever changed.
 local function Edit(site, edit, own)
   for _, holder in ipairs(own and { site } or Holders(site)) do
     -- Workplace and universal depot ApplyCopyParams iterate these without a nil check.
@@ -141,6 +141,7 @@ local function Edit(site, edit, own)
 
     edit(params)
     holder.copy_params = params
+    M.PoseSite(holder)
   end
 
   -- A new freight station's other lines become its parts, which keep their defaults as when placed
@@ -329,7 +330,8 @@ local function DomeOf(site, class)
   end
 
   for name, joined in pairs(M.JOINED_DOMES) do
-    if IsKindOf(class, name) then
+    -- The cursor's stand-in (Pose.lua) is no placed object: it has no Dome near it.
+    if IsKindOf(class, name) and IsValid(site) then
       local ok, dome, labels = M.Guard("dome of " .. class.class, joined, site)
 
       if ok and IsValid(dome) then

@@ -7,7 +7,8 @@
 --      one's own in both states, its hint the game's first line over the mod's Set for all. A
 --      Ctrl+click reaches every site of the same building and none of the other one, a plain click
 --      the clicked site alone. Completes the sites: one split and notifying, one set back to
---      connected, one split by the Ctrl+click.
+--      connected, one split by the Ctrl+click. Each site's model, and the game's ghost over it,
+--      stands as a built one in its state (Pose.lua).
 --   4  each switch holds what its site did, its line's ends on two grids where it is split, and the
 --      notification names the one that asked for it.
 
@@ -241,6 +242,14 @@ if state.run == 3 then
     Click(sites.connected.site)
     Expect(not Splits(id, "connected"), id .. ": a click did not set a site back")
     Expect(Splits(id, "split") and Splits(id, "reached"), id .. ": a click reached other sites")
+
+    for name, split in pairs { split = true, connected = false } do
+      local posed, want = sites[name].site, split and switch.off_state or switch.on_state
+      for _, body in ipairs { posed, (GetConstructionProxy(posed)) } do
+        local pose = body:GetStateText()
+        Expect(pose == want, id .. ": the " .. name .. " site's model is " .. pose)
+      end
+    end
 
     WhenBuiltPanel.Params(site).notify = true
   end

@@ -1511,6 +1511,20 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
     check: "birth_policy's values and looks, mod/Code/Settings.lua",
   },
   {
+    what: "how a setting moves its building's model, or how a site's ghost is made",
+    texts: [
+      body('Lua/Buildings/StirlingGenerator.lua', 'StirlingGeneratorBase:UpdateAnim'),
+      body('Lua/SupplyGridSwitch.lua', 'SupplyGridSwitch:UpdateAnim'),
+      body('Lua/Buildings/TriboelectricScrubber.lua', 'TriboelectricScrubberBase:MoveSphere'),
+      body('Lua/Buildings/ConstructionSite.lua', 'proxy_clone_attaches'),
+      body('Lua/Buildings/ConstructionSite.lua', 'GetConstructionProxy'),
+    ],
+    hash: '1c7feb4da99b5a4b',
+    check:
+      'PoseState, PoseBall and PoseSite, mod/Code/Pose.lua, and the pose of UIRange, opened and ' +
+      'switched_state, mod/Code/Settings.lua',
+  },
+  {
     what: "what an elevator's two ends share, its resource states, or their copy",
     texts: [
       ...[...file(elevator).matchAll(/^function ElevatorBase:(Set\w+|Toggle\w+)\(/gm)].map(

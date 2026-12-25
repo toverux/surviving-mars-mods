@@ -34,6 +34,8 @@ From a release with the uplink setting, also these, under the play harness, arou
 - **Ruin**: one of those two then destroyed (`Destroy`), its rebuild params (`orig_state[3]`) holding the handle.
 - **Link mode**: an extender site whose `interaction_mode` reads `set_uplink`: selection mode and `SelectObj` in one bridge call, its Link button clicked in the next (`LinkMode`, `smoke/uplink.lua`).
 
+From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left untouched beside those of the settings with a `pose`: loaded in the new code, every one stands as its settings say, the untouched one's ball at its default range's height.
+
 ## Check
 
 1. Complete the sites, the uplink ones in this order: linked and link mode, the target, then the ruin's `Rebuild()` site.
