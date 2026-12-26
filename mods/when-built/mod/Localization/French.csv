@@ -1,7 +1,9 @@
 ID,Text,Translation,VoiceActor,Context
-594802000047,<ButtonA> Change,<ButtonA> Modifier,,
+594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> En ajouter un à la file de chaque site : <name>,,
+594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> En ajouter un à la file de chaque site : <name>,,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> Définir pour tous les sites : <name>,,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> Définir pour tous les sites : <name>,,
+594802000047,<ButtonA> Change,<ButtonA> Modifier,,
 594802000001,Construction Complete,Construction terminée,,
 594802000003,When Built,Après construction,,
 594802000004,When Built,Après construction,,

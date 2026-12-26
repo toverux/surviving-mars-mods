@@ -1,7 +1,9 @@
 ID,Text,Translation,VoiceActor,Context
-594802000047,<ButtonA> Change,<ButtonA> Değiştir,,
+594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> Her <name> inşaat sahasının sırasına bir tane ekle,,
+594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> Her <name> inşaat sahasının sırasına bir tane ekle,,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> Tüm <name> inşaat sahalarına uygula,,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> Tüm <name> inşaat sahalarına uygula,,
+594802000047,<ButtonA> Change,<ButtonA> Değiştir,,
 594802000001,Construction Complete,İnşaat tamamlandı,,
 594802000003,When Built,İnşa sonrası,,
 594802000004,When Built,İnşa sonrası,,

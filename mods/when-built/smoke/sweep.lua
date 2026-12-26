@@ -152,6 +152,7 @@ local DIALOGS = {
   harvest_type = true,
   import_resource = true,
   notify = true,
+  rover_construction_class = true,
   selected_crop = true,
   selected_recipes = true,
   specialization = true,

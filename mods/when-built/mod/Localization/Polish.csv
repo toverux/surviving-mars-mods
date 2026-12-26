@@ -1,7 +1,9 @@
 ID,Text,Translation,VoiceActor,Context
-594802000047,<ButtonA> Change,<ButtonA> Zmień,,
+594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> Dodaj po jednym do kolejki na każdym placu budowy (<name>),,
+594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> Dodaj po jednym do kolejki na każdym placu budowy (<name>),,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> Ustaw dla wszystkich placów budowy (<name>),,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> Ustaw dla wszystkich placów budowy (<name>),,
+594802000047,<ButtonA> Change,<ButtonA> Zmień,,
 594802000001,Construction Complete,Budowa ukończona,,
 594802000003,When Built,Po zbudowaniu,,
 594802000004,When Built,Po zbudowaniu,,

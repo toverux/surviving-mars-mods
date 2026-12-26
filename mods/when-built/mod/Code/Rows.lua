@@ -1086,6 +1086,74 @@ local function TradeRow(window, site, setting, idx, look)
   })
 end
 
+-- As a Vehicle Bay's Rover row (customDroneFactory), its Required lines under the title once a
+-- Rover is chosen. The game's progress bar is left out, as nothing is delivered to a site's bay.
+local function RoverRow(window, site, view, class, setting)
+  local required
+
+  AddPickerRow(window, site, setting, 1, {
+    title_align = "left",
+    hint = T(999012345007), -- <left_click> Select a Rover to construct
+    hint_gamepad = T(999012345008), -- <ButtonA> Select a Rover to construct
+    build = function(row)
+      row.idIcon:SetColumns(2)
+      row.idContent:SetLayoutMethod("VList")
+      required = InfopanelText:new({}, InfopanelActiveSection.__content(row, site), site)
+    end,
+    update = function(self, view)
+      local bay = M.RoverBay(view)
+      local title, chosen = bay:GetUIRoverConstructionTitle(), bay:IsConstructingRover()
+
+      self:SetIcon(bay:GetUIRoverConstructionIcon())
+      self:SetTitle(title)
+      self:SetRolloverTitle(chosen and title or "")
+      -- Required<right><UIRoverConstructionResourcesText>
+      required:SetText(chosen and WithTags(T(999012345009), bay) or "")
+    end,
+  })
+end
+
+-- The Construction section's lines for each order, by the order's id (M.ORDERS).
+local ORDER_LINES = {
+  Drone = {
+    T(8646), -- Available Drone Prefabs
+    T(8539), -- Scheduled Drone Prefabs
+  },
+  Android = {
+    T(6742), -- Scheduled Biorobots
+  },
+}
+
+-- As a Vehicle Bay's Construction section (customDroneFactory), without its status and its progress
+-- bar, as a site's bay constructs nothing.
+local function OrderSection(window, site, view, class, setting)
+  local section = InfopanelSection:new({
+    Title = T(408), -- Construction
+    Icon = SECTIONS .. "construction.png",
+  }, window, site)
+
+  local content, lines = InfopanelSection.__content(section, site), {}
+  local function AddLine(text)
+    lines[#lines + 1] = { window = InfopanelText:new({}, content, site), text = text }
+  end
+
+  for _, order in ipairs(M.ResearchedOrders(view)) do
+    for _, text in ipairs(ORDER_LINES[order.id]) do
+      AddLine(text)
+    end
+  end
+  AddLine(T(693516738839)) -- Required <resource(ConstructResource)>
+
+  section.OnContextUpdate = Guarded("draw", function()
+    local bay = M.QueueBay(View(site))
+
+    for _, line in ipairs(lines) do
+      line.window:SetText(WithTags(line.text, bay))
+    end
+  end)
+  section:OnContextUpdate(site)
+end
+
 -- As the pad's Black Market section and its export row (customTradePad).
 local function ExportRows(window, site, view, class, setting)
   AddBlackMarket(window, site)
@@ -1269,5 +1337,7 @@ M.SpecializationRow = SpecializationRow
 M.ExportRows = ExportRows
 M.ImportRow = ImportRow
 M.TradeAmountSection = TradeAmountSection
+M.RoverRow = RoverRow
+M.OrderSection = OrderSection
 M.RefuelRow = RefuelRow
 M.UpgradeRows = UpgradeRows

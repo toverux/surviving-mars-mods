@@ -1,7 +1,9 @@
 ID,Text,Translation,VoiceActor,Context
-594802000047,<ButtonA> Change,<ButtonA> 更改,,
+594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> 在每个<name>的施工点队列中各加一个,,
+594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> 在每个<name>的施工点队列中各加一个,,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> 应用于所有<name>的施工点,,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> 应用于所有<name>的施工点,,
+594802000047,<ButtonA> Change,<ButtonA> 更改,,
 594802000001,Construction Complete,建造完成,,
 594802000003,When Built,建成后,,
 594802000004,When Built,建成后,,

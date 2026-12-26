@@ -515,7 +515,26 @@ const ownCompletes = [...files.values()]
   .sort()
   .join(' ');
 
+// The game's own copying of a Vehicle Bay's orders, which it does not do: a method of the bay's, or
+// one naming the fields its orders are in, which are the keys the mod stores them under.
+const BAY = 'Lua/Buildings/DroneFactory.lua';
+const orderCopies = [...files].flatMap(([path, text]) =>
+  [...text.matchAll(/^function (\w+:(?:Gather|Get|Apply)CopyParams)\(/gm)]
+    .map(match => match[1]!)
+    .filter(
+      name =>
+        isKind(name.split(':')[0]!, 'DroneFactoryBase') ||
+        /\b(?:construction_queue|rover_construction_class)\b/.test(body(path, name)),
+    ),
+);
+
 const pins: [boolean, string][] = [
+  [
+    orderCopies.length === 0,
+    `the game may copy a Vehicle Bay's orders itself now (${orderCopies.join(', ')}), and place ` +
+      'them twice: check construction_queue and rover_construction_class, mod/Code/Settings.lua, ' +
+      'giving what the game applies apply = false',
+  ],
   [
     blackMarket.every(text => tradePad.includes(text)),
     "the trade pad's Black Market section (customTradePad) changed its condition, texts, icon or " +
@@ -1543,6 +1562,31 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
     check:
       'own on UIWorkRadius, a setting its two ends keep apart, and resource_storage_states and ' +
       'ELEVATOR_STATES, mod/Code/Settings.lua',
+  },
+  {
+    what: "a Vehicle Bay's orders, which bays a Ctrl+click orders in, or the panel showing them",
+    texts: [
+      ...[
+        'CreateRoverConstructionRequests',
+        'ConstructDrone',
+        'ConstructAndroid',
+        'GetAllAssemblers',
+        'GetConstructResourceAmount',
+        'GetConstructResourceTotal',
+        'IsConstructingRover',
+        'SetRoverConstruction',
+        'GetRoverConstructionResourceAmount',
+        'GetUIRoverConstructionTitle',
+        'GetUIRoverConstructionIcon',
+        'GetUIRoverConstructionResourcesText',
+        'GetInfopanelSelectorItems',
+      ].map(name => body(BAY, `DroneFactoryBase:${name}`)),
+      body('Lua/XDef/customDroneFactory.generated.lua', 'customDroneFactory:Init'),
+    ],
+    hash: '111a5defcdd6d7c0',
+    check:
+      'Orders.lua, OrderButtons and OrderHint, mod/Code/Header.lua, RoverRow and OrderSection, ' +
+      'mod/Code/Rows.lua, and LabelSites, mod/Code/Core.lua',
   },
 ];
 

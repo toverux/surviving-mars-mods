@@ -12,8 +12,8 @@ AddFreightTrain: action on a built station
 AddPassengerTrain: action on a built station
 ClearRoute: unit route action
 ToggleCreateRouteMode: unit route action
-ConstructAndroid: production order on a built building
-ConstructDrone: production order on a built building
+ConstructAndroid: covered by the construction_queue setting, drawn by OrderButtons (mod/Code/Header.lua)
+ConstructDrone: covered by the construction_queue setting, drawn by OrderButtons (mod/Code/Header.lua)
 ConstructTrain: production order on a built building
 QueueConstructShuttle: production order on a built building
 ConvertDroneToPrefab: drone action

@@ -65,6 +65,8 @@ end
 local ORDERS = {
   DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
     .. "allow_service_in_connected accept_colonists",
+  DroneFactory = "notify construction_queue priority ui_working specialist_enforce_mode "
+    .. "rover_construction_class construction_queue overtime closed_shifts",
   DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
   Elevator = "notify priority ui_working user_include_in_lrt UIWorkRadius resource_storage_states",
   Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",

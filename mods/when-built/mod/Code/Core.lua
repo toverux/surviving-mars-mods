@@ -183,7 +183,8 @@ local function ClassLabels(city, class, suffix)
   return objs
 end
 
--- The sites in a label (a SETTINGS broadcast), or of every building of a class ({ class = name }).
+-- The sites in a label (a SETTINGS broadcast), or of every building of a class ({ class = name }),
+-- on the site's map, or under both_maps on the surface and underground alike.
 local function LabelSites(site, label)
   local suffix = g_ConstructionSiteLabelSuffix
 
@@ -191,7 +192,16 @@ local function LabelSites(site, label)
     return site.city.labels[label .. suffix] or empty_table
   end
 
-  return ClassLabels(site.city, label.class, suffix)
+  if not label.both_maps then
+    return ClassLabels(site.city, label.class, suffix)
+  end
+
+  local sites = ClassLabels(MainCity, label.class, suffix)
+  if UndergroundMap then
+    table.iappend(sites, ClassLabels(UndergroundMap.City, label.class, suffix))
+  end
+
+  return sites
 end
 
 -- The built buildings of a class in a city.

@@ -1,7 +1,9 @@
 ID,Text,Translation,VoiceActor,Context
-594802000047,<ButtonA> Change,<ButtonA> Изменить,,
+594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> Добавить по одному в очередь каждой стройплощадки: <name>,,
+594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> Добавить по одному в очередь каждой стройплощадки: <name>,,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> Выбрать для всех стройплощадок: <name>,,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> Выбрать для всех стройплощадок: <name>,,
+594802000047,<ButtonA> Change,<ButtonA> Изменить,,
 594802000001,Construction Complete,Строительство завершено,,
 594802000003,When Built,После постройки,,
 594802000004,When Built,После постройки,,

@@ -27,6 +27,10 @@ From a release with projects, also these, marked by `WhenBuiltPanel.MarkProject`
 - **Pending**: a Flatten project on the surface and a Clear one underground, Notify on, completed right before the save: Project Complete, which lasts a minute of real time, counts two.
 - **Marked**: a Flatten project with Notify on, left unbuilt.
 
+From a release with a Vehicle Bay's orders, also these, the techs `DronePrinting`, `ThePositronicBrain` and `RoverPrinting` researched:
+
+- **Ordered**: a `DroneFactory` site with `construction_queue` set to `{ "Drone", "Android", "Drone" }` and `rover_construction_class` to `"RCTransportBuilding"`.
+
 From a release with the uplink setting, also these, under the play harness, around one Drone Hub site as their target, with `SmrPlay.End()` before the save:
 
 - **Linked**: an extender site linked to the target.
@@ -44,7 +48,8 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 4. The lander's site completes into a rocket with its priority, service area, Refuel off and its upgrade under construction, and the notification names it and the rover.
 5. Once `SmrPlay.Begin()` has run game time, the linked, waiting and rebuilt extenders are linked to the target's building, every `uplink_handle` cleared, and the link-mode site's extender is unlinked.
 6. Selecting the site saved in link mode starts no link mode, and its `interaction_mode` reads false.
-7. Project Complete still counts the pending projects, each named with its icon, and clicks view each on its map; the marked project, completed, joins it.
+7. The ordered bay's site completes into a bay with the same `construction_queue`, in order, and `rover_construction_class`.
+8. Project Complete still counts the pending projects, each named with its icon, and clicks view each on its map; the marked project, completed, joins it.
 
 ## Without the mod
 
@@ -53,6 +58,7 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 - The building of a case with `counted_slots` closes the slots as stored.
 - Every switch completes connected.
 - The lander's site completes into a rocket with the game's defaults: the game copies onto the placer alone.
+- The ordered bay completes with no order.
 - Every extender completes unlinked, with the game's "not connected to an Uplink" warning. The waiting one keeps its `uplink_handle`, which the game never reads, and links by hand (`SetUplink`) as a fresh one does.
 - Selecting the site saved in link mode starts no link mode.
 - The pending Project Complete is gone, and the marked project completes, with no notification.

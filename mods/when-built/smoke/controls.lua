@@ -96,7 +96,7 @@ end
 
 -- Clicks win, a setting's control, as a player clicks its window: a strip button's press, or a
 -- row's activation. how says what is held or pressed: ctrl, shift, right (the right button), or the
--- gamepad's button ("A", "X" or "Y").
+-- gamepad's button ("A", "X", "Y" or "RB").
 function Panel.Click(win, how)
   how = how or empty_table
 
@@ -119,6 +119,8 @@ function Panel.Click(win, how)
   local ok, err = pcall(function()
     if how.button == "X" then
       win:OnShortcut("ButtonX", "gamepad")
+    elseif how.button == "RB" then
+      win:OnShortcut("RightShoulder", "gamepad")
     elseif IsKindOf(win, "XButton") then
       if how.button == "Y" then
         win:OnShortcut("ButtonY", "gamepad")

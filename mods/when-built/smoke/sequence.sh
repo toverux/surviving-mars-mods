@@ -31,6 +31,13 @@ sleep 2
 step trade
 sleep 2
 step trade
+step orders
+sleep 2
+step orders
+sleep 2
+step orders
+sleep 2
+step orders
 step switch
 sleep 2
 step switch

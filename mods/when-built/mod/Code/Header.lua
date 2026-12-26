@@ -318,6 +318,71 @@ local function SwitchButton(strip, site, view, class, setting)
   end)
 end
 
+-- The look and texts of each order's button, by the order's id (M.ORDERS), as customDroneFactory
+-- gives them inline.
+local ORDER_BUTTONS = {
+  Drone = {
+    icon = "drone.png",
+    title = T(8645), -- Construct Drone Prefab
+    text = T(644918672836), -- Drone Prefab rollover, with its cost
+    hint = T(735565998296), -- Construct, Cancel, Construct five, then one in each Vehicle Bay
+    hint_gamepad = T(253061291513), -- The same for the gamepad
+  },
+  Android = {
+    icon = "biorobot.png",
+    title = T(6738), -- Construct Biorobot
+    text = T(702517856120), -- Biorobot rollover, with its cost
+    hint = T(253179162668), -- Construct, Cancel, Construct five, then one in each Vehicle Bay
+    hint_gamepad = T(832755835305), -- The same for the gamepad
+  },
+}
+
+-- An order button's hint without its last line, a Ctrl+click or a gamepad's Y ordering one in every
+-- built bay.
+local function OrderHint(text, view)
+  local hint = TTranslate(WithTags(text, view), view)
+
+  return Untranslated(hint:match("^(.*)<newline>") or hint)
+end
+
+-- As a Vehicle Bay's order buttons (customDroneFactory), one per order the colony can build: a
+-- click orders one, a right click cancels one, five with Shift, and a Ctrl+click orders one on each
+-- site.
+local function OrderButtons(strip, site, view, class, setting)
+  for _, order in ipairs(M.ResearchedOrders(view)) do
+    local look = ORDER_BUTTONS[order.id]
+
+    local control = NewControl(site, setting, {
+      item = order.id,
+      all = true,
+      alt = true,
+      alt_alone = true,
+      alt_rb = true,
+      each = true,
+      hint = function(view)
+        return OrderHint(look.hint, view)
+      end,
+      hint_gamepad = function(view)
+        return OrderHint(look.hint_gamepad, view)
+      end,
+      change = function(step, broadcast, all)
+        local count = all and not broadcast and 5 * step or step
+
+        return function(target)
+          M.ChangeOrders(target, order.id, count)
+        end
+      end,
+    })
+
+    AddButton(strip, control, function(self, view)
+      self:SetIcon(IPBUTTONS .. look.icon)
+      self:SetRolloverTitle(look.title)
+      self:SetRolloverText(WithTags(look.text, view))
+    end)
+  end
+end
+
 M.AddHeader, M.AddStrip = AddHeader, AddStrip
 M.NotifyButton, M.TraitsFilterButton, M.LinkButton = NotifyButton, TraitsFilterButton, LinkButton
 M.PriorityButton, M.ToggleButton, M.SwitchButton = PriorityButton, ToggleButton, SwitchButton
+M.OrderButtons = OrderButtons

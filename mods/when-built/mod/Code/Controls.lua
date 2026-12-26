@@ -46,10 +46,13 @@ Control.__index = Control
 --   broadcast       what a Ctrl+click reaches, as the SETTINGS field (default: the setting's).
 --                   false: neither the Ctrl+click nor its hint, for a picker, whose items do it.
 --   all             Shift+click and the gamepad's X pass all to change, as on the game's storage
---                   rows.
+--                   rows, and so does a Shift+right click where alt is set.
 --   alt             it takes a right click.
 --   alt_alone       a right click edits the clicked site alone, Ctrl held or not.
 --   alt_x           the gamepad's X makes the right click.
+--   alt_rb          the gamepad's RB makes the right click.
+--   each            its Ctrl+click changes each site from what it holds, rather than setting them
+--                   all to one value, and its hint says so.
 --   hint            its hint for the mouse without the Set for all line, which follows it, a text
 --                   or a function of the View and of the window drawn, whose hints the update may
 --                   have written. Blank, the control shows no hint at all.
@@ -103,18 +106,52 @@ function Control:AltPress(gamepad, win)
       self:Click(1, true, false, win)
     end
   elseif self.alt then
-    self:Click(-1, not self.alt_alone and CtrlHeld(), false, win)
+    self:Click(-1, not self.alt_alone and CtrlHeld(), self.all and ShiftHeld(), win)
   end
 end
 
--- The gamepad's X: "break" where the control takes it, as a window's OnShortcut answers.
+-- The gamepad's X or RB: "break" where the control takes it, as a window's OnShortcut answers.
 function Control:Shortcut(shortcut, win)
-  if shortcut ~= "ButtonX" or not (self.all or self.alt_x) then
+  if shortcut == "ButtonX" and (self.all or self.alt_x) then
+    self:Click(self.all and 1 or -1, false, self.all, win)
+  elseif shortcut == "RightShoulder" and self.alt_rb then
+    self:Click(-1, false, false, win)
+  else
     return
   end
 
-  self:Click(self.all and 1 or -1, false, self.all, win)
   return "break"
+end
+
+-- The hints with the line saying what a Ctrl+click, or the gamepad's Y, does on every site.
+local function WithSitesLine(self, hint, hint_gamepad)
+  if self.each then
+    return T {
+      594802000060,
+      "<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site",
+      hint = hint,
+      name = self.name,
+    },
+      T {
+        594802000061,
+        "<hint><newline><ButtonY> Queue one on each <name> site",
+        hint = hint_gamepad,
+        name = self.name,
+      }
+  end
+
+  return T {
+    594802000044,
+    "<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites",
+    hint = hint,
+    name = self.name,
+  },
+    T {
+      594802000050,
+      "<hint><newline><ButtonY> Set for all <name> sites",
+      hint = hint_gamepad,
+      name = self.name,
+    }
 end
 
 local function Draw(self, win, update)
@@ -131,18 +168,7 @@ local function Draw(self, win, update)
     hint_gamepad = hint_gamepad or T(594802000047, "<ButtonA> Change")
 
     if self.sets_for_all then
-      hint = T {
-        594802000044,
-        "<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites",
-        hint = hint,
-        name = self.name,
-      }
-      hint_gamepad = T {
-        594802000050,
-        "<hint><newline><ButtonY> Set for all <name> sites",
-        hint = hint_gamepad,
-        name = self.name,
-      }
+      hint, hint_gamepad = WithSitesLine(self, hint, hint_gamepad)
     end
   end
 

@@ -41,8 +41,9 @@
 --   overridden overridden(view): a law decides in the value's place; the row shows no hints, as
 --             the game's does, and a click still sets the value.
 --   broadcast the label a Ctrl+click reaches, with its _Construction suffix left out (default:
---             the building's own); { class = name }: the sites of every building of that class;
---             false where the game's control does not broadcast.
+--             the building's own); { class = name }: the sites of every building of that class, on
+--             the surface and underground alike with both_maps; false where the game's control
+--             does not broadcast.
 --   broadcast_name the name the Set for all hints give what a broadcast label reaches (default: the
 --             building's).
 --   follow    follow(site, value): what else on the site changes once a CycleControl sets the
@@ -943,6 +944,59 @@ local function Settings()
 
         return type(value) == "number" and value >= meta.min and value <= meta.max
       end,
+    },
+    -- A Vehicle Bay's orders, under the building's own field names, which its panel's texts read:
+    -- the Rover it constructs, by its building's name, then its queue of Drones and Biorobots. They
+    -- are what a player plans on a site. A built bay's depend on the moment it is copied or
+    -- destroyed, so neither its copy nor its rebuild gets them, as in the game.
+    {
+      key = "rover_construction_class",
+      class = "DroneFactoryBase",
+      section = "customDroneFactory",
+      row = M.RoverRow,
+      when = function(view)
+        return M.IsResearched(view, "RoverPrinting")
+      end,
+      valid = M.IsRoverOffered,
+      set = "SetRoverConstruction",
+      gather = false,
+      needs = {
+        "GetInfopanelSelectorItems",
+        "GetUIRoverConstructionIcon",
+        "GetUIRoverConstructionResourcesText",
+        "GetUIRoverConstructionTitle",
+        "IsConstructingRover",
+      },
+      check = function()
+        return MissingGlobal { "GetRoverConstructionOptions", "GetRoverConstructionResourceIds" }
+      end,
+    },
+    {
+      key = "construction_queue",
+      class = "DroneFactoryBase",
+      strip = "customDroneFactory",
+      button = M.OrderButtons,
+      section = "customDroneFactory",
+      row = M.OrderSection,
+      broadcast = { class = "DroneFactoryBase", both_maps = true },
+      when = M.CanQueue,
+      initial = function() -- DroneFactoryBase:Init.
+        return {}
+      end,
+      valid = M.IsQueue,
+      apply = M.PlaceOrders,
+      gather = false,
+      needs = {
+        "ConstructAndroid",
+        "ConstructDrone",
+        "GetConstructAndroidCost",
+        "GetConstructAndroidInAllText",
+        "GetConstructDroneCost",
+        "GetConstructDroneInAllText",
+        "GetConstructResource",
+        "GetConstructResourceAmount",
+        "GetConstructResourceTotal",
+      },
     },
     -- { [res] = one of ELEVATOR_STATES }, Share absent: the game applies it, and both ends hold it.
     {

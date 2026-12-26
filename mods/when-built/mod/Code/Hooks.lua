@@ -230,6 +230,11 @@ local SITE_METHODS = {
       end
     end)
   end,
+  -- A Vehicle Bay's Rover, by its building's name, or false for None.
+  SetRoverConstruction = function(site, id)
+    Set(site, "rover_construction_class", id or nil)
+    ObjModified(site)
+  end,
   SetCrop = SetListEntry("selected_crop"),
   SetRecipeAtSlot = SetListEntry("selected_recipes"),
   SetHarvestType = function(site, id, slot, broadcast)

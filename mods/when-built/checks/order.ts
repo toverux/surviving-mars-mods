@@ -41,10 +41,17 @@ interface Setting {
 const MARKS: Record<string, string> = {
   priority: ':TogglePriority(',
   specialization: 'OpenInfopanelItems(',
+  rover_construction_class: 'OpenInfopanelItems(',
+  construction_queue: '"ConstructDrone"',
   traits_filter: '"OpenFilterTraits"',
   harvest_type: 'Update(self, ResolvePropObj(',
   UIRange: '"<SelectionRadiusScale>"',
   work_radius: '"Service Area"',
+};
+
+// The same for the section of a setting that has a strip button too.
+const SECTION_MARKS: Record<string, string> = {
+  construction_queue: 'T(408,',
 };
 
 const failures: string[] = [];
@@ -129,10 +136,9 @@ const settings: Setting[] = entries.map(({ key, toggle, text }) => ({
 /** Where the game creates a setting's controls of a kind: indices in controls, and the class. */
 function positions(setting: Setting, kind: Kind): { at: number; place: string }[] {
   // A setting the game shows in both places has its toggle on the strip button.
-  const mark =
-    kind === 'section' && setting.strip.length > 0
-      ? undefined
-      : (setting.toggle ?? MARKS[setting.key]);
+  const both = kind === 'section' && setting.strip.length > 0;
+  const toggle = both ? undefined : setting.toggle;
+  const mark = toggle ?? (both ? SECTION_MARKS : MARKS)[setting.key];
 
   return setting[kind].flatMap(name => {
     const own = controls.flatMap((control, i) =>
@@ -151,9 +157,9 @@ function positions(setting: Setting, kind: Kind): { at: number; place: string }[
     if (at === undefined) {
       const what = kind === 'strip' ? 'strip button' : 'section';
       const place = `name the class that creates it in ${kind} of its entry, ${SETTINGS_FILE}`;
-      const call = setting.toggle
+      const call = toggle
         ? `toggle of its entry, ${SETTINGS_FILE}`
-        : 'its line of MARKS, checks/order.ts';
+        : `its line of ${both ? 'SECTION_MARKS' : 'MARKS'}, checks/order.ts`;
 
       failures.push(
         own.length === 0
