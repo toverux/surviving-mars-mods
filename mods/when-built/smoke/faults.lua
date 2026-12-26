@@ -19,6 +19,8 @@
 --            with one failure and one log line; one whose game class is gone is disabled.
 --   picker   a harvest row whose draw raises an error past the game's own click handler keeps the
 --            mod's: a click opens the picker on the site, the failure recorded, with one log line.
+--   capacity a depot's capacity raising an error costs its site's resource rows and their group's
+--            title that amount alone, the rows still taking clicks, with one log line.
 --   prices   the Black Market's prices raising an error leave a trade pad site's rows, with one
 --            failure and one log line.
 --   bar      a break in the bar's look leaves the title on the section's own line, the buttons in
@@ -1076,6 +1078,40 @@ Expect(copies == false, "copy: a failing hook answered " .. tostring(copies))
 Expect(M.failures[context] == 1, "copy: not recorded once")
 Expect(SmrPlay.Logged(context .. " failed") > 0, "copy: no log line")
 M.failures[context] = nil
+
+-- capacity
+local get_max = rawget(g_Classes.SmrDevDepot, "GetMaxStorage")
+g_Classes.SmrDevDepot.GetMaxStorage = function()
+  error("injected")
+end
+config.DisableErrorReporting = true
+
+local site = PlaceConstructionSite(UICity, "SmrDevDepot", point(100000, 470000), 0)
+local ok, problem = pcall(function()
+  local window = WhenBuiltPanel.Open(site)
+  local row = WhenBuiltPanel.Control(window, "storage_modes", "Metals")
+  local before = row.idIcon:GetImage()
+
+  WhenBuiltPanel.Click(row)
+  row:OnContextUpdate(site)
+
+  Expect(row.idIcon:GetImage() ~= before, "capacity: a click no longer changes the row")
+  for name, line in sorted_pairs(WhenBuiltPanel.StorageLines(window)) do
+    Expect(not line:find("%d"), "capacity: " .. name .. " shows " .. line)
+  end
+  window:delete()
+end)
+
+g_Classes.SmrDevDepot.GetMaxStorage = get_max
+config.DisableErrorReporting = reporting
+DoneObject(site)
+
+context = "draw capacity storage_modes (SmrDevDepot)"
+Expect(ok, "capacity: " .. tostring(problem))
+Expect(M.failures[context], "capacity: not recorded")
+Expect(SmrPlay.Logged(context .. " failed") == 1, "capacity: not one log line")
+M.failures[context] = nil
+Expect(not next(M.failures), "capacity: recorded another failure")
 
 -- left
 -- A range's hint measures how far the other sites are.

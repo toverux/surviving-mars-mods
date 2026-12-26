@@ -153,9 +153,85 @@ local function PolicyRow(window, site, view, class, setting)
   })
 end
 
--- As the depot's storage row (sectionStorageRow), drawn by the depot's own functions.
+-- What answers GetMaxStorage(res) as the finished building will: its depot, given the resources it
+-- lists and, where its room for cubes sets their capacity, their share of it, which the building
+-- works out as it is built. A freight station stores what its lines do together. Nil where its
+-- panel hides the capacity.
+local function MaxStorage(view, class, setting)
+  local depot = setting.depot and setting.depot(view) or view
+  if depot.hide_storage_amounts then
+    return
+  end
+
+  local resources = setting.resources(view, class)
+  local storage = setmetatable({
+    storable_resources = resources,
+    resource = resources[1], -- As MechanizedDepot:GameInit sets it.
+  }, { __index = depot })
+
+  if IsKindOf(class, "MultiResourceDepotBase") and not storage.max_storage_per_resource then
+    storage:RecalculateCapacityColumns()
+  end
+
+  -- As FreightStationBase:AddPart sets it, ahead of the bonuses.
+  if view.lines > 1 then
+    local amount = class.max_storage_per_resource * view.lines
+    storage.max_storage_per_resource = view:ModifyValue(amount, "max_storage_per_resource")
+  end
+
+  return storage
+end
+
+-- Draws at the right of a section what the building's panel shows there after the amount stored:
+-- the capacity of resources, one with its icon, or a list of them in total with none, as a group's
+-- title has it (FormatResourceGroupStorageAmount). It takes the style of the section's title, which
+-- is to be set first. It is left out where the building has no answer, and a failure leaves it out
+-- alone.
+local function DrawCapacity(section, view, setting, resources)
+  local context = "draw capacity " .. setting.key .. " (" .. view.class .. ")"
+
+  M.Guard(context, function()
+    section:SetTitleRight("")
+    section.idSectionTitleRight:SetTextStyle(section.idSectionTitle:GetTextStyle())
+
+    local storage = MaxStorage(view, g_Classes[view.class], setting)
+    if not storage then
+      return
+    end
+
+    local grouped = type(resources) == "table"
+    local max
+
+    for _, res in ipairs(grouped and resources or { resources }) do
+      local amount = storage:GetMaxStorage(res)
+      max = amount and (max or 0) + amount or max
+    end
+
+    if max then
+      local icon = grouped and "" or resources
+      section:SetTitleRight(FormatResourceValueMaxResource(empty_table, max, false, icon, grouped))
+    end
+  end)
+end
+
+-- Draws a resource's row as the building's (sectionStorageRow), by the functions of depot, the View
+-- or the stand-in for the depot it holds.
+local function DrawStorageRow(row, depot, res, accepted)
+  local name = Resources[res].display_name
+
+  row:SetIcon(depot:GetResAcceptIcon(res))
+  row:SetIconBack(SECTIONS .. "ip_sections_base.png")
+  row.idSectionTitle:SetTextStyle(
+    accepted and "InfopanelResourceAccept" or "InfopanelResourceNoAccept"
+  )
+  row:SetTitle(name)
+  row:SetRolloverTitle(name)
+  row:SetRolloverText(depot:ResourceRolloverText(res))
+end
+
+-- As the depot's storage row, stepping the one mode it has.
 local function StorageModeRow(window, site, view, class, setting)
-  local res = view.storable_resources[1] -- As MechanizedDepot:GameInit sets resource.
+  local res = setting.resources(view, class)[1]
 
   local control = CycleControl(site, setting, {
     hint = T(
@@ -165,13 +241,10 @@ local function StorageModeRow(window, site, view, class, setting)
   })
 
   AddRow(window, control, {
-    title_align = "left",
+    title_align = "stretch",
     update = function(self, view)
-      self:SetIcon(view:GetResAcceptIcon(res))
-      self:SetIconBack(SECTIONS .. "ip_sections_base.png")
-      self:SetTitle(Resources[res].display_name)
-      self:SetRolloverTitle(Resources[res].display_name)
-      self:SetRolloverText(view:ResourceRolloverText(res))
+      DrawStorageRow(self, view, res, view[setting.key] ~= setting.values[#setting.values])
+      DrawCapacity(self, view, setting, res)
     end,
   })
 end
@@ -179,7 +252,6 @@ end
 -- As the building's resource row (sectionStorageRow), cycling the resource through setting.modes;
 -- Shift+click and the gamepad's X set every resource where the building's row does.
 local function ResourceRow(window, site, view, setting, res)
-  local name = Resources[res].display_name
   local cycle = { values = setting.modes }
 
   -- What draws the row: the building, or the depot it holds (setting.depot).
@@ -234,25 +306,23 @@ local function ResourceRow(window, site, view, setting, res)
   })
 
   return AddRow(window, control, {
-    title_align = "left",
+    title_align = "stretch",
     update = function(self, view)
-      local depot, mode = Depot(view), Mode(view)
-      local style = mode == setting.modes[#setting.modes] and "InfopanelResourceNoAccept"
-        or "InfopanelResourceAccept"
+      local mode = Mode(view)
 
-      self:SetIcon(depot:GetResAcceptIcon(res))
-      self:SetIconBack(SECTIONS .. "ip_sections_base.png")
-      self.idSectionTitle:SetTextStyle(style)
-      self:SetTitle(setting.row_title and setting.row_title(name, mode) or name)
-      self:SetRolloverTitle(name)
-      self:SetRolloverText(depot:ResourceRolloverText(res))
+      DrawStorageRow(self, Depot(view), res, mode ~= setting.modes[#setting.modes])
+      if setting.row_title then
+        self:SetTitle(setting.row_title(Resources[res].display_name, mode))
+      end
+      DrawCapacity(self, view, setting, res)
     end,
   })
 end
 
 -- A resource group's title, as sectionResourceGroupStorage draws it: a plain one where the groups
 -- stay expanded, else a row opening or closing its group, one group open at a time
--- (contextResourceAcceptToggles), the last one opened remembered as the game remembers it.
+-- (contextResourceAcceptToggles), the last one opened remembered as the game remembers it. Returns
+-- the title.
 local function ResourceGroupTitle(window, site, group, groups)
   local resource = Resources[group.id]
   local title = resource and resource.display_name or T(12018) -- Other Resources
@@ -261,7 +331,7 @@ local function ResourceGroupTitle(window, site, group, groups)
     local section = InfopanelSection:new({ Title = title, Icon = "" }, window, site)
 
     section.idSectionTitle:SetTextStyle("SectionTitleR")
-    return
+    return section
   end
 
   local section = InfopanelActiveSection:new({
@@ -305,6 +375,8 @@ local function ResourceGroupTitle(window, site, group, groups)
       section.idRollover:SetImageColor(RGBA(255, 255, 255, 255))
     end
   end
+
+  return section
 end
 
 -- As the building's storage section (sectionMultiResourceStorage, contextResourceAcceptToggles,
@@ -325,7 +397,12 @@ local function ResourceRows(window, site, view, class, setting)
 
   for _, group in ipairs(groups) do
     if titled then
-      ResourceGroupTitle(window, site, group, not fixed and groups)
+      local title = ResourceGroupTitle(window, site, group, not fixed and groups)
+
+      title.OnContextUpdate = Guarded("draw", function(self)
+        DrawCapacity(self, View(site), setting, group.items)
+      end)
+      title:OnContextUpdate(site)
     end
 
     for _, res in ipairs(group.items) do
@@ -1379,6 +1456,7 @@ M.HARVEST_SLOTS = HARVEST_SLOTS
 M.ComesInstalled = ComesInstalled
 M.PolicyRow = PolicyRow
 M.StorageModeRow = StorageModeRow
+M.MaxStorage = MaxStorage
 M.ResourceRows = ResourceRows
 M.OvertimeRow = OvertimeRow
 M.ShiftRows = ShiftRows

@@ -78,6 +78,7 @@ sleep 3
 step defaults
 step laws
 step elevator
+step storage
 step compat
 step sweep
 step sweep-half

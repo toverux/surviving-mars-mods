@@ -78,12 +78,13 @@ local function DoneAll(blds)
 end
 
 -- What the When Built section of a site, or a built elevator's panel, shows of a resource's row:
--- its icon, its title's style, and its texts, less the amount stored.
+-- its icon, its title's style, and its texts, its capacity without the amount stored.
 local function Look(row)
   return table.concat({
     row.idIcon:GetImage(),
     row.idSectionTitle:GetTextStyle(),
     Panel.Plain(row:GetTitle(), row.context),
+    (TTranslate(row:GetTitleRight(), row.context):gsub("^0/", "")),
     Panel.Plain(row:GetRolloverTitle(), row.context),
     Panel.Plain(row:GetRolloverText(), row.context),
   }, " | ")
@@ -354,9 +355,18 @@ DoneAll(other)
 for _, context in ipairs { "", "T" } do
   Panel.Under(context, function()
     local pair = Place(free[2])
-    local shown = Panel.Resources(M.View(pair[1]))
+    local shown = Panel.Capacities(M.View(pair[1]), Elevator)
+    local window = Panel.Open(pair[1])
+    local lines = Panel.StorageLines(window)
+    window:delete()
+
     local built = CompleteAll(pair)
-    local got = Panel.Resources(built[1])
+    local got = Panel.Capacities(built[1], Elevator)
+    local panel = Panel.OpenInfopanel(built[1])
+    local other = Panel.OtherLine(lines, Panel.StorageLines(panel))
+    panel:delete()
+
+    Expect(not other, 'under "' .. context .. '", the site shows ' .. tostring(other))
 
     Expect(
       shown == got,

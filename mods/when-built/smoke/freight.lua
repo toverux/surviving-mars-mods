@@ -8,6 +8,8 @@
 --            and a Ctrl+click Turn Off on another station's site skips the line.
 --   rebuilt  a configured 3-line station destroyed and rebuilt, Notify set from its last line's
 --            rebuild site: restored as without the mod.
+-- Phase 3 also compares the resource lines of a new 3-line group's site with its station's, with no
+-- bonus to capacity and with one: the station stores what its lines do together.
 
 local WANT = { priority = 3, ui_working = false, metals = "stockpile" }
 
@@ -127,6 +129,26 @@ for _, case in ipairs { "preset", "joined", "rebuilt" } do
   failed = failed or #bad > 0
   lines[#lines + 1] = "freight " .. case .. ": " .. (#bad == 0 and "ok" or table.concat(bad, ", "))
   DoneObject(station)
+end
+
+for _, context in ipairs { "", "D" } do
+  WhenBuiltPanel.Under(context, function()
+    local site = PlaceLines(600000, 1, 3)
+    local window = WhenBuiltPanel.Open(site)
+    local shown = WhenBuiltPanel.StorageLines(window)
+    window:delete()
+
+    local station = Build(site)
+    WhenBuiltPanel.WaitBuilt { station }
+
+    local panel = WhenBuiltPanel.OpenInfopanel(station)
+    local other = WhenBuiltPanel.OtherLine(shown, WhenBuiltPanel.StorageLines(panel))
+    panel:delete()
+    DoneObject(station)
+
+    failed = failed or other ~= nil
+    lines[#lines + 1] = 'freight lines under "' .. context .. '": ' .. (other or "ok")
+  end)
 end
 
 return (failed and "FAIL\n" or "PASS\n") .. table.concat(lines, "\n")

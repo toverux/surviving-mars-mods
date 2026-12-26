@@ -1042,6 +1042,21 @@ const pins: [boolean, string][] = [
       'GetMaxStorageForAnyOneResource: check StationDesired, mod/Code/Settings.lua',
   ],
   [
+    body('Lua/Buildings/StorageDepot.lua', 'MechanizedDepot:GameInit').includes(
+      'local resource = self.storable_resources[1]\n\tself.resource = resource',
+    ) &&
+      body(
+        'Lua/Buildings/MultiResourceCubeVisuals.lua',
+        'MultiResourceCubeVisuals:GetMaxStorage',
+      ).includes('if self.max_storage_per_resource then\n') &&
+      body('DLC/alan/Code/Buildings/FreightStation.lua', 'FreightStationBase:AddPart').includes(
+        'self:SetBase("max_storage_per_resource", ' +
+          'self:GetClassValue("max_storage_per_resource") * lines)',
+      ),
+    "a depot's capacity no longer comes from its first resource, its amount per resource or else " +
+      "its columns, or a freight station's lines: check MaxStorage, mod/Code/Rows.lua",
+  ],
+  [
     body(
       'Lua/Buildings/MultiResourceDepot.lua',
       'MultiResourceDepotBase:ApplyResStorageMode',

@@ -110,6 +110,23 @@ local CONDITIONS = {
   -- automated.
   W = Bonus("Building", "max_workers", 2),
   A = Bonus("Workplace", "automation", 1),
+  -- As the stations' own upgrade does, on every kind of depot with an amount per resource.
+  D = function()
+    local ends = {}
+
+    for id, template in sorted_pairs(BuildingTemplates) do
+      if (tonumber(template.max_storage_per_resource) or 0) > 0 then
+        ends[#ends + 1] = Bonus(id, "max_storage_per_resource", 7000)()
+      end
+    end
+    Panel.Has(#ends > 0, "max_storage_per_resource")
+
+    return function()
+      for _, stop in ipairs(ends) do
+        stop()
+      end
+    end
+  end,
   -- Every kind of work that can open to Robots, Security through the Skynet commander.
   U = Robots {
     Factory = true,
@@ -265,6 +282,79 @@ function Panel.Resources(obj, class)
   table.sort(names)
 
   return table.concat(names, " ")
+end
+
+-- How much a building stores of each of those resources, obj being the View its site shows it by,
+-- or the building.
+function Panel.Capacities(obj, class)
+  local resources = Panel.Resources(obj, class)
+  if not resources then
+    return
+  end
+
+  local storage = IsValid(obj) and (obj.shared_depot or obj)
+
+  for _, setting in ipairs(storage and empty_table or WhenBuilt.SETTINGS) do
+    if setting.resources and WhenBuilt.Matches(setting, obj, class) then
+      storage = WhenBuilt.MaxStorage(obj, class, setting)
+    end
+  end
+
+  return (
+    resources:gsub("%S+", function(res)
+      return res .. ":" .. storage:GetMaxStorage(res)
+    end)
+  )
+end
+
+-- The lines of window about resources, a site's When Built section or a building's infopanel: by
+-- the name of a resource or of its group, its capacity as shown, and the styles of both texts. The
+-- refused resource has its capacity alone: its building refuses it, its site does not.
+function Panel.StorageLines(window)
+  local lines, refused = {}, TTranslate(Resources[Panel.REFUSED].display_name)
+
+  local function walk(win, inside)
+    local setting = WhenBuilt.SETTINGS_BY_KEY[rawget(win, "WhenBuiltSetting") or false]
+
+    inside = inside
+      or IsKindOf(win, "contextResourceAcceptToggles")
+      or setting and setting.resources ~= nil
+
+    if inside and IsKindOfClasses(win, "InfopanelSection", "InfopanelActiveSection") then
+      local name = Panel.Plain(win:GetTitle(), win.context)
+      local right = TTranslate(win:GetTitleRight() or "", win.context):gsub("^0/", "")
+
+      -- Another mod can add the resource's state to its name.
+      if name:find(refused, 1, true) then
+        lines[refused] = right
+      else
+        lines[name] = right
+          .. " "
+          .. win.idSectionTitle:GetTextStyle()
+          .. " "
+          .. win.idSectionTitleRight:GetTextStyle()
+      end
+    end
+
+    for _, child in ipairs(win) do
+      walk(child, inside)
+    end
+  end
+  walk(window)
+
+  return lines
+end
+
+-- The first difference between the lines a site shows and those its building does, or nil.
+function Panel.OtherLine(shown, want)
+  local names = table.copy(shown)
+  table.overwrite(names, want)
+
+  for name in sorted_pairs(names) do
+    if shown[name] ~= want[name] then
+      return name .. ": " .. tostring(shown[name]) .. ", its building " .. tostring(want[name])
+    end
+  end
 end
 
 -- Waits until done(obj) holds for each of objs, for two seconds at most.

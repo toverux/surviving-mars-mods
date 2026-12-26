@@ -61,7 +61,7 @@
 --             names.
 --   check     check(): why it cannot work in this game, beyond the names above, or nil.
 --   dlc       the DLC it needs; without it the setting is skipped, not disabled.
--- Resource rows (ResourceRows) take, besides answers:
+-- Resource rows (ResourceRows) take, besides answers (StorageModeRow takes resources alone):
 --   resources resources(view, class): the resources the built building lists.
 --   modes     the cycle of a resource's modes a click steps through, the last one refusing it.
 --   default_state the mode the building holds as no value, where the site can store it
@@ -202,8 +202,8 @@ local function Settings()
 
   -- The resources a depot lists: the universal depot's adds to its template's list
   -- (UniversalStorageDepotBase:CreateResourceRequests), the multi-resource depot's expands the
-  -- resource groups its Init copies (MultiResourceDepotBase:CreateResourceRequests), the dump's is
-  -- its class's.
+  -- resource groups its Init copies (MultiResourceDepotBase:CreateResourceRequests), the mechanized
+  -- depot's and the dump's are as declared.
   local function DepotResources(view, class)
     local depot = setmetatable({}, { __index = view })
 
@@ -1185,6 +1185,7 @@ local function Settings()
       section = "sectionMultiResourceStorage",
       row = M.StorageModeRow,
       values = { "store", "stockpile", "remove" },
+      resources = DepotResources,
       get = "GetStorageMode",
       set = "SetStorageMode",
       needs = { "GetResAcceptIcon", "ResourceRolloverText" },

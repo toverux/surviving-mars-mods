@@ -34,20 +34,21 @@ local HIDING = "APM"
 
 -- Every pair of letters is here both together, apart, and absent, and so is every pair of those not
 -- in HIDING in contexts without any of HIDING (CoverageProblem). A, F, M, P, and W are also here
--- alone, as smoke/laws.lua holds the others, and N with A and with M each without the other: the
--- night law treats an automated shift and a Robots one in their own ways.
+-- alone, and N with A and with M each without the other: the night law treats an automated shift
+-- and a Robots one in their own ways.
+-- smoke/storage.lua holds D alone, and smoke/laws.lua the others.
 -- One per line, as smoke/wide.sh reads them.
 local CONTEXTS = {
   "NFSR",
   "FRWT",
-  "FH",
-  "SRWC",
-  "NUTC",
+  "FHD",
+  "SRWCD",
+  "NUTCD",
   "NHSWUT",
   "FHRWUC",
   "NFHSRUTAM",
   "FHSWUTAP",
-  "NSWTCAPM",
+  "NSWTCAPMD",
   "FAP",
   "FRUPM",
   "NWA",
@@ -254,7 +255,7 @@ local function Shown(obj, class, settings, read)
   local shown = {
     shifts = Panel.Shifts(obj, class),
     -- An elevator's are its depot's, which only a pair has: smoke/elevator.lua compares them.
-    resources = not IsKindOf(class, "ElevatorBase") and Panel.Resources(obj, class) or nil,
+    resources = not IsKindOf(class, "ElevatorBase") and Panel.Capacities(obj, class) or nil,
   }
 
   for _, setting in ipairs(settings) do

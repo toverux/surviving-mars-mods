@@ -111,6 +111,14 @@ local function Holder(site)
   return leader and not JoinsBuilt(site) and leader.construction_group[2] or site
 end
 
+-- How many lines the building will have: a new freight station's sites each add one to it, all but
+-- their group's leader.
+local function Lines(site)
+  local leader = site.merge_leader
+
+  return leader and not JoinsBuilt(site) and #leader.construction_group - 1 or 1
+end
+
 -- The sites a setting of this one is written to. A group's leader is a site too, which completes
 -- into nothing.
 local function Holders(site)
@@ -558,6 +566,7 @@ local function View(site)
       player = site.player,
       class = class.class,
       parent_dome = dome,
+      lines = Lines(site),
       ResolveValue = ResolveValue,
       -- The building's reads the modifiers applied to it, which the View has none of.
       ModifyValue = Modify,
