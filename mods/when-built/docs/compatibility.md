@@ -46,12 +46,12 @@ The mods of `smoke/mods.txt`, on game revision 413407.
 | Helium-3 & Hydrogen | A resource added to the stations' rows, upgrades added to the game's buildings | Clean |
 | WW Rehabilitation Center, WW Technical School | Traits | Clean |
 | Unlock All Domes, Mega Dome 2 | Dome policies, the trait filter | Clean |
-| Shuttle Hub 2.0 | Transport mode | Clean |
+| Shuttle Hub 2.0 | Transport mode, shuttle orders | Clean |
 | Automated Food Farm | Crops of a farm class of its own | Clean |
 | Auto Pod Recycling Pad | On/Off on a landing pad | Clean |
 | WW Outpost Barrack | A home outside every Dome, joining the nearest | Entry. Its site and building share one class: the template's `template_class` is empty once loaded, whatever the mod's file says |
 | Nurseries Limit Births | A fourth birth policy | Entry. Its own icon background fails to load on Steam, so the site shows one and the built Dome none |
-| Relaunched Fix Pack: Opt-In Modules | Stations with states of their own; upgrades every Train Hub shares | Entry for the Elevator Depot; general rules for the Train Hub (an upgrade already owned has no row). The Train Hub sets its own range as it starts, its range hidden: its site reads another, which nothing shows |
+| Relaunched Fix Pack: Opt-In Modules | Stations with states of their own; upgrades every Train Hub shares | Entry for the Elevator Depot; general rules for the Train Hub (an upgrade already owned has no row, and its panel having no section of its own, neither has a site any train to order). The Train Hub sets its own range as it starts, its range hidden: its site reads another, which nothing shows |
 
 Left on the built Elevator Depot, by choice: each row's target slider and Drone Access.
 Not run: the Fix Pack's Station Rows module, which turns itself off on this revision ("Station.SetDesiredAmount unavailable").

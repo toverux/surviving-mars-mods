@@ -1124,34 +1124,90 @@ local ORDER_LINES = {
   },
 }
 
--- As a Vehicle Bay's Construction section (customDroneFactory), without its status and its progress
--- bar, as a site's bay constructs nothing.
-local function OrderSection(window, site, view, class, setting)
+-- Adds a section of the game's lines on what the building is to construct. look: title, icon and
+-- texts, the lines; bind(view), what they are read on (default: the View); update(section, bld,
+-- lines), which draws the rest, lines being their windows.
+local function AddOrderLines(window, site, look)
   local section = InfopanelSection:new({
-    Title = T(408), -- Construction
-    Icon = SECTIONS .. "construction.png",
+    Title = look.title,
+    TitleHAlign = look.title_align,
+    Icon = SECTIONS .. look.icon,
   }, window, site)
 
   local content, lines = InfopanelSection.__content(section, site), {}
-  local function AddLine(text)
-    lines[#lines + 1] = { window = InfopanelText:new({}, content, site), text = text }
+  for i = 1, #look.texts do
+    lines[i] = InfopanelText:new({ FoldWhenHidden = true }, content, site)
   end
-
-  for _, order in ipairs(M.ResearchedOrders(view)) do
-    for _, text in ipairs(ORDER_LINES[order.id]) do
-      AddLine(text)
-    end
-  end
-  AddLine(T(693516738839)) -- Required <resource(ConstructResource)>
 
   section.OnContextUpdate = Guarded("draw", function()
-    local bay = M.QueueBay(View(site))
+    local view = View(site)
+    local bld = look.bind and look.bind(view) or view
 
-    for _, line in ipairs(lines) do
-      line.window:SetText(WithTags(line.text, bay))
+    for i, line in ipairs(lines) do
+      line:SetText(WithTags(look.texts[i], bld))
+    end
+
+    if look.update then
+      look.update(section, bld, lines)
     end
   end)
   section:OnContextUpdate(site)
+end
+
+-- As a Vehicle Bay's Construction section (customDroneFactory), without its status and its progress
+-- bar, as a site's bay constructs nothing.
+local function OrderSection(window, site, view, class, setting)
+  local texts = {}
+
+  for _, order in ipairs(M.ResearchedOrders(view)) do
+    table.iappend(texts, ORDER_LINES[order.id])
+  end
+  texts[#texts + 1] = T(693516738839) -- Required <resource(ConstructResource)>
+
+  AddOrderLines(window, site, {
+    title = T(408), -- Construction
+    icon = "construction.png",
+    texts = texts,
+    bind = M.QueueBay,
+  })
+end
+
+-- As a hub's Shuttle construction section (customShuttleHub), there while Shuttles are ordered,
+-- without its progress bar, as a site's hub constructs nothing.
+local function ShuttleSection(window, site, view, class, setting)
+  AddOrderLines(window, site, {
+    title = T(726161435938), -- Shuttle construction
+    title_align = "stretch",
+    icon = "shuttle_2.png",
+    texts = { T(106779987443) }, -- <ShuttleConstructionCostsStr>
+    bind = M.StockedHub,
+    update = function(section, hub)
+      section:SetTitleRight(WithTags(T(352752600844), hub)) -- <queued_shuttles_for_construction>
+      section:SetVisible(hub[setting.key] > 0)
+    end,
+  })
+end
+
+-- As a Station's Trains section (customStation), its lines there while Trains are ordered, without
+-- its progress bar and its click, as a site's station constructs nothing and has no Train to
+-- select.
+local function TrainSection(window, site, view, class, setting)
+  AddOrderLines(window, site, {
+    title = T(14557), -- Trains
+    icon = "Trains.png",
+    texts = {
+      T(14481), -- Under construction <trains_in_construction>
+      T(14482), -- Required, its Metals and its Electronics
+    },
+    update = function(section, station, lines)
+      section:SetTitleRight(WithTags(T(471127731149), station)) -- <ServicingTrainsCount>
+      section:SetRolloverText(WithTags(T(14478), station)) -- <TrainsSectionRollover>
+
+      for _, line in ipairs(lines) do
+        line:SetVisible(station[setting.key] > 0)
+      end
+    end,
+  })
 end
 
 -- As the pad's Black Market section and its export row (customTradePad).
@@ -1339,5 +1395,7 @@ M.ImportRow = ImportRow
 M.TradeAmountSection = TradeAmountSection
 M.RoverRow = RoverRow
 M.OrderSection = OrderSection
+M.ShuttleSection = ShuttleSection
+M.TrainSection = TrainSection
 M.RefuelRow = RefuelRow
 M.UpgradeRows = UpgradeRows

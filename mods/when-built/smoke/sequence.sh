@@ -38,6 +38,13 @@ sleep 2
 step orders
 sleep 2
 step orders
+step counts
+sleep 2
+step counts
+sleep 2
+step counts
+sleep 2
+step counts
 step switch
 sleep 2
 step switch

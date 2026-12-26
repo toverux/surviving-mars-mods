@@ -23,6 +23,18 @@ local function RowOrder(class)
   return order
 end
 
+-- The settings in the order the strip shows their buttons: SETTINGS', but for those that order
+-- something (setting.orders), which come last, apart from what the building is set to.
+local function ButtonOrder()
+  local settings, orders = {}, {}
+
+  for _, setting in ipairs(M.SETTINGS) do
+    table.insert(setting.orders and orders or settings, setting)
+  end
+
+  return table.iappend(settings, orders)
+end
+
 -- As the finished building's panel shows them: the buttons of its strip, then the sections under
 -- it.
 local function AddSections(window, site)
@@ -70,7 +82,7 @@ local function AddSections(window, site)
   local strip, joins = M.AddStrip(section, site), JoinsBuilt(site)
 
   for _, form in ipairs { "button", "row" } do
-    for _, setting in ipairs(form == "row" and RowOrder(class) or M.SETTINGS) do
+    for _, setting in ipairs(form == "row" and RowOrder(class) or ButtonOrder()) do
       if setting[form] and (not joins or setting.whole) then
         AddControls(form == "button" and strip or window, setting, setting[form])
       end

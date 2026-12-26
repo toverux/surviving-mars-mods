@@ -5,7 +5,7 @@
 // Each pin that no longer holds prints the mod code to look at.
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
-import { body, digest, file, files, isKind, params } from '../../../tools/game-source.ts';
+import { body, digest, file, files, isKind, params, xdefs } from '../../../tools/game-source.ts';
 import { entries } from './lib/settings.ts';
 
 const failures: string[] = [];
@@ -515,25 +515,33 @@ const ownCompletes = [...files.values()]
   .sort()
   .join(' ');
 
-// The game's own copying of a Vehicle Bay's orders, which it does not do: a method of the bay's, or
-// one naming the fields its orders are in, which are the keys the mod stores them under.
+// The game's own copying of the orders of a Vehicle Bay, a Shuttle Hub or a Station, which it does
+// not do: a method of the bay's, or one naming the fields the orders are in, which are the keys the
+// mod stores them under.
 const BAY = 'Lua/Buildings/DroneFactory.lua';
+const HUB = 'Lua/Buildings/ShuttleHub.lua';
+const ORDER_KEYS = [
+  'construction_queue',
+  'rover_construction_class',
+  'queued_shuttles_for_construction',
+  'trains_in_construction',
+];
 const orderCopies = [...files].flatMap(([path, text]) =>
   [...text.matchAll(/^function (\w+:(?:Gather|Get|Apply)CopyParams)\(/gm)]
     .map(match => match[1]!)
     .filter(
       name =>
         isKind(name.split(':')[0]!, 'DroneFactoryBase') ||
-        /\b(?:construction_queue|rover_construction_class)\b/.test(body(path, name)),
+        ORDER_KEYS.some(key => new RegExp(`\\b${key}\\b`).test(body(path, name))),
     ),
 );
 
 const pins: [boolean, string][] = [
   [
     orderCopies.length === 0,
-    `the game may copy a Vehicle Bay's orders itself now (${orderCopies.join(', ')}), and place ` +
-      'them twice: check construction_queue and rover_construction_class, mod/Code/Settings.lua, ' +
-      'giving what the game applies apply = false',
+    `the game may copy a building's orders itself now (${orderCopies.join(', ')}), and place ` +
+      `them twice: check ${ORDER_KEYS.join(', ')}, mod/Code/Settings.lua, giving what the game ` +
+      'applies apply = false',
   ],
   [
     blackMarket.every(text => tradePad.includes(text)),
@@ -1587,6 +1595,45 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
     check:
       'Orders.lua, OrderButtons and OrderHint, mod/Code/Header.lua, RoverRow and OrderSection, ' +
       'mod/Code/Rows.lua, and LabelSites, mod/Code/Core.lua',
+  },
+  {
+    what: "a Shuttle Hub's orders, their cap, or the panel showing them",
+    texts: [
+      ...[
+        'GameInit',
+        'CreateResourceRequests',
+        'QueueConstructShuttle',
+        'GetShuttleConstructionCostsStr',
+        'GetSingleShuttleCostStr',
+      ].map(name => body(HUB, `ShuttleHubBase:${name}`)),
+      ...['customShuttleHub', 'customJumperShuttleHub'].map(name =>
+        body(xdefs.get(name) ?? '', `${name}:Init`),
+      ),
+    ],
+    hash: '0a7a8bab8464e7e1',
+    check:
+      'ShuttleRoom and StockedHub, mod/Code/Orders.lua, ShuttleButton, mod/Code/Header.lua, and ' +
+      'ShuttleSection, mod/Code/Rows.lua',
+  },
+  {
+    what: "a Station's orders, or the panel showing them",
+    texts: [
+      ...[
+        'ConstructTrain',
+        'ConstructTrain_Update',
+        'GetServicingTrains',
+        'GetTrainsSectionRollover',
+      ].map(name => body('Lua/Buildings/Station.lua', `Station:${name}`)),
+      body(xdefs.get('customStation') ?? '', 'customStation:Init'),
+    ],
+    hash: '2ec4fae85ecf44fd',
+    check: 'TrainButton, mod/Code/Header.lua, and TrainSection, mod/Code/Rows.lua',
+  },
+  {
+    what: "which section of its own a building's panel has",
+    texts: [body(xdefs.get('sectionCustom') ?? '', 'sectionCustom:Init')],
+    hash: '4660448c0c56df23',
+    check: 'HasOwnPanel, mod/Code/Orders.lua',
   },
 ];
 

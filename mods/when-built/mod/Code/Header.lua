@@ -382,7 +382,79 @@ local function OrderButtons(strip, site, view, class, setting)
   end
 end
 
+-- A button ordering one of what its setting counts: a right click or the gamepad's Y cancels one,
+-- and no other site is reached, as on the game's own. look: icon, title, hint, hint_gamepad,
+-- update(self, view), which draws its text; five, as a control's all, for what orders five;
+-- most(view), the most it can order.
+local function CountButton(strip, site, setting, look)
+  local control = NewControl(site, setting, {
+    all = look.five,
+    alt = true,
+    alt_alone = true,
+    alt_y = true,
+    hint = look.hint,
+    hint_gamepad = look.hint_gamepad,
+    change = function(step, broadcast, all)
+      return function(target)
+        M.ChangeCount(target, setting.key, all and 5 * step or step, look.most)
+      end
+    end,
+  })
+
+  AddButton(strip, control, function(self, view)
+    self:SetIcon(IPBUTTONS .. look.icon)
+    self:SetRolloverTitle(look.title)
+    look.update(self, view)
+  end)
+end
+
+-- As a hub's Construct a Shuttle button (customShuttleHub, customJumperShuttleHub).
+local function ShuttleButton(strip, site, view, class, setting)
+  local jumper = IsKindOf(class, "JumperShuttleHubBase")
+
+  CountButton(strip, site, setting, {
+    icon = jumper and "jumper_shuttle.png" or "shuttle.png",
+    title = T(821612835210), -- Construct a Shuttle
+    hint = T(9803), -- Construct, Cancel, then Ctrl+click Construct five
+    -- The same for the gamepad, five on X.
+    hint_gamepad = jumper and T(655064239120) or T(638585106531),
+    five = "ctrl",
+    most = M.ShuttleRoom,
+    update = function(self, view)
+      local room = M.ShuttleRoom(view) - view[setting.key]
+
+      -- The cost of a Shuttle, or No more shuttles can be constructed.
+      self:SetRolloverText(WithTags(room > 0 and T(324514950847) or T(174054841334), view))
+    end,
+  })
+end
+
+-- As a Station's Construct Train button (customStation). Its right click only cancels, as a site
+-- has no stock to take what decommissioning a Train gives back: in place of the game's hint, which
+-- names both, the button's title and the game's Cancel construction.
+local function TrainButton(strip, site, view, class, setting)
+  local title = T(14474) -- Construct Train
+
+  local function Hint(press, cancel, between)
+    return table.concat({
+      Untranslated(press .. " ") .. title,
+      T { 671573618991, shortcut = Untranslated(cancel) }, -- <shortcut> Cancel construction
+    }, between)
+  end
+
+  CountButton(strip, site, setting, {
+    icon = "train_button.png",
+    title = title,
+    hint = Hint("<left_click>", "<right_click>", "<newline>"),
+    hint_gamepad = Hint("<ButtonA>", "<ButtonY>", " "),
+    update = function(self, view)
+      self:SetRolloverText(WithTags(T(14473), view)) -- Construct Train rollover, with its cost
+      view:ConstructTrain_Update(self) -- Off while a tutorial builds Trains elsewhere.
+    end,
+  })
+end
+
 M.AddHeader, M.AddStrip = AddHeader, AddStrip
 M.NotifyButton, M.TraitsFilterButton, M.LinkButton = NotifyButton, TraitsFilterButton, LinkButton
 M.PriorityButton, M.ToggleButton, M.SwitchButton = PriorityButton, ToggleButton, SwitchButton
-M.OrderButtons = OrderButtons
+M.OrderButtons, M.ShuttleButton, M.TrainButton = OrderButtons, ShuttleButton, TrainButton

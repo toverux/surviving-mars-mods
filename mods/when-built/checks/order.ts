@@ -43,6 +43,8 @@ const MARKS: Record<string, string> = {
   specialization: 'OpenInfopanelItems(',
   rover_construction_class: 'OpenInfopanelItems(',
   construction_queue: '"ConstructDrone"',
+  queued_shuttles_for_construction: '"QueueConstructShuttle"',
+  trains_in_construction: '"ConstructTrain"',
   traits_filter: '"OpenFilterTraits"',
   harvest_type: 'Update(self, ResolvePropObj(',
   UIRange: '"<SelectionRadiusScale>"',
@@ -52,6 +54,8 @@ const MARKS: Record<string, string> = {
 // The same for the section of a setting that has a strip button too.
 const SECTION_MARKS: Record<string, string> = {
   construction_queue: 'T(408,',
+  queued_shuttles_for_construction: 'T(726161435938,',
+  trains_in_construction: 'T(14557,',
 };
 
 const failures: string[] = [];

@@ -1,7 +1,8 @@
 -- When Built: the settings, one entry per copy_params key, in the order the game's building panel
 -- (ipBuilding) creates their controls, which orders its strip's buttons and its sections alike.
 -- checks/order.ts pins it. A site's panel shows the strip buttons first, then the rows, both in
--- this order, but for a rocket's rows (ROCKET_ROWS); the building takes the settings in this order.
+-- this order, but for a rocket's rows (ROCKET_ROWS) and the order buttons (orders); the building
+-- takes the settings in this order.
 --   key       the building's field, a key ApplyCopyParams reads, or a key of the mod's own.
 --   class     the buildings that have it (default: every one); except, the classes among them that
 --             do not; unless, the name of a class member that is true on those that do not either;
@@ -15,6 +16,8 @@
 --   game_button what ToggleButton reads of the game's button: { class = name }, the button's own
 --             panel class, or the title, text, hint and hint_gamepad the game gives it inline,
 --             the title a function of the View and the class where buildings differ.
+--   orders    true: its button orders something to construct. It comes after the strip's others,
+--             where the game puts it first.
 --   row       the row builder (Rows.lua). A key another row edits has neither a button nor a row.
 --   spawns    its row spawns the game's own class, the one section names. That class gone, the row
 --             alone is left out.
@@ -61,6 +64,8 @@
 -- Resource rows (ResourceRows) take, besides answers:
 --   resources resources(view, class): the resources the built building lists.
 --   modes     the cycle of a resource's modes a click steps through, the last one refusing it.
+--   default_state the mode the building holds as no value, where the site can store it
+--             (smoke/sweep.lua).
 --   mode      the getter in answers, or of depot, giving a resource's mode.
 --   depot     depot(view): the stand-in whose methods draw the rows, where the depot is not the
 --             building itself (default: the View).
@@ -302,6 +307,10 @@ local function Settings()
     end
 
     return bld.user_include_in_lrt
+  end
+
+  local function MissingForPanel()
+    return MissingGlobal { "XTemplates", "XDefs" }
   end
 
   local TRADE_METHODS =
@@ -810,6 +819,57 @@ local function Settings()
       needs = { "GetUIOpenStatus", "IsOpened" },
       game_button = { class = "customStirlingGenerator" },
     },
+    -- How many Shuttles a hub and Trains a Station are to construct, under the building's own field
+    -- names, which its panel's texts read, ordered by its own method. As a Vehicle Bay's orders
+    -- below, a built one's go to neither its copy nor its rebuild.
+    {
+      key = "queued_shuttles_for_construction",
+      class = "ShuttleHubBase",
+      strip = { "customShuttleHub", "customJumperShuttleHub" },
+      button = M.ShuttleButton,
+      orders = true,
+      section = { "customShuttleHub", "customJumperShuttleHub" },
+      row = M.ShuttleSection,
+      broadcast = false,
+      when = M.HasOwnPanel,
+      valid = M.IsCount,
+      set = "QueueConstructShuttle",
+      gather = false,
+      needs = {
+        "CreateResourceRequests",
+        "GetShuttleConstructionCostsStr",
+        "GetSingleShuttleCostStr",
+      },
+      check = MissingForPanel,
+    },
+    {
+      key = "trains_in_construction",
+      class = "Station",
+      strip = "customStation",
+      button = M.TrainButton,
+      orders = true,
+      section = "customStation",
+      row = M.TrainSection,
+      broadcast = false,
+      when = M.HasOwnPanel,
+      valid = M.IsCount,
+      set = "ConstructTrain",
+      gather = false,
+      needs = {
+        "ConstructTrain_Update",
+        "GetConstructResourceAmountMP",
+        "GetConstructResourceAmountMetal",
+        "GetConstructResourceMP",
+        "GetConstructResourceMetal",
+        "GetConstructResourceTotalMP",
+        "GetConstructResourceTotalMetal",
+        "GetConstructTrainCostMP",
+        "GetConstructTrainCostMetal",
+        "GetServicingTrainsCount",
+        "GetTrainsSectionRollover",
+      },
+      check = MissingForPanel,
+    },
     {
       key = "transport_mode",
       class = "ShuttleHubBase",
@@ -976,6 +1036,7 @@ local function Settings()
       class = "DroneFactoryBase",
       strip = "customDroneFactory",
       button = M.OrderButtons,
+      orders = true,
       section = "customDroneFactory",
       row = M.OrderSection,
       broadcast = { class = "DroneFactoryBase", both_maps = true },

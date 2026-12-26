@@ -14,8 +14,8 @@ ClearRoute: unit route action
 ToggleCreateRouteMode: unit route action
 ConstructAndroid: covered by the construction_queue setting, drawn by OrderButtons (mod/Code/Header.lua)
 ConstructDrone: covered by the construction_queue setting, drawn by OrderButtons (mod/Code/Header.lua)
-ConstructTrain: production order on a built building
-QueueConstructShuttle: production order on a built building
+ConstructTrain: covered by the trains_in_construction setting, drawn by TrainButton (mod/Code/Header.lua)
+QueueConstructShuttle: covered by the queued_shuttles_for_construction setting, drawn by ShuttleButton (mod/Code/Header.lua)
 ConvertDroneToPrefab: drone action
 UseDronePrefab: drone action
 DropCarriedResourceFromUI: unit action

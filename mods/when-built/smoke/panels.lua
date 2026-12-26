@@ -60,12 +60,12 @@ local function UnfilledTags(id, win)
 end
 
 -- What the finished building's panel shows, read off the game: Notify first, the buttons of its
--- strip from the left, then the sections under it from the top.
+-- strip from the left, the mod's order buttons moved last, then the sections under it from the top.
 -- checks/order.ts pins the order for every building.
 local ORDERS = {
   DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
     .. "allow_service_in_connected accept_colonists",
-  DroneFactory = "notify construction_queue priority ui_working specialist_enforce_mode "
+  DroneFactory = "notify priority ui_working specialist_enforce_mode construction_queue "
     .. "rover_construction_class construction_queue overtime closed_shifts",
   DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
   Elevator = "notify priority ui_working user_include_in_lrt UIWorkRadius resource_storage_states",
@@ -82,7 +82,9 @@ local ORDERS = {
     .. "overtime closed_shifts",
   MartianUniversity = "notify priority ui_working training_policy specialization closed_shifts",
   MechanizedDepotConcrete = "notify priority ui_working user_include_in_lrt storage_mode",
-  ShuttleHub = "notify transport_mode priority ui_working",
+  ShuttleHub = "notify transport_mode priority ui_working queued_shuttles_for_construction",
+  StationSmall = "notify priority ui_working user_include_in_lrt trains_in_construction "
+    .. "transport_states",
   TradePad = "notify export_resource import_resource TradeAmount",
 }
 

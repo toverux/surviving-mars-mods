@@ -34,6 +34,15 @@ local function ShiftHeld()
   return ok and held
 end
 
+-- Whether the key that makes a click pass all is held.
+local function AllHeld(control)
+  if control.all == "ctrl" then
+    return CtrlHeld()
+  end
+
+  return control.all and ShiftHeld()
+end
+
 local Control = {}
 Control.__index = Control
 
@@ -46,10 +55,12 @@ Control.__index = Control
 --   broadcast       what a Ctrl+click reaches, as the SETTINGS field (default: the setting's).
 --                   false: neither the Ctrl+click nor its hint, for a picker, whose items do it.
 --   all             Shift+click and the gamepad's X pass all to change, as on the game's storage
---                   rows, and so does a Shift+right click where alt is set.
+--                   rows, and so does a Shift+right click where alt is set. "ctrl": Ctrl does in
+--                   Shift's place, on a control with no broadcast.
 --   alt             it takes a right click.
 --   alt_alone       a right click edits the clicked site alone, Ctrl held or not.
 --   alt_x           the gamepad's X makes the right click.
+--   alt_y           the gamepad's Y makes the right click, on a control with no broadcast.
 --   alt_rb          the gamepad's RB makes the right click.
 --   each            its Ctrl+click changes each site from what it holds, rather than setting them
 --                   all to one value, and its hint says so.
@@ -96,17 +107,19 @@ end
 
 -- A left click, or the gamepad's A.
 function Control:Press(gamepad, win)
-  self:Click(1, not gamepad and CtrlHeld(), not gamepad and self.all and ShiftHeld(), win)
+  self:Click(1, not gamepad and CtrlHeld(), not gamepad and AllHeld(self), win)
 end
 
--- A right click, or the gamepad's Y, its Ctrl+click.
+-- A right click, or the gamepad's Y, its Ctrl+click or, under alt_y, its right click.
 function Control:AltPress(gamepad, win)
   if gamepad then
     if self.broadcast ~= false then
       self:Click(1, true, false, win)
+    elseif self.alt_y then
+      self:Click(-1, false, false, win)
     end
   elseif self.alt then
-    self:Click(-1, not self.alt_alone and CtrlHeld(), self.all and ShiftHeld(), win)
+    self:Click(-1, not self.alt_alone and CtrlHeld(), AllHeld(self), win)
   end
 end
 
