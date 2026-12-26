@@ -111,9 +111,32 @@ load_save() {
   echo "load error: $err" >&2; return 1
 }
 
+# Re-runs the local copy's code. Every loaded copy of a mod reads its files from the one path
+# Mod/<ModId>/, where the last copy mounted hides the others: with a store copy loaded too, the
+# local one could run the store's files, so it is an error. Disabling the store copy in the running
+# game unmounts that path, and leaves the local one no file until a restart.
 reload() {
   need_mod "${1:-}"
-  bun "$HERE/sm.ts" 'local d = table.find_value(ModsLoaded, "id", "'"$(mod_field "$1" id)"'") d:LoadCode() local s = SelectedObj SelectObj(false) CreateRealTimeThread(function() Sleep(300) SelectObj(s) end) return "reloaded"'
+  bun "$HERE/sm.ts" "
+    local id, here = '$(mod_field "$1" id)', false
+
+    for _, d in ipairs(ModsLoaded) do
+      if d.id == id then
+        if d.source ~= 'appdata' then
+          error('the ' .. d.source .. ' copy of ' .. id .. ' is loaded: disable it and restart', 0)
+        end
+        here = d
+      end
+    end
+    if not here then error(id .. ' is not loaded', 0) end
+
+    local errors = here:LoadCode()
+    if errors then error(table.concat(errors, '\\n'), 0) end
+
+    local s = SelectedObj
+    SelectObj(false)
+    CreateRealTimeThread(function() Sleep(300) SelectObj(s) end)
+    return 'reloaded'"
 }
 
 # Prints the save's file name.
@@ -351,31 +374,50 @@ link() {
 # The lines of a list the game's Lua chunk $1 answers, as sm.ts prints it: one quoted string.
 bridge_lines() { bun "$HERE/sm.ts" "$1" | sed -e 's/^"//' -e 's/"$//' -e 's/\\$//'; }
 
-# The enabled store copies of the repo's mods, one "<provider> <provider id> <mod id>" per line.
+# The store copies of the repo's mods the game has loaded or its playset enables, one
+# "<provider> <provider id> <mod id>" per line. The two differ until the game applies a change to
+# its playset.
 store_copies() {
   local folder ids=""
 
-  for folder in $(mod_folders); do ids+="[\"$(mod_field "$folder" id)\"] = true, "; done
-  bridge_lines "local ids, t = { $ids }, {} for _, e in ipairs(g_ModManager.active_playset.subscribed_mods) do if e.is_enabled and e.provider ~= 'local' and ids[e.id] then t[#t + 1] = e.provider .. ' ' .. e.provider_id .. ' ' .. e.id end end return table.concat(t, '\\n')"
+  for folder in $(mod_folders); do ids+="['$(mod_field "$folder" id)'] = true, "; done
+  bridge_lines "
+    local ids, loaded, t = { $ids }, {}, {}
+
+    for _, d in ipairs(ModsLoaded) do loaded[d.source .. ' ' .. d.id] = true end
+    for _, e in ipairs(g_ModManager.active_playset.subscribed_mods) do
+      if e.provider ~= 'local' and ids[e.id]
+        and (e.is_enabled or loaded[e.provider .. ' ' .. e.id]) then
+        t[#t + 1] = e.provider .. ' ' .. e.provider_id .. ' ' .. e.id
+      end
+    end
+    return table.concat(t, '\\n')"
 }
 
-# FAIL lines for each link of `link` that is missing or points elsewhere, and for a store copy of
-# a mod of the repo the running game's playset enables, which loads beside the link's payload.
+# A FAIL line for the store copies of the repo's mods in the running game, each loading beside its
+# link's payload. Read once the account's sync is over, which can enable one the game then loads.
+check_copies() {
+  local copies
+
+  { playset_settled && copies="$(store_copies)"; } \
+    || { echo "FAIL link: the game's playset could not be read"; return 1; }
+  [ -z "$copies" ] && return
+  echo "FAIL link: store copy in the game, disable it and restart (docs/agents/game.md, wait):" \
+    "$(sed -E 's/^(.*) (.*)$/\2 (\1)/' <<<"$copies" | paste -sd , | sed 's/,/, /g')"
+  return 1
+}
+
+# FAIL lines for each link of `link` that is missing or points elsewhere, and those of
+# check_copies.
 check_links() {
-  local folder id copies status=0
+  local folder id status=0
 
   for folder in $(mod_folders); do
     id="$(mod_field "$folder" id)"
     [ "$(readlink "$APPDATA/Mods/$id" || true)" = "$MODS/$folder/mod" ] \
       || { echo "FAIL link: Mods/$id is not mods/$folder/mod (run: tools/game.sh link)"; status=1; }
   done
-  copies="$(store_copies)" \
-    || { echo "FAIL link: the game's playset could not be read"; status=1; copies=""; }
-  [ -z "$copies" ] || {
-    echo "FAIL link: store copy enabled in the game, disable it:" \
-      "$(sed -E 's/^(.*) (.*)$/\2 (\1)/' <<<"$copies" | paste -sd , | sed 's/,/, /g')"
-    status=1
-  }
+  check_copies || status=1
   [ "$(readlink "$APPDATA/Mods/DevBridge" || true)" = "$BRIDGE" ] \
     || {
       echo "FAIL link: Mods/DevBridge is not dev/DevBridge (run: tools/game.sh link)"
@@ -639,7 +681,7 @@ case "${1:-}" in
   start) start ;;
   stop) stop ;;
   restart) stop; start ;;
-  wait) wait_bridge "${2:-}" ;;
+  wait) wait_bridge "${2:-}"; check_copies >&2 ;;
   load) load_save "${2:-}" ;;
   save) save_game "${2:-}" ;;
   reload) reload "${2:-}" ;;
