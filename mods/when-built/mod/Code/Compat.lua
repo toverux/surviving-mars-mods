@@ -131,6 +131,7 @@ local function ElevatorDepotRows()
     end,
     resources = station.resources,
     modes = STATES,
+    default_state = "to_underground",
     mode = "GetDepotState",
     row_title = function(name, state)
       return name .. Untranslated(" · ") .. WORDS[state]

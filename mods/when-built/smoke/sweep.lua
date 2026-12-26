@@ -10,6 +10,9 @@
 -- UndergroundMap.City, or WhenBuiltWide.asteroid once smoke/wide.lua ran; untouched = true leaves
 -- the sites as placed; plain = true adds the templates with no setting of their own, but an On/Off,
 -- a priority, or upgrades.
+-- A control a change adds to a panel shifts that template's clicks: a FAIL on a setting the change
+-- leaves alone can be an older mismatch the clicks now reach, which other seeds show with the
+-- change taken out.
 
 local Panel = WhenBuiltPanel
 local M = WhenBuilt
@@ -229,10 +232,17 @@ local SHIFTS = {
 }
 
 -- The value as text, the same for none, 0, and a table left empty, which the game reads alike.
-local function Text(value)
+-- default: the setting's default_state, left out.
+local function Text(value, default)
   if type(value) == "table" then
     value = table.copy(value)
     value[Panel.REFUSED] = nil
+
+    for res, state in pairs(value) do
+      if state == default then
+        value[res] = nil
+      end
+    end
     value = next(value) ~= nil and value or false
   end
 
@@ -248,7 +258,7 @@ local function Shown(obj, class, settings, read)
   }
 
   for _, setting in ipairs(settings) do
-    shown[setting.key] = Text(read(setting))
+    shown[setting.key] = Text(read(setting), setting.default_state)
   end
   for _, field in ipairs(Panel.FIELDS) do
     shown[field] = obj[field] ~= nil and Text(obj[field]) or nil
