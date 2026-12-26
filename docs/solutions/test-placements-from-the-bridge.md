@@ -10,7 +10,7 @@ symptoms:
   - 'HexGetCable or HexGetPipe finds nothing where a line was just placed'
   - 'Destroy() leaves no ruin and Rebuild() has nothing to act on'
 tags: [smoke, bridge, placement, fixture, freight]
-updated: 2026-12-23
+updated: 2026-12-26
 ---
 
 # Buildings placed from the bridge fail, misbehave or crash
@@ -25,7 +25,7 @@ updated: 2026-12-23
 - A hex is `const.GridSpacing` map units (1,000, 10 m): a building goes N hexes from another at `N * const.GridSpacing` along x, the same distance along y spanning more hexes.
 - A site outside every drone controller's range shows "Outside Drone controller range": quick-build a `DroneHub` nearby.
 - Dome sites (`labels.ConstructionSiteWithHeightSurfaces`) and freight lines (`labels.FreightStationConstructionSite`) are absent from `labels.ConstructionSite`: keep the handle `PlaceConstructionSite` returns.
-- `instant_build` templates (depots, rockets, pods, dumps) complete on placement from the bridge, even paused; a player's placement keeps the site while rocks or stockpiles lie under its footprint (`ConstructionController:Place`). Test a site's panel and settings on a dev subclass with `instant_build = false` (`dev/DevBridge/Code/DevDepot.lua`), and build points where the template has none (a dump), whose site completes at once too. A dev subclass has no build menu preset, so `UIGetBuildingPrerequisites` and `CanCopy` fail on it: ask those of the game's own template's site, in the bridge call that places it, as `mods/when-built/smoke/panels.lua` does.
+- `instant_build` templates (depots, rockets, pods, dumps) complete on placement from the bridge, even paused; a player's placement keeps the site while rocks or stockpiles lie under its footprint (`ConstructionController:Place`). Passing `waste_rocks_underneath = {}` keeps the site until game time runs, when it completes by itself: read and complete it in the call that places it, with no yield between, as `mods/when-built/smoke/storage.lua` does. A site that must last longer takes a dev subclass with `instant_build = false` (`dev/DevBridge/Code/DevDepot.lua`), and build points where the template has none (a dump), whose site completes at once too. A dev subclass has no build menu preset, so `UIGetBuildingPrerequisites` and `CanCopy` fail on it: ask those of the game's own template's site, in the bridge call that places it, as `mods/when-built/smoke/panels.lua` does.
 - Spires (`dome_spot == "Spire"`, such as WaterReclamationSystem) error in `GameInit` outside a dome; CrystalStatue and landscape sites raise errors of the game's own too.
 - Force-completing every template crashes the game natively on the `LandscapeLake` prefab.
 - A probe building freight lines can leave `FreightStationPart` objects with no parent, which break later placements (`FreightStation.lua:134`): delete them with `ResolveMap(UICity):MapGet("map", "FreightStationPart")`.
