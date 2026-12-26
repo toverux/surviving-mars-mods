@@ -1,17 +1,18 @@
 -- The sites of placers, whose building places a rocket or a rover and deletes itself (Places,
 -- Core.lua), run three times (tools/game.sh smoke).
 --   1  places the sites. A lander's and a supply rocket's show the rocket's settings in its panel's
---      order, a rover's Notify alone. A click on Refuel and on the upgrade steps each, a right
---      click on Refuel, which the game's row does not take, neither. Selects the lander's site,
---      beside which it builds a depot.
+--      order, a rover's Notify alone. A click on Refuel, on the upgrade and on its bell steps each,
+--      a right click on Refuel, which the game's row does not take, none. Selects the lander's
+--      site, beside which it builds a depot.
 --   2  its range preview shows, at the range set, and goes with the selection. A Ctrl+click on
 --      Refuel, which the game's row does not take, reaches no other site, now that the sites joined
 --      their labels. Completes them all, the placer of one moved before it places its rocket, and
 --      runs game time until the rockets work: one shows no Refuel row before.
 --   3  each rocket holds what its site did, an untouched one what a new site shows, its Refuel row
 --      looking as a site's set the same, and the notification names the lander and the rover. The
---      lander serves the depot, in the range set. The moved one's settings are lost with one log
---      line. Deletes everything.
+--      lander serves the depot, in the range set, and its upgrade completed, asked for on the site,
+--      is notified by the rocket's name. The moved one's settings are lost with one log line.
+--      Deletes everything.
 
 local M = WhenBuilt
 
@@ -126,6 +127,10 @@ if not state then
     (Value(sites.lander, "queued_upgrades") or empty_table)[UPGRADE],
     "a click does not queue the upgrade"
   )
+
+  OnControl(sites.lander, "queued_upgrades", function(row)
+    WhenBuiltPanel.Click(WhenBuiltPanel.Bell(row, UPGRADE))
+  end)
 
   for name, set in pairs {
     lander = { notify = true, priority = 3, refuel_disabled = true, UIWorkRadius = 12 },
@@ -307,6 +312,23 @@ Expect(
   SmrPlay.Logged("built: no UniversalLanderRocket where it places one", state.logged) == 1,
   "moved lander: its lost settings have no log line, or several"
 )
+
+-- Last, as the upgrade changes the rocket's fuel.
+if lander then
+  RemoveNotification(M.UPGRADE_NOTIFICATION)
+  lander:ApplyUpgrade(UPGRADE)
+
+  local listed = FindNotification(M.UPGRADE_NOTIFICATION)
+  local item = listed and listed:GetItems()[1]
+  local text = item and TTranslate(item.ItemText, item)
+  local name = TTranslate(lander:GetDisplayName(), lander)
+
+  Expect(
+    text and text:find(name .. ": ", 1, true) == 1 and item.obj == lander,
+    "lander: its upgrade completed, the notification lists " .. tostring(text)
+  )
+  RemoveNotification(M.UPGRADE_NOTIFICATION)
+end
 
 made[#made + 1] = state.depot
 for _, unit in ipairs(made) do

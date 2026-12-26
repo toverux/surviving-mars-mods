@@ -68,6 +68,10 @@
 --   upgrades a queued id the template lacks is skipped and named in the log line while the others
 --            start, an upgrade locked again before completion is skipped, and a queue of another
 --            shape is ignored, logged.
+--   bells    with the upgrades' notification gone, or a bell's draw raising an error, an upgrade's
+--            row on a site and on a finished building is as the game or the mod draws it with no
+--            bell, still taking clicks, the other features on. A building that was asked for its
+--            upgrade completes it, listing nothing. A broken draw is one log line.
 -- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = WhenBuilt
@@ -1183,5 +1187,92 @@ Expect(SmrPlay.Logged(AI .. ' = "yes", } ignored') > 0, "upgrades: no log line f
 DoneObject(known)
 DoneObject(shaped)
 Expect(not next(M.failures), "upgrades: recorded a failure")
+
+-- bells
+local bells = {
+  site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0),
+  built = PlaceConstructionSite(UICity, "MachinePartsFactory", point(145000, 470000), 0):Complete(
+    true
+  ),
+}
+WhenBuiltPanel.WaitBuilt { bells.built }
+bells.built:ConstructUpgrade(AI)
+
+local function ExpectPlain(case)
+  for name, obj in sorted_pairs(bells) do
+    local window = name == "site" and WhenBuiltPanel.Open(obj) or WhenBuiltPanel.OpenUpgrades(obj)
+    local row = name == "site" and WhenBuiltPanel.Control(window, "queued_upgrades", AI)
+
+    for _, win in ipairs(name == "built" and window[1] or empty_table) do
+      if IsKindOf(win, "InfopanelActiveSection") and obj:GetUpgradeID(win.context.i) == AI then
+        row = win
+      end
+    end
+
+    Expect(not WhenBuiltPanel.Bell(window, AI), "bells: " .. case .. ", a bell on the " .. name)
+    Expect(
+      row and row.idContent.Margins == box(2, 0, 20, 0),
+      "bells: " .. case .. ", no upgrade row as the game's on the " .. name
+    )
+
+    if name == "site" and row then
+      local before = (M.View(obj).queued_upgrades or empty_table)[AI]
+
+      WhenBuiltPanel.Click(row)
+      Expect(
+        (M.View(obj).queued_upgrades or empty_table)[AI] ~= before,
+        "bells: " .. case .. ", the row takes no click"
+      )
+    end
+    window:delete()
+  end
+end
+
+local bells_preset = NotificationPresets[M.UPGRADE_NOTIFICATION]
+NotificationPresets[M.UPGRADE_NOTIFICATION] = nil
+M.Validate()
+ExpectPlain("no preset")
+Expect(#M.disabled == 1, "bells: no preset, disabled " .. #M.disabled .. " features")
+bells.built.notify_upgrades = { [AI] = true }
+bells.built:ApplyUpgrade(AI)
+Expect(bells.built:HasUpgrade(AI), "bells: no preset, an upgrade did not complete")
+Expect(not bells.built.notify_upgrades, "bells: no preset, an upgrade completed is still asked for")
+NotificationPresets[M.UPGRADE_NOTIFICATION] = bells_preset
+M.Validate()
+Expect(#M.disabled == 0, "bells: still disabled after restoring")
+Expect(not next(M.failures), "bells: no preset, recorded a failure")
+Expect(not FindNotification(M.UPGRADE_NOTIFICATION), "bells: no preset, it notified")
+
+DoneObject(bells.built)
+bells.built =
+  PlaceConstructionSite(UICity, "MachinePartsFactory", point(190000, 470000), 0):Complete(true)
+WhenBuiltPanel.WaitBuilt { bells.built }
+bells.built:ConstructUpgrade(AI)
+
+config.DisableErrorReporting = true
+local set_title = rawget(XTextButton, "SetRolloverTitle")
+local game_title = XTextButton.SetRolloverTitle
+XTextButton.SetRolloverTitle = function(win, ...)
+  if rawget(win, "WhenBuiltBell") then
+    error("injected bell")
+  end
+
+  return game_title(win, ...)
+end
+local plain_ok, plain = pcall(ExpectPlain, "a draw broken")
+XTextButton.SetRolloverTitle = set_title
+config.DisableErrorReporting = reporting
+
+Expect(plain_ok, "bells: a draw broken: " .. tostring(plain))
+Expect(next(M.failures), "bells: a draw broken, no failure")
+for context, count in sorted_pairs(M.failures) do
+  Expect(
+    SmrPlay.Logged(context .. " failed") == 1,
+    "bells: " .. context .. ", " .. count .. " failures, not one log line"
+  )
+end
+M.failures = {}
+DoneObject(bells.site)
+DoneObject(bells.built)
 
 return (failed and "FAIL faults\n" .. table.concat(lines, "\n")) or "PASS faults"

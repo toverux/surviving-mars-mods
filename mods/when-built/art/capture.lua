@@ -142,8 +142,8 @@ function A.Factory()
   local site =
     PlaceConstructionSite(UICity, "MachinePartsFactory", A.factory_spot[1], A.factory_spot[2])
 
-  -- Its first three upgrades unlocked (more rows would overflow the panel), two of them queued, so
-  -- the site's rows show both states.
+  -- Its first three upgrades unlocked (more rows would overflow the panel), two of them queued, one
+  -- of these with its bell on, so the rows show every state.
   local upgrades = {}
 
   for i = 1, 3 do
@@ -155,6 +155,7 @@ function A.Factory()
     params.notify, params.priority = true, 3
     params.closed_shifts, params.closed_workplaces = { false, false, true }, { 0, 4 }
     params.queued_upgrades = { [upgrades[1]] = true, [upgrades[2]] = true }
+    params.notify_upgrades = { [upgrades[1]] = true }
   end)
   ObjModified(site)
   A.factory = site.handle
@@ -201,10 +202,12 @@ local PANEL_PARAMS = {
     params.notify, params.priority = true, 3
     UIColony:UnlockUpgrade("HydroponicFarm_Automation")
     params.queued_upgrades = { HydroponicFarm_Automation = true }
+    params.notify_upgrades = { HydroponicFarm_Automation = true }
   end,
   SmartApartmentsCCP1 = function(params)
     UIColony:UnlockUpgrade("SmartApartmentsCCP1_HomeCollective")
     params.queued_upgrades = { SmartApartmentsCCP1_HomeCollective = true }
+    params.notify_upgrades = { SmartApartmentsCCP1_HomeCollective = true }
     params.closed_residence_slots = 5
   end,
   FreightStation = function(params)

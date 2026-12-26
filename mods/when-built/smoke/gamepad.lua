@@ -19,6 +19,11 @@
 --   the title     on a factory's site, the Work Shifts title takes the focus as the built factory's
 --                 own does, each press on it going where the same press goes there, and A on it
 --                 changes nothing.
+--   the bells     on a factory's site, then on the built factory: Right from an upgrade's row
+--                 reaches its bell, lit, its rollover open, where A asks for the notification with
+--                 the upgrade left as it is, X does nothing, and Left goes back to the row. Down
+--                 from the bell reaches the next upgrade's row. The bell of an upgrade not turned
+--                 on does nothing. Under the mouse's pointer, the bell is lit and its row is not.
 
 local failures = {}
 local function Expect(ok, text)
@@ -324,6 +329,73 @@ Expect(
   ValueToLuaCode(WhenBuilt.Stored(factory)) == before,
   "a press on the Work Shifts title changed what the building gets"
 )
+
+-- The bells.
+local AI, AMPLIFY = "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Amplify"
+UIColony:UnlockUpgrade(AI)
+UIColony:UnlockUpgrade(AMPLIFY)
+WhenBuilt.Set(factory, "queued_upgrades", { [AI] = true })
+factory_built:ConstructUpgrade(AI)
+
+for _, obj in ipairs { factory, factory_built } do
+  local name = obj == factory and "a site's bell: " or "a building's bell: "
+  Show(obj)
+
+  local bell, dimmed = WhenBuiltPanel.Bell(panel, AI), WhenBuiltPanel.Bell(panel, AMPLIFY)
+  Expect(bell and dimmed, name .. "missing")
+
+  if bell and dimmed then
+    local row = bell.parent
+    local function Asked(id)
+      local source = obj == factory and WhenBuilt.View(obj) or obj
+      return (source.notify_upgrades or empty_table)[id] or false
+    end
+    local function Coming()
+      return obj == factory and WhenBuilt.View(obj).queued_upgrades[AI]
+        or obj == factory_built and obj:IsUpgradeBeingConstructed(AI)
+    end
+
+    -- The pointer enters a bell before its row.
+    desktop:SetLastMouseTarget(false)
+    desktop:SetLastMouseTarget(bell, bell.box:Center())
+    Expect(
+      bell.idShine:GetVisible() and not row.idRolloverBack:GetVisible(),
+      name .. "under the pointer, it is not lit, or its row is"
+    )
+    desktop:SetLastMouseTarget(row, row.box:Center())
+    Expect(row.idRolloverBack:GetVisible(), name .. "left for its row, the row is not lit")
+    desktop:SetLastMouseTarget(false)
+
+    row:SetFocus()
+    Expected("DPadRight", bell)
+    Expect(
+      bell.idShine:GetVisible() and RolloverControl == bell and RolloverWin,
+      name .. "focused, it is not lit, or has no rollover"
+    )
+    Expect(not row.idRolloverBack:GetVisible(), name .. "focused, its row is still lit")
+    Press("ButtonA")
+    Expect(Asked(AI) and Coming(), name .. "A did not ask, or changed the upgrade")
+    Press("ButtonA")
+    Expect(not Asked(AI) and Coming(), name .. "a second A still asks, or changed the upgrade")
+    Press("ButtonX")
+    Expect(not Asked(AI), name .. "X, which it does not hint, asks")
+    Expected("DPadLeft", row)
+    Expected("DPadRight", bell)
+
+    local below = Press("DPadDown")
+    Expect(
+      below and below.parent == row.parent and below ~= row and below.box:miny() >= row.box:maxy(),
+      name .. "Down focused " .. Name(below) .. ", not the next upgrade's row"
+    )
+
+    dimmed.parent:SetFocus()
+    Press("DPadRight")
+    if Focus() == dimmed then
+      Press("ButtonA")
+    end
+    Expect(not Asked(AMPLIFY), name .. "disabled, it asked")
+  end
+end
 
 Close()
 

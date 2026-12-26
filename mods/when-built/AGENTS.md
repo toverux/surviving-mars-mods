@@ -12,6 +12,7 @@ Bare paths in this file start from `mods/when-built/`.
 - **Setting**: a `SETTINGS` entry (`mod/Code/Settings.lua`, whose header documents the fields).
 - **Control**: what a setting's clicks, Set for all and hints do on a site, whatever window shows it.
 - **Strip**: the hex buttons at the top of a building's panel; its **sections** are listed under it. The mod's **header** has a strip of its own.
+- **Bell**: the second button of an upgrade's row, Notify When Upgraded, on a site and on the finished building alike (`Upgrades.lua`): the one control the mod adds to a finished building's panel.
 - **View**: the read-only stand-in for the future building every panel value is read through: site settings, then template, then class, with modifiers.
 - **Settle**: turn what the player stored into what the building will have, once laws, bonuses and the place had their say (ADR 0006). The View answers settled, `Stored` as stored.
 - **Pose**: how a model stands to show a setting (an open Stirling Generator, a scrubber's ball at its range's height). A site's follows its settings at once; the finished building starts from the game's pose and plays the game's own animation.
@@ -21,7 +22,7 @@ Bare paths in this file start from `mods/when-built/`.
 
 Every file of `mod/Code/`, `smoke/` and `checks/` opens with a header saying what it holds.
 
-- `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Shifts.lua` (work shifts: settling, clicks, what the built building gets back), `Orders.lua` (what a Vehicle Bay, a Shuttle Hub and a Station are to construct: clicks, placing a bay's orders once built), `Projects.lua` (what a project is, its notification), `Controls.lua`, `Pose.lua` (the model of a site and of the construction cursor), `Header.lua` (strip buttons), `Rows.lua` (sections), `TraitsFilter.lua`, `Compat.lua` (what one other mod needs, an entry each), `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
+- `mod/Code/`: `Core.lua` (View, `Validate`, apply), `Settings.lua`, `Shifts.lua` (work shifts: settling, clicks, what the built building gets back), `Orders.lua` (what a Vehicle Bay, a Shuttle Hub and a Station are to construct: clicks, placing a bay's orders once built), `Projects.lua` (what a project is, its notification), `Controls.lua`, `Pose.lua` (the model of a site and of the construction cursor), `Header.lua` (strip buttons), `Upgrades.lua` (the bell, its notification), `Rows.lua` (sections), `TraitsFilter.lua`, `Compat.lua` (what one other mod needs, an entry each), `Hooks.lua` (the section, the site's stand-in methods, the game hooks), all sharing the `WhenBuilt` table.
 - `smoke/`: every step finds controls through `WhenBuiltPanel` (`controls.lua`). A setting's case goes in `place.lua`, its place on the panel in `ORDERS` (`panels.lua`), an error path in `faults.lua`, a project's in `projects.lua`; `storage.lua` compares the resource lines and capacity of every depot, dump and station; `defaults.lua` covers every untouched site by itself but a placer's, which is `rocket.lua`'s. `contexts.lua`, `laws.lua`, `sweep.lua` and `wide.sh` (with `wide.lua`) compare sites with their buildings under laws, bonuses and the like (`docs/contexts.md`). `compat.lua` holds a case per entry of `Compat.lua`, skipped while its mod is off; `mods.txt` lists the mods `tools/game.sh mods on when-built` turns on for it.
 - `checks/`: `buttons.txt` lists the game button actions left out, with the reason, and `laws.txt` what each law, game rule, sponsor and commander does to a setting. To see `laws.ts`, `order.ts` or `pins.ts` fail, edit the rule in a copy of `ModTools/Src` under a fake `HOME`; for `strip.ts`, a pack of edited sprites in its `Packs/`.
 
@@ -49,6 +50,7 @@ Before adding or moving one, shoot the built panel beside the site's and compare
 ## Save safety
 
 The mod writes `site.copy_params` keys, and on a built extender `uplink_handle`, the handle of the target site it waits on (`LinkUplink`, `Core.lua`), cleared once the wait ends.
+A finished building holds `notify_upgrades`, the upgrades it is still to notify of, each leaving it as it completes, and a pending Upgrade Complete notification the entries of `OnUpgraded` (`Upgrades.lua`): their names and shapes are save keys too.
 A pending Project Complete notification holds the plain entries of `ReadProject` (`Projects.lua`): their names and shapes are save keys too.
 The link mode also leaves the game's `interaction_mode` field on an extender's site.
 A site's model keeps its pose in a save; without the mod it stays so until the site completes, into a building with the game's own.

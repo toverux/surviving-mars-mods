@@ -35,6 +35,7 @@ Ctrl+click sets the value on every construction site of the same building.
 ## Also included
 
 - "Notify When Built" notifies you when the site completes, and "Notify When Done" when a landscaping or Blast Mining project does. Click to cycle through what was completed.
+- "Notify When Upgraded", the bell on an upgrade's row, notifies you when that upgrade completes. It's on the finished building too.
 - A copy (Ctrl+C) of a building or of its construction site starts with its settings.
 - Copy a construction site and the new sites inherit its construction priority.
 - You can copy the construction site of a depot or a dumping site, which the game only allows once it's built.

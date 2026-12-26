@@ -1,6 +1,8 @@
 ID,Text,Translation,VoiceActor,Context
 594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> En ajouter un à la file de chaque site : <name>,,
 594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> En ajouter un à la file de chaque site : <name>,,
+594802000068,<hint><newline><em>Ctrl + <left_click></em> Set for all <name>,<hint><newline><em>Ctrl + <left_click></em> Définir pour les <name>,,
+594802000069,<hint><newline><ButtonY> Set for all <name>,<hint><newline><ButtonY> Définir pour les <name>,,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> Définir pour tous les sites : <name>,,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> Définir pour tous les sites : <name>,,
 594802000047,<ButtonA> Change,<ButtonA> Modifier,,
@@ -28,3 +30,9 @@ ID,Text,Translation,VoiceActor,Context
 594802000053,Set for all <name> sites,Définir pour tous les sites : <name>,,
 594802000051,<hint><newline><right_click> Clear filter,<hint><newline><right_click> Effacer le filtre,,
 594802000052,<hint><newline><ButtonX> Clear filter,<hint><newline><ButtonX> Effacer le filtre,,
+594802000065,Start the upgrade first.,Lancez d’abord l’amélioration.,,
+594802000064,Turn on the upgrade first.,Activez d’abord l’amélioration.,,
+594802000062,Notify When Upgraded,Notifier après amélioration,,
+594802000063,Show a notification when this upgrade completes. Click it to view the building.,Afficher une notification à la fin de cette amélioration. Cliquez dessus pour voir le bâtiment.,,
+594802000066,Upgrade Complete,Amélioration terminée,,
+594802000067,<DisplayName>: <upgrade>,<DisplayName> : <upgrade>,,

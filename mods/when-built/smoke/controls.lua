@@ -2,8 +2,8 @@
 -- first by sequence.sh: the global WhenBuiltPanel. The mod marks each window it adds for a setting
 -- with the setting's key (WhenBuiltSetting), and with which of the setting's controls it is where
 -- it has several (WhenBuiltItem: a resource or its group, an upgrade, a shift, a slot, the uplink's
--- "target" beside its Link button). Its MarkProject marks a landscaping or Blast Mining project for
--- the steps that need one.
+-- "target" beside its Link button). An upgrade's bell sits inside its row, found by Panel.Bell. Its
+-- MarkProject marks a landscaping or Blast Mining project for the steps that need one.
 
 local Panel = {}
 
@@ -85,6 +85,30 @@ function Panel.Control(window, key, item)
 
     if win.WhenBuiltSetting == key and of_item then
       return win
+    end
+  end
+end
+
+-- A finished building's upgrade section, built off screen: the caller deletes it.
+function Panel.OpenUpgrades(bld)
+  local window = XWindow:new({}, terminal.desktop)
+
+  sectionUpgrades:new(nil, window, bld)
+  window:Open()
+  return window
+end
+
+-- The bell on the row of an upgrade in window, a site's or a finished building's, or nil. The mod
+-- marks it with the upgrade's id (WhenBuiltBell).
+function Panel.Bell(window, id)
+  if rawget(window, "WhenBuiltBell") == id then
+    return window
+  end
+
+  for _, child in ipairs(window) do
+    local bell = Panel.Bell(child, id)
+    if bell then
+      return bell
     end
   end
 end

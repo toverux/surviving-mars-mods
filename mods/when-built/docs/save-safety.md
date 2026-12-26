@@ -27,6 +27,11 @@ From a release with projects, also these, marked by `WhenBuiltPanel.MarkProject`
 - **Pending**: a Flatten project on the surface and a Clear one underground, Notify on, completed right before the save: Project Complete, which lasts a minute of real time, counts two.
 - **Marked**: a Flatten project with Notify on, left unbuilt.
 
+From a release with the upgrades' bell (`notify_upgrades`), also these, the upgrades `MachinePartsFactory_FactoryAI`, `MachinePartsFactory_Automation` and `MachinePartsFactory_Amplify` unlocked:
+
+- **Belled**: a `MachinePartsFactory` site with the first two in `queued_upgrades` and `notify_upgrades`, left unbuilt.
+- **Upgrading**: another completed from such a site, game time run until both upgrades are under construction, then the first one completed (`ApplyUpgrade`) right before the save: Upgrade Complete, which lasts a minute of real time, lists it, and the building's `notify_upgrades` holds the second alone.
+
 From a release with a Vehicle Bay's orders, also these, the techs `DronePrinting`, `ThePositronicBrain` and `RoverPrinting` researched:
 
 - **Ordered**: a `DroneFactory` site with `construction_queue` set to `{ "Drone", "Android", "Drone" }` and `rover_construction_class` to `"RCTransportBuilding"`.
@@ -55,6 +60,7 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 7. The ordered bay's site completes into a bay with the same `construction_queue`, in order, and `rover_construction_class`.
 8. The counted sites complete into a hub and a station with the same counts, the station's `construction_queue` holding three `"Train"`.
 9. Project Complete still counts the pending projects, each named with its icon, and clicks view each on its map; the marked project, completed, joins it.
+10. Upgrade Complete still lists the upgrading factory's first upgrade, by both names, and a click selects it. Its second one's bell reads ON on its panel; completed, it joins the list, and `notify_upgrades` is gone from the building. The belled site completes into a factory holding both.
 
 ## Without the mod
 
@@ -66,4 +72,5 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 - The ordered bay completes with no order, and so do the counted hub and station.
 - Every extender completes unlinked, with the game's "not connected to an Uplink" warning. The waiting one keeps its `uplink_handle`, which the game never reads, and links by hand (`SetUplink`) as a fresh one does.
 - Selecting the site saved in link mode starts no link mode.
+- The pending Upgrade Complete is gone. The upgrading factory keeps its `notify_upgrades`, which the game never reads, and its second upgrade completes with no notification. The belled site's building starts neither upgrade.
 - The pending Project Complete is gone, and the marked project completes, with no notification.

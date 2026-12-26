@@ -24,7 +24,7 @@ caption_3 = Universities, farms, residences, stations, depots and more
 # Each safe row: game icon name | title. The icon is one of the game's section icons
 # (art/work/game/IconsRemaster/Sections/). Add or remove also_N and safe_N lines freely.
 title_also = Also included
-also_1 = notify | Notify When Built | A notification when the site completes
+also_1 = notify | Notify When Built, Notify When Upgraded | A notification when the site or an upgrade completes
 also_2 = copy | Copy (Ctrl+C) keeps the settings | From a building or from its construction site
 also_3 = priority | Copies inherit construction priority | From the construction site you copied
 also_4 = depot | Copy a depot’s construction site | Dumping sites too, before they are built

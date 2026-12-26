@@ -112,38 +112,67 @@ end
 
 ---- The strip's buttons --------------------------------------------------------
 
--- Adds the game's strip button to strip, showing control. update(self, view) draws all but the
--- hints from the View. A button whose first draw fails is left out.
-local function AddButton(strip, control, update)
-  -- The class's own new would send the button to the panel's main strip.
-  local button = XTextButton.new(InfopanelButton, {
-    WhenBuiltItem = control.item,
-    FoldWhenHidden = true,
-    AltPress = control.alt or control.broadcast ~= false,
-    OnContextUpdate = function(self)
-      control:Draw(self, update)
-    end,
-    OnPress = function(self, gamepad)
-      control:Press(gamepad, self)
-    end,
-    OnAltPress = function(self, gamepad)
-      control:AltPress(gamepad, self)
-    end,
-    OnShortcut = function(self, shortcut, source, ...)
-      if shortcut == "ButtonY" and source == "gamepad" then
-        -- XButton would press it without the gamepad flag, as a right click.
-        self:Press(true, false, true)
-        return "break"
-      end
+-- Adds to parent a button of the game's showing control. look.update(self, view) draws all but the
+-- hints from the View; look.class is the window class (default: the strip's), look.props its other
+-- properties, look.build(button) sets up what no update redoes. A button whose first draw fails is
+-- left out. Returns the button.
+local function NewButton(parent, control, look)
+  local class = g_Classes[look.class or "InfopanelButton"]
+  local props = look.props or {}
 
-      return self.enabled and control:Shortcut(shortcut, self)
-        or InfopanelButton.OnShortcut(self, shortcut, source, ...)
-    end,
-  }, strip, control.site)
+  props.WhenBuiltItem = control.item
+  props.FoldWhenHidden = true
+  props.AltPress = control.alt or control.broadcast ~= false
+  -- The gamepad's Y, as InfopanelButton sets on opening, XButton's own being X.
+  props.AltPressButton = "ButtonY"
+  props.AltPressButtonUp = "-ButtonY"
+  props.AltPressButtonDown = "+ButtonY"
 
-  if not control:Draw(button, update) then
-    button:delete()
+  function props.OnContextUpdate(self)
+    control:Draw(self, look.update)
   end
+
+  function props.OnPress(self, gamepad)
+    control:Press(gamepad, self)
+  end
+
+  function props.OnAltPress(self, gamepad)
+    control:AltPress(gamepad, self)
+  end
+
+  function props.OnShortcut(self, shortcut, source, ...)
+    if shortcut == "ButtonY" and source == "gamepad" then
+      -- XButton would press it without the gamepad flag, as a right click.
+      self:Press(true, false, true)
+      return "break"
+    end
+
+    return self.enabled and control:Shortcut(shortcut, self)
+      or class.OnShortcut(self, shortcut, source, ...)
+  end
+
+  -- InfopanelButton's own new would send the button to the panel's main strip.
+  local button = XTextButton.new(class, props, parent, control.site)
+
+  if look.build then
+    look.build(button)
+  end
+
+  if control:Draw(button, look.update) then
+    return button
+  end
+
+  button:delete()
+end
+
+-- Adds the game's strip button to strip, showing control.
+local function AddButton(strip, control, update)
+  return NewButton(strip, control, { update = update })
+end
+
+-- A rollover's line saying whether what its button turns on is: Current status:<spec>, ON or OFF.
+local function StatusLine(on)
+  return T { 214232600393, spec = on and T(6772) or T(6771) }
 end
 
 -- The mod's own button, as the game's toggles: the bell on their green hex when on.
@@ -176,7 +205,7 @@ local function NotifyButton(strip, site, view, class, setting)
         594802000009,
         "Show a notification when construction completes. Click it to view the building."
       ),
-      T { 214232600393, spec = on and T(6772) or T(6771) }, -- Current status:<spec>, ON or OFF
+      StatusLine(on),
     }, "<newline><newline>"))
   end)
 end
@@ -455,6 +484,7 @@ local function TrainButton(strip, site, view, class, setting)
 end
 
 M.AddHeader, M.AddStrip = AddHeader, AddStrip
+M.NewButton, M.StatusLine = NewButton, StatusLine
 M.NotifyButton, M.TraitsFilterButton, M.LinkButton = NotifyButton, TraitsFilterButton, LinkButton
 M.PriorityButton, M.ToggleButton, M.SwitchButton = PriorityButton, ToggleButton, SwitchButton
 M.OrderButtons, M.ShuttleButton, M.TrainButton = OrderButtons, ShuttleButton, TrainButton

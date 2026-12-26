@@ -313,6 +313,21 @@ local function Settings()
     return MissingGlobal { "XTemplates", "XDefs" }
   end
 
+  -- Whether a value is a set of upgrades, { [upgrade_id] = true }.
+  local function UpgradeSet(value)
+    if type(value) ~= "table" then
+      return false
+    end
+
+    for id, held in pairs(value) do
+      if type(id) ~= "string" or held ~= true then
+        return false
+      end
+    end
+
+    return true
+  end
+
   local TRADE_METHODS =
     { "GetTradeResources", "SetTradeOfferResource", "GetInfopanelSelectorItems" }
 
@@ -331,6 +346,23 @@ local function Settings()
       check = function()
         return not NotificationPresets[M.NOTIFICATION] and "no notification preset"
       end,
+    },
+    -- The upgrades to notify of as each completes, set by the bell on their rows (Upgrades.lua). It
+    -- comes before queued_upgrades, whose apply completes a free, instant one at once.
+    {
+      key = "notify_upgrades",
+      class = "Building",
+      needs = {
+        "GetUpgradeDisplayName",
+        "GetUpgradeID",
+        "GetUpgradeTier",
+        "HasUpgrade",
+        "IsUpgradeBeingConstructed",
+      },
+      valid = UpgradeSet,
+      apply = M.CarryAsked,
+      gather = false,
+      check = M.UpgradesBroken,
     },
     -- Upgrades to start once built, { [upgrade_id] = true }: a key of the mod's own, as upgrades
     -- would shadow the template's list on the View, and an intent no building field holds.
@@ -358,19 +390,7 @@ local function Settings()
         return type(rawget(_G, "UISetupUpgradeButtonRollover")) ~= "function"
           and "no UISetupUpgradeButtonRollover"
       end,
-      valid = function(value)
-        if type(value) ~= "table" then
-          return false
-        end
-
-        for id, queued in pairs(value) do
-          if type(id) ~= "string" or queued ~= true then
-            return false
-          end
-        end
-
-        return true
-      end,
+      valid = UpgradeSet,
       -- ConstructUpgrade toggles, so an upgrade the building already has or constructs is left
       -- alone, and it does not check the id is the building's: an id the template lacks (an update
       -- renamed it) is skipped and named. It refuses an upgrade locked again, as the game's button.

@@ -67,6 +67,13 @@ sleep 2
 step projects
 sleep 2
 step projects
+step upgrades
+sleep 2
+step upgrades
+sleep 2
+step upgrades
+sleep 2
+step upgrades
 step panels
 step gamepad
 step broadcast

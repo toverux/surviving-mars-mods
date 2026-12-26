@@ -71,6 +71,8 @@ Control.__index = Control
 --   own_hints       its hints are the game's own, Set for all lines included.
 --   item            which of the setting's controls it is, where it has several: a resource, an
 --                   upgrade, a shift, a slot.
+--   built           site is a finished building, which the functions given a View get in its place,
+--                   and a Ctrl+click reaches the finished buildings.
 local function NewControl(site, setting, def)
   local control = setmetatable(def, Control)
 
@@ -87,7 +89,9 @@ local function NewControl(site, setting, def)
   control.sets_for_all = label ~= false
     and not control.own_hints
     and (label or not BuiltOnlyOnce(site))
-  control.name = setting.broadcast_name or BuildingTemplates[site.building_class].display_name
+  control.name = setting.broadcast_name
+    or control.built and site.display_name_pl
+    or BuildingTemplates[site.building_class].display_name
 
   return control
 end
@@ -136,7 +140,8 @@ function Control:Shortcut(shortcut, win)
   return "break"
 end
 
--- The hints with the line saying what a Ctrl+click, or the gamepad's Y, does on every site.
+-- The hints with the line saying what a Ctrl+click, or the gamepad's Y, does on every site, or on
+-- every finished building.
 local function WithSitesLine(self, hint, hint_gamepad)
   if self.each then
     return T {
@@ -148,6 +153,21 @@ local function WithSitesLine(self, hint, hint_gamepad)
       T {
         594802000061,
         "<hint><newline><ButtonY> Queue one on each <name> site",
+        hint = hint_gamepad,
+        name = self.name,
+      }
+  end
+
+  if self.built then
+    return T {
+      594802000068,
+      "<hint><newline><em>Ctrl + <left_click></em> Set for all <name>",
+      hint = hint,
+      name = self.name,
+    },
+      T {
+        594802000069,
+        "<hint><newline><ButtonY> Set for all <name>",
         hint = hint_gamepad,
         name = self.name,
       }
@@ -168,7 +188,7 @@ local function WithSitesLine(self, hint, hint_gamepad)
 end
 
 local function Draw(self, win, update)
-  local view = View(self.site)
+  local view = self.built and self.site or View(self.site)
 
   update(win, view)
 

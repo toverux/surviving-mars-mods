@@ -8,6 +8,7 @@ return {
 	PlaceObj('ModItemCode', { 'name', "TraitsFilter", 'CodeFileName', "Code/TraitsFilter.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Pose", 'CodeFileName', "Code/Pose.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Header", 'CodeFileName', "Code/Header.lua" }),
+	PlaceObj('ModItemCode', { 'name', "Upgrades", 'CodeFileName', "Code/Upgrades.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Rows", 'CodeFileName', "Code/Rows.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Settings", 'CodeFileName', "Code/Settings.lua" }),
 	PlaceObj('ModItemCode', { 'name', "Compat", 'CodeFileName', "Code/Compat.lua" }),

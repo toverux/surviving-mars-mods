@@ -1,7 +1,8 @@
 """The mod's own icons, drawn as SVG and rendered through inkscape.
 Usage: python3 mods/when-built/art/icons.py
-Writes mod/Images/{when_built,notification,notification_project}.png and, 8x for the store images,
-work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's).
+Writes mod/Images/{when_built,notification,notification_project,notification_upgrade,upgrade_bell,
+upgrade_bell_on}.png and, 8x for the store images, work/cuts/badge.png (the preview's logo glyph)
+and work/cuts/glyph-*.png (screenshot 4's).
 strip.py draws the strip's bell from the shapes here."""
 
 import os, subprocess, tempfile
@@ -55,6 +56,7 @@ MOTIFS = {
         dict(prims=[('circle', 16, 10, 7), ('circle', 33, 24, 7), ('circle', 21, 38, 7)])],
   'bell-ringing': [dict(prims=[('line', 'M5.6,8 Q.4,15.5 2,24.5', 3.6),
                  ('line', 'M42.4,8 Q47.6,15.5 46,24.5', 3.6)]), BELL],
+  'bell': [BELL],
   # A crane reduced to mast, jib, foot and counterweight; the check hangs where the load would.
   'crane-check': [dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5),
                 ('line', 'M8,11 H44', 5.5),
@@ -63,6 +65,10 @@ MOTIFS = {
   # The check nests on the low steps, its outline on theirs.
   'steps-check': steps(29, 20, 8) + [dict(prims=[('line', 'M4,14.5 L11,21.5 L25,5.5', 7)],
                                           paint='b')],
+  # The two chevrons of the game's upgrade glyphs, the check beside them.
+  'upgrade-check': [dict(prims=[('path', 'M17,5 L32,20 V29 L17,14 L2,29 V20 Z'),
+                  ('path', 'M17,20 L32,35 V44 L17,29 L2,44 V35 Z')]),
+           dict(prims=[('line', 'M24,34 L31,41 L45,24', 7)], paint='b')],
   # Two sheets, as the game's Copy button.
   'copy': [dict(prims=[('path', 'M21,13 H37 A4,4 0 0 1 41,17 V39 A4,4 0 0 1 37,43 H21 A4,4 0 0 1 17,39 V17 A4,4 0 0 1 21,13 Z')]),
        dict(prims=[('path', 'M11,5 H27 A4,4 0 0 1 31,9 V31 A4,4 0 0 1 27,35 H11 A4,4 0 0 1 7,31 V9 A4,4 0 0 1 11,5 Z')],
@@ -82,6 +88,9 @@ OUTPUTS = {  # File: motif, style, scale of the rendering.
   f'{IMAGES}/when_built.png': ('sliders', 'steel', HEADER_SCALE),
   f'{IMAGES}/notification.png': ('crane-check', 'gold', 1),
   f'{IMAGES}/notification_project.png': ('steps-check', 'gold', 1),
+  f'{IMAGES}/notification_upgrade.png': ('upgrade-check', 'gold', 1),
+  f'{IMAGES}/upgrade_bell.png': ('bell', 'cream', 1),
+  f'{IMAGES}/upgrade_bell_on.png': ('bell-ringing', 'cream', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
   f'{HERE}/work/cuts/glyph-notify.png': ('bell-ringing', 'cream', 8),
   f'{HERE}/work/cuts/glyph-copy.png': ('copy', 'cream', 8),

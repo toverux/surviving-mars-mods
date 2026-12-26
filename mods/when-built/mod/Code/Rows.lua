@@ -9,6 +9,7 @@ local ShiftState, ShiftSlots = M.ShiftState, M.ShiftSlots
 local CanUseRobots, NightBanned = M.CanUseRobots, M.NightBanned
 local Text, GuardContext = M.Text, M.GuardContext
 local NewControl, CycleControl = M.NewControl, M.CycleControl
+local Queued, WithUpgrade = M.Queued, M.WithUpgrade
 
 local SECTIONS = "UI/IconsRemaster/Sections/"
 
@@ -1367,11 +1368,6 @@ local function RefuelRow(window, site, view, class, setting)
   })
 end
 
-local function Queued(view, id)
-  local queued = view.queued_upgrades
-  return queued and queued[id] or false
-end
-
 -- A queued upgrade's rollover: the game's (UISetupUpgradeButtonRollover) with its status saying
 -- when construction starts.
 local function QueuedRollover(view, tier, id)
@@ -1398,7 +1394,7 @@ end
 
 -- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has unlocked
 -- and the player installs, in the template's order, a queued one drawn as under construction on the
--- lit background.
+-- lit background, each with its bell (Upgrades.lua).
 local function UpgradeRows(window, site, view, class, setting)
   local guard = GuardContext("rollover")
 
@@ -1419,9 +1415,11 @@ local function UpgradeRows(window, site, view, class, setting)
           local queue = not Queued(View(site), id)
 
           return function(target)
-            local queued = table.copy(View(target).queued_upgrades or empty_table)
-            queued[id] = queue or nil
-            Set(target, "queued_upgrades", next(queued) and queued or nil)
+            Set(target, "queued_upgrades", WithUpgrade(View(target).queued_upgrades, id, queue))
+
+            if not queue and M.SETTINGS_BY_KEY.notify_upgrades then
+              M.AskForUpgrade(target, id, false)
+            end
           end
         end,
       })
@@ -1448,6 +1446,14 @@ local function UpgradeRows(window, site, view, class, setting)
       row.GetRolloverText = GuardedText(guard, site, function(view, win)
         return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
       end)
+
+      -- A name too long for what the bell leaves it ends in an ellipsis, the rollover's title
+      -- giving it whole.
+      if M.AddBell(row, site, id) then
+        row.idSectionTitleRight:SetDock("right")
+        row.idSectionTitle:SetWordWrap(false)
+        row.idSectionTitle:SetShorten(true)
+      end
     end
   end
 end

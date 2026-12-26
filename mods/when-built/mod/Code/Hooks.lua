@@ -381,6 +381,19 @@ local function FollowUplink(bld, handle)
   end)
 end
 
+-- A finished building's upgrade rows get their bells as the game makes them.
+M.Hook(
+  "sectionUpgrades",
+  "Init",
+  "UpgradeBells",
+  M.Guarded("upgrade bells", function(section, _, context)
+    M.AddBells(section, ResolvePropObj(context))
+  end),
+  M.After
+)
+
+OnMsg.BuildingUpgraded = M.Guarded("upgrade complete", M.OnUpgraded)
+
 -- The sites completing, whose removal (ConstructionSite:Done, run by Complete) leaves no target
 -- gone.
 local completing = setmetatable({}, { __mode = "k" })
@@ -703,7 +716,7 @@ local function OnNotifications(fn)
     local notification = ResolvePropObj(win.context, "NotificationPreset")
     local id = notification and notification.id
 
-    if id == M.NOTIFICATION or id == M.PROJECT_NOTIFICATION then
+    if id == M.NOTIFICATION or id == M.PROJECT_NOTIFICATION or id == M.UPGRADE_NOTIFICATION then
       fn(win, id)
     end
   end

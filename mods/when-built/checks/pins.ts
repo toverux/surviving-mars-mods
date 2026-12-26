@@ -737,7 +737,7 @@ const pins: [boolean, string][] = [
         'if not cond then return end return XTextButton.new(self, args, parent, context)',
     ),
     "the strip button's class (InfopanelButton:new) no longer only moves the button to the " +
-      'main strip, or no longer does: check AddButton, mod/Code/Header.lua, which goes around it ' +
+      'main strip, or no longer does: check NewButton, mod/Code/Header.lua, which goes around it ' +
       'by XTextButton.new',
   ],
   [
@@ -792,7 +792,7 @@ const pins: [boolean, string][] = [
         'if item.obj then return item.obj end',
       ),
     'a notification no longer takes an entry that is no object, or tells entries apart by their ' +
-      'obj: check the project notification, mod/Code/Projects.lua',
+      'obj: check the notifications of mod/Code/Projects.lua and mod/Code/Upgrades.lua',
   ],
   [
     body(IN_GAME, 'ViewObjectMars').includes(

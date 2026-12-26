@@ -1,6 +1,8 @@
 ID,Text,Translation,VoiceActor,Context
 594802000060,<hint><newline><em>Ctrl + <left_click></em> Queue one on each <name> site,<hint><newline><em>Ctrl + <left_click></em> Her <name> inşaat sahasının sırasına bir tane ekle,,
 594802000061,<hint><newline><ButtonY> Queue one on each <name> site,<hint><newline><ButtonY> Her <name> inşaat sahasının sırasına bir tane ekle,,
+594802000068,<hint><newline><em>Ctrl + <left_click></em> Set for all <name>,<hint><newline><em>Ctrl + <left_click></em> Hepsine uygula: <name>,,
+594802000069,<hint><newline><ButtonY> Set for all <name>,<hint><newline><ButtonY> Hepsine uygula: <name>,,
 594802000044,<hint><newline><em>Ctrl + <left_click></em> Set for all <name> sites,<hint><newline><em>Ctrl + <left_click></em> Tüm <name> inşaat sahalarına uygula,,
 594802000050,<hint><newline><ButtonY> Set for all <name> sites,<hint><newline><ButtonY> Tüm <name> inşaat sahalarına uygula,,
 594802000047,<ButtonA> Change,<ButtonA> Değiştir,,
@@ -28,3 +30,9 @@ ID,Text,Translation,VoiceActor,Context
 594802000053,Set for all <name> sites,Tüm <name> inşaat sahalarına uygula,,
 594802000051,<hint><newline><right_click> Clear filter,<hint><newline><right_click> Filtreyi temizle,,
 594802000052,<hint><newline><ButtonX> Clear filter,<hint><newline><ButtonX> Filtreyi temizle,,
+594802000065,Start the upgrade first.,Önce yükseltmeyi başlat.,,
+594802000064,Turn on the upgrade first.,Önce yükseltmeyi aç.,,
+594802000062,Notify When Upgraded,Yükseltme sonrası bildirim,,
+594802000063,Show a notification when this upgrade completes. Click it to view the building.,Bu yükseltme tamamlandığında bildirim göster. Binayı görmek için bildirime tıkla.,,
+594802000066,Upgrade Complete,Yükseltme tamamlandı,,
+594802000067,<DisplayName>: <upgrade>,<DisplayName>: <upgrade>,,
