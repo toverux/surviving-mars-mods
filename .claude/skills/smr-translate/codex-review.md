@@ -5,10 +5,10 @@ The moderator and Codex read the same strings and argue each disagreement to a c
 ## The model
 
 The best model the account allows, always at high effort: the entries of `~/.codex/models_cache.json` whose `visibility` is `list`, lowest `priority` number first.
-Probe them in that order until one answers `OK`, before dispatching the moderators, since a plan without the model answers with a 400 that no retry cures:
+Probe them in that order until one answers `OK`, before dispatching the moderators, since a plan without the model answers with a 400 that no retry cures; `codex exec` hangs on an open stdin, hence the `</dev/null`:
 
 ```
-codex exec -m <model> -c 'model_reasoning_effort="high"' -s read-only --skip-git-repo-check --ephemeral 'Reply OK'
+codex exec -m <model> -c 'model_reasoning_effort="high"' -s read-only --skip-git-repo-check --ephemeral 'Reply OK' </dev/null
 ```
 
 A "not supported when using Codex with a ChatGPT account" error is the plan, not an outage.
