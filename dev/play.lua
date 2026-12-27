@@ -149,6 +149,39 @@ function P.View(city, pos)
   cameraRTS.SetCamera(look + point(0, -VIEW_BACK, VIEW_UP), look, 0)
 end
 
+-- The main map's disaster schedulers, each to the global set while its disaster runs, if any.
+local DISASTERS = {
+  ColdWave = "g_ColdWave",
+  DustDevils = false,
+  DustStorm = "g_DustStorm",
+  Meteors = false,
+  MeteorStorm = "g_MeteorStorm",
+}
+
+-- Has the disaster schedulers follow the NoDisasters rule, which the game reads only as it creates
+-- them (pinned by dev/checks/disasters.ts). One whose disaster runs is left to end it, and one that
+-- came due under the rule strikes once time runs after it.
+local function ApplyDisasterRule()
+  for name, active in pairs(DISASTERS) do
+    if not (active and rawget(_G, active)) then
+      ObjRepeatRestart(MainMap, name)
+    end
+  end
+
+  ObjRepeatRestart(UndergroundMap, "UndergroundMarsquake")
+  -- The magnetic field's marsquakes, which belong to no map.
+  PeriodicRepeatUpdateThreads()
+
+  -- Each dust devil marker has its own thread; the message starts those the rule allows.
+  MainMap:MapForEach(true, "PrefabFeatureMarker", function(marker)
+    if marker.FeatureType == "Dust Devils" then
+      DeleteThread(marker.thread)
+      marker.thread = false
+    end
+  end)
+  Msg("DisasterSettingsApplied", MainMap)
+end
+
 -- Game time runs at speed (default 4, or "pause") with nothing to stop or disturb it: popups and
 -- story events take their first choice without pausing, as under the game's own tests
 -- (config.NoUserInteraction), no disaster starts (the NoDisasters game rule), the developer menu's
@@ -159,6 +192,7 @@ function P.Begin(speed)
   table.change(config, "SmrPlay", { NoUserInteraction = true })
   Game.game_rules = Game.game_rules or {}
   table.change(Game.game_rules, "SmrPlay", { NoDisasters = true })
+  ApplyDisasterRule()
   SetSearchFocus(false)
   HoldActive(true)
   HoldModifiers(true)
@@ -169,6 +203,7 @@ end
 function P.End()
   table.restore(config, "SmrPlay", true)
   table.restore(Game.game_rules, "SmrPlay", true)
+  ApplyDisasterRule()
   SetSearchFocus(true)
   HoldActive(false)
   HoldModifiers(false)
