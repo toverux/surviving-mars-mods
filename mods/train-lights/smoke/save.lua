@@ -15,7 +15,6 @@
 --   persist    an error in the serialisation comes back; all end dressed, no copy left.
 --   faded      the first train fading out, the second standing: saved as bracketed, each as it
 --              was after, the fade still running.
--- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -166,9 +165,6 @@ local function Save(case, fn)
   return err, inside, deleted
 end
 
-local reporting = config.DisableErrorReporting
-config.DisableErrorReporting = true
-
 -- bracketed
 local err, seen, gone = Save("bracketed")
 Expect(not err, "bracketed: the save failed: " .. tostring(err))
@@ -269,8 +265,6 @@ M.FADE.off = slow
 for _, train in ipairs(trains) do
   M.Moved(train, true)
 end
-
-config.DisableErrorReporting = reporting
 
 UIColony.hour, UIColony.minute, M.settings = hour, minute, settings
 M.UpdateAll()

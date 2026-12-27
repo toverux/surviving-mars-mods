@@ -239,11 +239,20 @@ end)
 -- "Load anyway": the game's own switch loads anyway, its warning logged after "Load anyway".
 config.SkipPromptLoadAnyway = true
 
--- A Lua error whose stack runs through a mod raises a "Mod Flagged" popup, once per mod. Every
--- error in Lua the bridge runs has it on its stack, so it is marked as reported already.
-local reported = ReportedMods or {}
-reported[CurrentModId] = RealTime()
-SetGlobal("ReportedMods", reported)
+-- A Lua error whose stack runs through a mod flags it: one "Mod Flagged" box per mod and session.
+-- Two kinds never flag one, so that a box always means a real error: every error in Lua the bridge
+-- runs has the bridge on its stack, and the message of smoke's own opens with the word "injected",
+-- after the position of the chunk the bridge runs, [string "..."]:<line>, where Lua puts one.
+-- mod_errors (tools/game.sh) holds the same rule.
+local GameReportModLuaError = ReportModLuaError
+
+SetGlobal("ReportModLuaError", function(mod, err, stack)
+  local message = err:gsub('^%[string "[^%]]*"%]:%d+: ', "")
+
+  if mod.id ~= CurrentModId and not message:find("^injected%f[^%w_]") then
+    GameReportModLuaError(mod, err, stack)
+  end
+end)
 
 print("[DevBridge] polling", INBOX)
 FlushLogFile()

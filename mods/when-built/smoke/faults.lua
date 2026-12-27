@@ -74,7 +74,6 @@
 --            row on a site and on a finished building is as the game or the mod draws it with no
 --            bell, still taking clicks, the other features on. A building that was asked for its
 --            upgrade completes it, listing nothing. A broken draw is one log line.
--- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = WhenBuilt
 
@@ -112,8 +111,6 @@ end
 for _, entry in ipairs(M.disabled) do
   Expect(false, "disabled at startup: " .. entry.what .. ": " .. entry.why)
 end
-
-local reporting = config.DisableErrorReporting
 
 -- What fn returns while validation disables, for the reason why, each setting that off picks.
 local function WithDisabled(off, why, fn)
@@ -314,7 +311,6 @@ if UICity.labels.Dome then
       class.ValidateTraits, holders[#holders + 1] = missing, class
     end
   end
-  config.DisableErrorReporting = true
   M.Validate()
 
   local dome = UICity.labels.Dome[1]
@@ -333,7 +329,6 @@ if UICity.labels.Dome then
   for _, class in ipairs(holders) do
     class.ValidateTraits = validate
   end
-  config.DisableErrorReporting = reporting
   M.Validate()
 
   local context = "settle trait1 (Sanatorium)"
@@ -380,13 +375,11 @@ for context, broken in sorted_pairs(breaks) do
   local holder, name, want = table.unpack(broken)
   local game = rawget(holder, name)
 
-  config.DisableErrorReporting = true
   holder[name] = function()
     error("injected")
   end
   local ok, shown = pcall(ShiftsShown)
   holder[name] = game
-  config.DisableErrorReporting = reporting
 
   Expect(ok, "shifts: " .. context .. " failing: " .. tostring(shown))
   if ok then
@@ -404,10 +397,7 @@ end
 -- button
 local function ShownOnFactory()
   local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
-
-  config.DisableErrorReporting = true
   local shown = Shown(site)
-  config.DisableErrorReporting = reporting
   DoneObject(site)
 
   return shown
@@ -466,10 +456,8 @@ site:SetCrop(1, "Wheat")
 farm.GetUICropProductionText = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 local built, window = pcall(WhenBuiltPanel.Open, site)
 farm.GetUICropProductionText = production
-config.DisableErrorReporting = reporting
 
 Expect(built, "picker: the section did not build: " .. tostring(window))
 if built then
@@ -507,9 +495,7 @@ sponsor.black_market_resource = setmetatable({}, {
     error("injected")
   end,
 })
-config.DisableErrorReporting = true
 local built, window = pcall(WhenBuiltPanel.Open, site)
-config.DisableErrorReporting = reporting
 sponsor.black_market_resource = bought
 WhenBuiltPanel.SetLaw(law, false)
 
@@ -541,10 +527,8 @@ InfopanelTitle = setmetatable({}, {
     error("injected")
   end,
 })
-config.DisableErrorReporting = true
 local opened, window = pcall(WhenBuiltPanel.Open, site)
 InfopanelTitle = class
-config.DisableErrorReporting = reporting
 
 Expect(opened, "bar: the section did not build")
 if opened then
@@ -603,14 +587,12 @@ Expect(not next(M.failures), "projects: recorded a failure")
 
 project = WhenBuiltPanel.MarkProject("LandscapeTerrace", nil, {})
 WhenBuiltPanel.Params(project).notify = true
-config.DisableErrorReporting = true
 local get = M.Get
 M.Get = function()
   error("injected project")
 end
 project:Complete(true)
 M.Get = get
-config.DisableErrorReporting = reporting
 
 Expect(not IsValid(project), "projects: a break in reading one kept it from completing")
 Expect(#table.keys(M.failures) == 1, "projects: " .. #table.keys(M.failures) .. " failures")
@@ -634,7 +616,6 @@ local function Injected()
 end
 
 UIColony.WhenBuiltDefaults = { MachinePartsFactory = { priority = 3 } }
-config.DisableErrorReporting = true
 
 local params = M.DefaultParams
 M.DefaultParams = Injected
@@ -655,7 +636,6 @@ M.NewButton = function(parent, control, ...)
 end
 local window = WhenBuiltPanel.Open(bare)
 M.NewButton = new_button
-config.DisableErrorReporting = reporting
 
 Expect(IsValid(bare) and not bare.copy_params, "default: a break kept a site from starting bare")
 Expect(drawn, "default: a break reached the game's construction cursor")
@@ -672,11 +652,7 @@ M.failures = {}
 -- uplink
 local function ShownOnExtender()
   local site = PlaceConstructionSite(UICity, "DroneHubExtender", point(100000, 470000), 0)
-
-  config.DisableErrorReporting = true
   local window = WhenBuiltPanel.Open(site)
-  config.DisableErrorReporting = reporting
-
   local shown = {
     count = #window,
     section = WhenBuiltPanel.UplinkPill(window) ~= nil,
@@ -708,7 +684,6 @@ g_Classes.sectionUplink = nil
 M.Validate()
 local gone_ok, gone = pcall(ShownOnExtender)
 g_Classes.sectionUplink = uplink
-config.DisableErrorReporting = reporting
 M.Validate()
 
 local init = uplink.Init
@@ -718,7 +693,6 @@ uplink.Init = function(...)
 end
 local raising_ok, raising = pcall(ShownOnExtender)
 uplink.Init = init
-config.DisableErrorReporting = reporting
 
 Expect(gone_ok, "uplink: with the section's class gone: " .. tostring(gone))
 Expect(raising_ok, "uplink: with the section's class raising: " .. tostring(raising))
@@ -804,8 +778,6 @@ if robots and IsDlcAvailable(robots.dlc) then
 end
 
 -- failing
-config.DisableErrorReporting = true
-
 local range = table.find_value(M.ALL, "key", "UIRange")
 local gather = range.gather
 range.gather = function()
@@ -817,7 +789,6 @@ local bld =
 local params = bld:GetCopyParams()
 
 range.gather = gather
-config.DisableErrorReporting = reporting
 DoneObject(bld)
 
 local context = "gather UIRange (TriboelectricScrubber)"
@@ -835,13 +806,11 @@ local pose = opened.pose
 opened.pose = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 
 local posed = PlaceConstructionSite(UICity, "StirlingGenerator", point(100000, 470000), 0)
 M.Set(posed, "opened", true)
 
 opened.pose = pose
-config.DisableErrorReporting = reporting
 
 context = "pose opened (StirlingGenerator)"
 Expect(posed:GetStateText() == "idle", "pose: the model moved")
@@ -854,13 +823,11 @@ local proxy = GetConstructionProxy
 GetConstructionProxy = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 
 -- Its site is set open, which the model does not show yet.
 local set, problem = pcall(M.Set, posed, "priority", 3)
 
 GetConstructionProxy = proxy
-config.DisableErrorReporting = reporting
 
 context = "pose site"
 Expect(set, "pose: the failing lookup reached the click: " .. tostring(problem))
@@ -887,14 +854,12 @@ local priority = rawget(factory, "GetUIPriority")
 factory.GetUIPriority = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 
 local site = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
 local view = M.View(site)
 local text = TTranslate(M.WithTags(T(370449987367), view), site) -- Priority rollover
 
 factory.GetUIPriority = priority
-config.DisableErrorReporting = reporting
 
 context = "tag UIPriority (MachinePartsFactory)"
 Expect(text:find("</color>", 1, true), "tag: the rollover was cut short")
@@ -920,10 +885,8 @@ if button then
   IsMassUIModifierPressed = function()
     error("injected")
   end
-  config.DisableErrorReporting = true
   pcall(WhenBuiltPanel.Click, button)
   IsMassUIModifierPressed = held
-  config.DisableErrorReporting = reporting
 
   Expect(M.Get(site, "priority"), "ctrl: the click did not set the clicked site")
   Expect(M.failures.broadcast == 1, "ctrl: not recorded once")
@@ -984,13 +947,11 @@ site.copy_params = {
 import.valid = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 
 local pad = site:Complete(true)
 Sleep(1000)
 
 import.valid = valid
-config.DisableErrorReporting = reporting
 
 local context = "valid import_resource (TradePad)"
 Expect(
@@ -1052,10 +1013,8 @@ end
 PropDomeFilter[M.TRAITS_GUARD] = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 local done = trait and pcall(trait.OnMouseButtonDoubleClick, trait, nil, "L")
 PropDomeFilter[M.TRAITS_GUARD] = guard
-config.DisableErrorReporting = reporting
 Sleep(100)
 
 Expect(trait and done, "guard: no trait to double-click")
@@ -1111,13 +1070,11 @@ local can_copy = rawget(depot, "CanCopy")
 depot.CanCopy = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 
 local site = PlaceConstructionSite(UICity, "UniversalStorageDepot", point(100000, 470000), 0)
 local copies = site:CanCopy()
 
 depot.CanCopy = can_copy
-config.DisableErrorReporting = reporting
 DoneObject(site)
 
 context = "copy (UniversalStorageDepot)"
@@ -1131,7 +1088,6 @@ local get_max = rawget(g_Classes.SmrDevDepot, "GetMaxStorage")
 g_Classes.SmrDevDepot.GetMaxStorage = function()
   error("injected")
 end
-config.DisableErrorReporting = true
 
 local site = PlaceConstructionSite(UICity, "SmrDevDepot", point(100000, 470000), 0)
 local ok, problem = pcall(function()
@@ -1150,7 +1106,6 @@ local ok, problem = pcall(function()
 end)
 
 g_Classes.SmrDevDepot.GetMaxStorage = get_max
-config.DisableErrorReporting = reporting
 DoneObject(site)
 
 context = "draw capacity storage_modes (SmrDevDepot)"
@@ -1292,7 +1247,6 @@ bells.built =
 WhenBuiltPanel.WaitBuilt { bells.built }
 bells.built:ConstructUpgrade(AI)
 
-config.DisableErrorReporting = true
 local set_title = rawget(XTextButton, "SetRolloverTitle")
 local game_title = XTextButton.SetRolloverTitle
 XTextButton.SetRolloverTitle = function(win, ...)
@@ -1304,7 +1258,6 @@ XTextButton.SetRolloverTitle = function(win, ...)
 end
 local plain_ok, plain = pcall(ExpectPlain, "a draw broken")
 XTextButton.SetRolloverTitle = set_title
-config.DisableErrorReporting = reporting
 
 Expect(plain_ok, "bells: a draw broken: " .. tostring(plain))
 Expect(next(M.failures), "bells: a draw broken, no failure")

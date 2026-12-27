@@ -10,7 +10,6 @@
 --   unloaded     the removal hook drops the train's entries; the next update dresses it again.
 --   stale hour   a NewMinute at 20:00, sent before the game's hour turns, dresses for 20:00.
 --   unbracketed  without the save bracket, a train keeps its stock entities and gets lights alone.
--- The game's "mod-related problem" popup is off meanwhile (config.DisableErrorReporting).
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -68,8 +67,6 @@ local function Both(case, minutes, want)
 end
 
 local hour, minute = UIColony.hour, UIColony.minute
-local reporting = config.DisableErrorReporting
-config.DisableErrorReporting = true
 
 -- day, night
 Both("day", 12 * 60, DAY)
@@ -184,7 +181,6 @@ M.trains[trains[1]] = nil
 M.UpdateAll()
 Expect(Look(trains[1]) == NIGHT, "unbracketed: not dressed again " .. Look(trains[1]))
 
-config.DisableErrorReporting = reporting
 UIColony.hour, UIColony.minute = hour, minute
 M.UpdateAll()
 

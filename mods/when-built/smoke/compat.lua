@@ -362,10 +362,6 @@ local function Run(name, case)
   placed = {}
 end
 
--- The mod-related problem popup is off meanwhile, as in smoke/faults.lua.
-local reporting = config.DisableErrorReporting
-config.DisableErrorReporting = true
-
 Run("states", States)
 Run("owned", Owned)
 
@@ -393,7 +389,6 @@ for title, state in sorted_pairs(M.compat) do
 end
 Expect(known == #CASES, "compat: " .. #CASES .. " cases for " .. known .. " entries")
 
-config.DisableErrorReporting = reporting
 Panel.DropOrphans(UICity)
 
 return (failed and "FAIL compat" or ran == 0 and "SKIP compat, but for its rules" or "PASS compat")

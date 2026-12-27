@@ -11,7 +11,6 @@
 --              on a method already defined leaves it alone and records one; an added method that
 --              throws returns its fallback, with one failure and one log line. The records are
 --              restored after, for the health step.
--- The game's "mod-related problem" popup is off during the injected failures.
 
 local M = rawget(_G, "SmrStub")
 local WB = rawget(_G, "WhenBuilt")
@@ -46,10 +45,7 @@ local ok, value = M.Guard("smoke ok", function(x)
 end, 1)
 Expect(ok == true and value == 2, "guard: did not return the call's results")
 
-local reporting = config.DisableErrorReporting
-config.DisableErrorReporting = true
 ok = M.Guard("smoke injected", error, "injected")
-config.DisableErrorReporting = reporting
 
 Expect(ok == false and M.failures["smoke injected"] == 1, "guard: failure not recorded once")
 Expect(
@@ -148,13 +144,10 @@ Expect(
 -- The added method goes on a game class: a global the bridge sets stays in its own env, out of the
 -- library's reach.
 local logged = #ModMessageLog
-reporting = config.DisableErrorReporting
-config.DisableErrorReporting = true
 local key = M.AddMethod("ConstructionSite", "StubSmokeThrow", function()
   error("injected")
 end, "fallback")
 local result = key and ConstructionSite:StubSmokeThrow()
-config.DisableErrorReporting = reporting
 rawset(ConstructionSite, "StubSmokeThrow", nil)
 if key then
   rawset(ConstructionSite, key, nil)

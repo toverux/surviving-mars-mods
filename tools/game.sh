@@ -318,9 +318,11 @@ testmap() {
 }
 
 # Lines of the newest log that report a mod failure: a mod's own (its title then "failed"), or a
-# [LUA ERROR] whose stack runs through Mod/<ModId>/, except the injected ones of smoke's faults.
+# [LUA ERROR] whose stack runs through Mod/<ModId>/, except those smoke injects, their message
+# opening with the word "injected": the rule the bridge's ReportModLuaError keeps boxes by.
 mod_errors() {
   bun "$HERE/sm.ts" 'FlushLogFile() return true' >/dev/null
+  local injected='^(\[string "[^]]*"\]:[0-9]+: )?injected([^[:alnum:]_]|$)'
   local file folder ids="" titles="" quote='s/[][\.*^$+?(){}|/]/\\&/g'
   file="$(newest_log)"
 
@@ -329,12 +331,20 @@ mod_errors() {
     titles+="${titles:+|}$(mod_field "$folder" title | sed "$quote")"
   done
   # Through the environment: awk -v would unescape the regex's backslashes.
-  STACK="Mod/($ids)/" OWN="($titles): .* failed" awk '
-    /^\[LUA ERROR\]/ { if (head != "" && mod && head !~ /injected/) print head; head = $0; mod = 0; next }
+  STACK="Mod/($ids)/" OWN="($titles): .* failed" INJECTED="$injected" awk '
+    function real(line) {
+      if (match(line, /^\[LUA ERROR\] | failed: /)) line = substr(line, RSTART + RLENGTH)
+      return line !~ ENVIRON["INJECTED"]
+    }
+    function flush() {
+      if (mod && real(head)) print head
+      head = ""; mod = 0
+    }
+    /^\[LUA ERROR\]/ { flush(); head = $0; next }
     head != "" && $0 ~ ENVIRON["STACK"] { mod = 1 }
-    $0 ~ ENVIRON["OWN"] && !/injected/ { print }
-    /^$/ { if (head != "" && mod && head !~ /injected/) print head; head = ""; mod = 0 }
-    END { if (head != "" && mod && head !~ /injected/) print head }
+    $0 ~ ENVIRON["OWN"] && real($0) { print }
+    /^$/ { flush() }
+    END { flush() }
   ' "$file"
 }
 
