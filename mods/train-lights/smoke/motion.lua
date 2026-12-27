@@ -5,7 +5,7 @@
 -- line's first train, its other train removed, is sent from end to end through its middle station.
 -- One phase per run (smoke/sequence.sh sleeps between them):
 --   1  builds the lines.
---   2  jumps the clock to 22:00 and runs game time, at a quarter of normal speed while it fades.
+--   2  jumps the clock to 22:00 and runs game time, at a quarter of normal speed while it fades out.
 --      The lines' stations, StationSmall, take the Dome Terminal's rule until phase 3: the open-air
 --      one leaves a running train lit.
 --   3  the records, over the train's first stop at night:
@@ -110,6 +110,7 @@ if phase == 2 then
 
     motion.records[#motion.records + 1] = {
       at = RealTime(),
+      ticks = M.ticks,
       via = via or "other",
       lead = head,
       look = TrainLightsLook(t),
@@ -121,10 +122,11 @@ if phase == 2 then
       to = targets.to,
     }
 
-    -- The game in the background draws a frame or two a second: a quarter of normal speed while a
-    -- fade runs spreads it over a few.
+    -- The game in the background draws a frame or two a second: a quarter of normal speed while the
+    -- headlamp fades out has it dark before the station. Not while it fades in: that starts early
+    -- by the hexes it takes at the train's speed, and a train slowed meanwhile goes dark again.
     if motion.phase == 2 then
-      local factor = const.DefaultTimeFactor / (targets.fade ~= targets.to and 4 or 1)
+      local factor = const.DefaultTimeFactor / (targets.to and targets.fade > targets.to and 4 or 1)
 
       if GetTimeFactor() ~= factor then
         SetTimeFactor(factor)
@@ -187,12 +189,14 @@ if phase == 3 then
 
   local records = motion.records
   -- Whether a fade from record a to record b took its time, give or take the longest frame between
-  -- them: the game in the background draws a frame or two a second.
+  -- them, by the fade loop's ticks: the hooks record between frames too.
   local function Took(a, b, fade)
-    local frame = 0
+    local frame, last = 0, records[a]
 
     for i = a + 1, b do
-      frame = Max(frame, records[i].at - records[i - 1].at)
+      if records[i].ticks ~= last.ticks then
+        frame, last = Max(frame, records[i].at - last.at), records[i]
+      end
     end
 
     local took = records[b].at - records[a].at

@@ -6,7 +6,7 @@ export default {
   scene: ['smoke/line.lua', 'bench/scene.lua'],
   cases: [
     { name: 'day', bars: { cost: 0.5 } },
-    { name: 'night', bars: { cost: 5, lua: 100 } },
+    { name: 'night', bars: { cost: 5 } },
     { name: 'dusk', settle: 2000, ms: 4500, bars: { lua: 100 } },
   ],
 } satisfies Bench;

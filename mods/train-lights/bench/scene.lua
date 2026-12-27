@@ -14,7 +14,14 @@ local ROWS = { 532, 544, 526, 520 }
 local EYE, AT = point(207000, 429000, 52751), point(207000, 459000, 19751)
 
 -- The mod's own, which the states replace, and its options.
-local OWN = M and { Update = M.Update, Decide = M.Decide, Dress = M.Dress, bracketed = M.bracketed }
+local OWN = M
+  and {
+    Update = M.Update,
+    UpdateAll = M.UpdateAll,
+    Decide = M.Decide,
+    Dress = M.Dress,
+    bracketed = M.bracketed,
+  }
 local MOD = table.find_value(ModsLoaded, "id", "TrainLights")
 local OPTIONS = MOD and MOD.options
 
@@ -63,6 +70,29 @@ function B.cases.dusk()
   return const.fastGameSpeed
 end
 
+-- An error unless a lit case's trains end the sample with the headlamp at full: near a station or a
+-- tunnel they would measure less than the mod costs.
+function B.Check(case, state)
+  if case == "day" or state == "off" then
+    return
+  end
+
+  for _, handle in ipairs(TrainLightsLine.trains) do
+    local train = HandleToObject[handle]
+    local targets = (M.trains[train] or empty_table).targets
+
+    if not (targets and targets.fade == 100 and targets.to == 100) then
+      return string.format(
+        "train %d at %s not lit in full: headlamp %s toward %s",
+        handle,
+        train and train:GetPos() or "nowhere",
+        targets and targets.fade,
+        targets and targets.to
+      )
+    end
+  end
+end
+
 function B.states.off()
   if not M then
     return
@@ -83,7 +113,7 @@ local function On(over)
     M[name] = value
   end
 
-  M.Update = B.Timed(OWN.Update)
+  M.Update, M.UpdateAll = B.Timed(OWN.Update), B.Timed(OWN.UpdateAll)
   OPTIONS:SetProperty("Enabled", true)
 end
 
@@ -117,7 +147,7 @@ end
 function B.states.entities()
   On {
     Decide = function(facts)
-      local targets = OWN.Decide(facts)
+      local targets = table.copy(OWN.Decide(facts), "deep")
 
       for name in pairs(targets.levels) do
         targets.levels[name] = 0

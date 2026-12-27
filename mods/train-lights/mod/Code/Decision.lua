@@ -1,5 +1,5 @@
--- Train Lights: the decision, a pure function from one train's facts to its lamp targets. It holds
--- no state: every caller recomputes from the current facts, so a missed event heals at the next.
+-- Train Lights: the decision, a pure function from one train's facts to its lamp targets. It keeps
+-- nothing of a train between calls, so a missed event heals at the next.
 
 local M = TrainLights
 
@@ -107,7 +107,52 @@ local function Hexes(ms, hex_ms)
   return (ms + hex_ms - 1) // hex_ms
 end
 
+-- Whether the lamps are on for facts (M.Decide), and whether the headlamp's hours run.
+function M.Lit(facts)
+  local offset = facts.offset
+  local lamps = M.MAPS[facts.map]
+
+  if lamps ~= nil then
+    return lamps, lamps
+  end
+
+  -- A storm lights its lamps from the train's minute after its start to its minute after its end.
+  local storm = (facts.storm and facts.storm >= offset or facts.calm and facts.calm < offset)
+    and (M.STORMS[facts.storm_type] or M.STORMS.default)
+
+  lamps = storm and storm.lamps or Within(facts.clock, facts.hours.lamps, offset)
+
+  -- The headlamp never shines on a train with dark windows.
+  return lamps,
+    lamps and (storm and storm.headlamp or Within(facts.clock, facts.hours.headlamp, offset))
+end
+
+-- The targets with the lamps off.
+local DARK = {
+  levels = { headlamp = 0, low = 0, tail = 0, spill = 0 },
+  variants = { head = "Day", tail = "Day" },
+  brightness = 100,
+}
+
+-- The targets with the lamps on, fade and to nil outside the headlamp's hours.
+local function Lamps(fade, to, spill, brightness)
+  -- A light scaled linearly seems to drop at once.
+  local headlamp = fade and fade * (200 - fade) / 100 or 0
+
+  return {
+    levels = { headlamp = headlamp, low = 100, tail = 100, spill = spill },
+    variants = { head = headlamp >= 50 and "Head" or "HeadLow", tail = "Tail", car = "Lit" },
+    fade = fade,
+    to = to,
+    brightness = brightness,
+  }
+end
+
+-- The targets with no fade in progress, one table a look: a train keeping its look costs none.
+local steady = {}
+
 -- facts:
+--   lamps and headlamp, what M.Lit returns for the facts down to storm_type;
 --   clock, minutes of the day; offset, the train's stagger; hours and brightness, as M.Settings;
 --   map, the kind of map the train is on, as M.MAPS;
 --   storm, the minutes since the dust storm on the train's map began, nil with none; calm, the
@@ -126,24 +171,12 @@ end
 -- entity variant each unit wears by its place in the train (head, tail, car), nil for the game's
 -- own; fade, the headlamp's level before easing, and to, the level it fades toward, a fade in
 -- progress while they differ, both nil outside the headlamp's hours; brightness, in percent, what
--- the lit look is scaled by, 100 while unlit.
+-- the lit look is scaled by, 100 while unlit. The table is shared: never write to it.
 function M.Decide(facts)
-  local offset = facts.offset
-  local lamps = M.MAPS[facts.map]
-  local hours = lamps
-
-  if lamps == nil then
-    -- A storm lights its lamps from the train's minute after its start to its minute after its end.
-    local storm = (facts.storm and facts.storm >= offset or facts.calm and facts.calm < offset)
-      and (M.STORMS[facts.storm_type] or M.STORMS.default)
-
-    lamps = storm and storm.lamps or Within(facts.clock, facts.hours.lamps, offset)
-    -- The headlamp never shines on a train with dark windows.
-    hours = lamps
-      and (storm and storm.headlamp or Within(facts.clock, facts.hours.headlamp, offset))
+  if not facts.lamps then
+    return DARK
   end
 
-  local lamp = lamps and 100 or 0
   local inside = Kind(facts.inside)
   local ahead, behind = Kind(facts.ahead), Kind(facts.behind)
   local tail = Kind(facts.tail_inside)
@@ -167,25 +200,18 @@ function M.Decide(facts)
   local dark = before and facts.ahead_hexes <= before
     or after and facts.behind_hexes < after
     or inside and not behind
-  local to = hours and facts.moving and not dark and 100 or 0
-  local fade = hours and (facts.fade or to) or nil
-  -- A light scaled linearly seems to drop at once.
-  local headlamp = fade and fade * (200 - fade) / 100 or 0
+  local spill = tail and tail.shell and 0 or 100
+  local to = facts.headlamp and (facts.moving and not dark and 100 or 0) or nil
+  local fade = facts.headlamp and (facts.fade or to) or nil
 
-  return {
-    levels = {
-      headlamp = headlamp,
-      low = lamp,
-      tail = lamp,
-      spill = not (tail and tail.shell) and lamp or 0,
-    },
-    variants = {
-      head = not lamps and "Day" or headlamp >= 50 and "Head" or "HeadLow",
-      tail = lamps and "Tail" or "Day",
-      car = lamps and "Lit" or nil,
-    },
-    fade = fade,
-    to = fade and to,
-    brightness = lamps and facts.brightness or 100,
-  }
+  if fade ~= to then
+    return Lamps(fade, to, spill, facts.brightness)
+  end
+
+  -- Steady, to is nil, 0, or 100, and spill 0 or 100.
+  local look = facts.brightness * 1000 + (to or 200) + spill // 100
+
+  steady[look] = steady[look] or Lamps(fade, to, spill, facts.brightness)
+
+  return steady[look]
 end

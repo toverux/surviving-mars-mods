@@ -137,6 +137,17 @@ function TrainLightsHold(line)
   SetGameSpeed("pause")
 end
 
+-- Runs game time for minutes of the game's clock at speed, then calls done. Game time stops itself,
+-- so the clock stops on its minute however slowly the game draws or answers.
+function TrainLightsRun(minutes, speed, done)
+  CreateGameTimeThread(function()
+    Sleep(minutes * const.MinuteDuration)
+    SetGameSpeed("pause")
+    done()
+  end)
+  SetGameSpeed(speed)
+end
+
 -- Deletes what TrainLightsBuildLine placed into line, a train already gone included.
 function TrainLightsClearLine(line)
   for _, handle in ipairs(line.trains) do

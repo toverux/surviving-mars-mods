@@ -1,12 +1,13 @@
 -- Smoke test: the fixture's trains (smoke/line.lua) followed by the clock as game time runs, one
--- phase per run (smoke/sequence.sh sleeps between them). The clock jumps to a whole hour as the
--- game sets it on a load, its day thread restarted, then runs at a speed:
---   1  jump to 18:00, run at fast speed across dusk.
---   2  past 19:45 both trains are lit with their headlamp; jump to 04:00, run at medium speed.
---   3  past 04:55 both have dropped their headlamp, all else lit; run at normal speed.
---   4  past 05:35 both are dark. A night lightmodel set by day (SetLightmodel) leaves them dark.
---      The clock jumps to 22:00 for the save and load that follow, at Brightness 150, the first
---      train fading out over a minute, and each train's offset is kept for smoke/loaded.lua.
+-- phase per run (smoke/sequence.sh waits between them). The clock jumps to a whole hour as the
+-- game sets it on a load, its day thread restarted, then runs at a speed to a minute it stops on:
+--   1  jump to 18:00, run at fast speed across dusk to 20:15.
+--   2  both trains are lit with their headlamp; jump to 04:00, run at medium speed to 05:05.
+--   3  both have dropped their headlamp, all else lit; run at normal speed to 05:40.
+--   4  both are dark. A night lightmodel set by day (SetLightmodel) leaves them dark. The clock
+--      jumps to 22:00 for the save and load that follow, at Brightness 150, the first train fading
+--      out over a minute, and each train's offset is kept for smoke/loaded.lua.
+-- Each phase leaves TrainLightsLine.ran true once its game time has run.
 
 local M = TrainLights
 local line = TrainLightsLine
@@ -41,6 +42,13 @@ local function Jump(hour)
   RestartGlobalGameTimeThread("DateTimeThread")
 end
 
+local function Run(minutes, speed)
+  line.ran = false
+  TrainLightsRun(minutes, speed, function()
+    line.ran = true
+  end)
+end
+
 local function Check(case, from, to, want)
   local now = UIColony.hour * 60 + UIColony.minute
 
@@ -66,14 +74,14 @@ SetGameSpeed("pause")
 
 if phase == 1 then
   Jump(18)
-  SetGameSpeed(const.fastGameSpeed)
+  Run(135, const.fastGameSpeed)
 elseif phase == 2 then
   Check("dusk at fast speed", 19 * 60 + 45, 23 * 60, "Head Lit Lit Lit Tail")
   Jump(4)
-  SetGameSpeed(const.mediumGameSpeed)
+  Run(65, const.mediumGameSpeed)
 elseif phase == 3 then
   Check("headlamp off at medium speed", 4 * 60 + 55, 5 * 60 + 20, "HeadLow Lit Lit Lit Tail")
-  SetGameSpeed(1)
+  Run(35, 1)
 elseif phase == 4 then
   Check("dawn at normal speed", 5 * 60 + 35, 7 * 60, "Day - - - Day")
 
@@ -84,11 +92,10 @@ elseif phase == 4 then
 
   table.find_value(ModsLoaded, "id", "TrainLights").options:SetProperty("Brightness", 150)
   Jump(22)
-  CreateRealTimeThread(function()
-    SetGameSpeed(1)
-    Sleep(600)
-    SetGameSpeed("pause")
+  line.ran = false
+  TrainLightsRun(2, 1, function()
     Colony.hour, Colony.day = line.colony.hour, line.colony.day
+    line.ran = true
   end)
 
   line.offsets = {}

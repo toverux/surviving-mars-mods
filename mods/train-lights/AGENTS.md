@@ -54,13 +54,13 @@ A save holds no unit in a lit entity, only lit copies the game deletes on load, 
 
 ## Benchmark
 
-`bun tools/bench.ts train-lights` (about 12 minutes); `--states on,entities,lights,shadowless,glowless --runs 6` measures each part apart (`bench/scene.lua`). 2026-12-17: RTX 4070 Laptop (driver 580.196.07), 1920×1080 windowed, Ultra with DLSS, on mains, CPU pinned at 2.0 GHz; GPU-bound (99%) in every case.
+`bun tools/bench.ts train-lights` (about 35 minutes); `--states on,entities,lights,shadowless,glowless --runs 6` measures each part apart (`bench/scene.lua`). Ten passenger trains held on open track, lit in full, without a moving train's own updates. 2026-12-27: RTX 4070 Laptop (driver 580.196.07), 1920×1080 windowed, Ultra with DLSS, on mains, CPU pinned at 2.0 GHz, frame rate uncapped during samples; GPU-bound (99%) in every case.
 
 | Case | Frame, off → on | On vs off (noise) | p99, off → on | Mod Lua a frame (longest call) | CPU a frame, off → on |
 |---|---|---|---|---|---|
-| day | 11.06 → 11.09 ms | +0.2% (±0.1%) | 12.59 → 12.59 ms | 0 | 15.8 → 15.7 ms |
-| night | 11.63 → 11.60 ms | −0.3% (±0.2%) | 13.12 → 13.07 ms | 0 | 18.2 → 19.4 ms |
-| dusk | 11.27 → 11.39 ms | +0.9% (±0.4%) | 15.25 → 15.54 ms | 67.7 µs (2.6 ms) | 19.8 → 20.3 ms |
+| day | 8.52 → 8.54 ms | +0.1% (±0.3%) | 9.83 → 9.90 ms | 0 | 15.0 → 15.1 ms |
+| night | 8.76 → 8.82 ms | +0.6% (±0.1%) | 10.16 → 10.26 ms | 0 | 18.3 → 19.7 ms |
+| dusk | 8.41 → 8.44 ms | +0.4% (±0.4%) | 11.48 → 12.03 ms | 87.1 µs (2.1 ms) | 17.3 → 18.0 ms |
 
 ## Test map
 

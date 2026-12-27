@@ -318,6 +318,8 @@ for _, case in ipairs(CASES) do
     facts[k] = v
   end
 
+  facts.lamps, facts.headlamp = M.Lit(facts)
+
   local got = Format(M.Decide(facts))
 
   if got ~= want then

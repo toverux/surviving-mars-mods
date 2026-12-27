@@ -7,10 +7,9 @@ local M = TrainLights
 -- The face of a locomotive's lamps, in cm ahead of its origin: a lamp's hex is the hex there.
 local NOSE = point(430, 0, 0)
 
--- Each train followed, to its facts: offset, its stagger; moving, and pos and moved, the lead's
--- position and the real time at its last motion hook; hex_ms; fade; lead, the unit the targets were
--- dressed with at the head; path and nodes, the route's stations as Ahead read them; and targets,
--- the targets it wears.
+-- Each train followed, to its facts (Decision.lua) as last read, in one table for good, with: pos
+-- and moved, the lead's position and the real time at its last motion hook; lead, the unit dressed
+-- at the head; path and nodes, the route's stations as Ahead read them; targets, those it wears.
 M.trains = setmetatable({}, weak_keys_meta)
 
 -- Each map to the game time its last dust storm ended, for the storm's stagger after the game
@@ -33,7 +32,7 @@ M.ticks = 0
 local function NodeAt(map, q, r)
   local node = TrainNodeAt(map, q, r)
 
-  return (IsKindOf(node, "Station") or IsKindOf(node, "TrackTunnelBase")) and node or nil
+  return node and (IsKindOf(node, "Station") or IsKindOf(node, "TrackTunnelBase")) and node or nil
 end
 
 -- The hex of a locomotive's lamps.
@@ -127,8 +126,17 @@ local function Behind(train, state, at)
   end
 end
 
--- A train's station facts (Decision.lua), its lead's lamps on head and its tail's on tail.
+-- Reads a train's station facts (Decision.lua), its lead's lamps on head and its tail's on tail:
+-- those the headlamp follows only in its hours.
 local function StationFacts(train, state, head, tail)
+  local tail_node = LampNode(tail)
+
+  state.tail_inside = tail_node and tail_node.class
+
+  if not state.headlamp then
+    return
+  end
+
   local q, r = M.LampHex(head)
   local inside = NodeAt(head:GetMap(), q, r)
 
@@ -136,21 +144,16 @@ local function StationFacts(train, state, head, tail)
 
   local at = LampIndex(train, q, r)
   local ahead = Ahead(train, state, inside)
-  local tail_node = LampNode(tail)
-  local facts = {
-    inside = Counts(train, state, inside) and inside.class or nil,
-    tail_inside = tail_node and tail_node.class,
-  }
+
+  state.inside = Counts(train, state, inside) and inside.class or nil
 
   -- Measured along the route, as Behind is: a track doubling back near a stop, or a stop on another
   -- map, is no nearer for it.
   if ahead then
-    facts.ahead, facts.ahead_hexes = ahead.node.class, ahead.i - at
+    state.ahead, state.ahead_hexes = ahead.node.class, ahead.i - at
   end
 
-  facts.behind, facts.behind_hexes = Behind(train, state, at)
-
-  return facts
+  state.behind, state.behind_hexes = Behind(train, state, at)
 end
 
 -- The facts of the weather on map (Decision.lua): the minutes since its dust storm began, since the
@@ -185,6 +188,28 @@ local function MapKind(map)
   return ASTEROIDS[map.LightmodelListNames.normal] or "surface"
 end
 
+-- The facts the trains of the map in view share (Decision.lua): its weather and its kind, left out
+-- when reading them fails.
+local function Sky()
+  local sky = {}
+
+  if M.storms then
+    local ok, storm, calm, storm_type = M.Guard("storms", Weather, CurrentMap)
+
+    if ok then
+      sky.storm, sky.calm, sky.storm_type = storm, calm, storm_type
+    end
+  end
+
+  if M.maps then
+    local ok, kind = M.Guard("maps", MapKind, CurrentMap)
+
+    sky.map = ok and kind or nil
+  end
+
+  return sky
+end
+
 -- A train's facts, new on first sight: a train at a platform or held at a signal stands.
 local function State(train)
   local state = M.trains[train]
@@ -192,7 +217,7 @@ local function State(train)
   if not state then
     state = {
       offset = M.Stagger(train.handle),
-      moving = not (train.station or train.wait_start),
+      moving = not (M.stations and (train.station or train.wait_start)),
     }
     M.trains[train] = state
   end
@@ -203,8 +228,9 @@ end
 local Fade
 
 -- Brings one train up to its targets at clock (minutes since midnight), the game's time when
--- none is given. A train on another map keeps its facts only, and jumps to its targets when back.
-function M.Update(train, clock)
+-- none is given, under sky, read past the checks when none is given: between maps there is none. A
+-- train on another map keeps its facts only, and jumps to its targets when back.
+function M.Update(train, clock, sky)
   if not (M.lamps and M.settings.enabled) then
     return
   end
@@ -230,42 +256,29 @@ function M.Update(train, clock)
     state.lead, state.targets, state.fade = head, nil, nil
   end
 
-  local facts = {}
+  sky = sky or Sky()
+  state.storm, state.calm, state.storm_type, state.map =
+    sky.storm, sky.calm, sky.storm_type, sky.map
+  state.clock = clock
+  state.hours, state.brightness = M.settings.hours, M.settings.brightness
+  state.inside, state.tail_inside = nil, nil
+  state.ahead, state.ahead_hexes, state.behind, state.behind_hexes = nil, nil, nil, nil
 
-  -- A route the game reshaped costs the train its station facts at that update alone.
-  if M.stations then
-    local ok, found = M.Guard("stations", StationFacts, train, state, head, units[#units].obj)
+  state.lamps, state.headlamp = M.Lit(state)
 
-    facts = ok and found or facts
+  -- A route the game reshaped costs the train the station facts not yet read, at that update alone.
+  if M.stations and state.lamps then
+    M.Guard("stations", StationFacts, train, state, head, units[#units].obj)
   end
 
-  -- A failure reading the weather or the map kind leaves the train on the hours alone.
-  if M.storms then
-    local ok, storm, calm, storm_type = M.Guard("storms", Weather, CurrentMap)
-
-    if ok then
-      facts.storm, facts.calm, facts.storm_type = storm, calm, storm_type
-    end
-  end
-
-  if M.maps then
-    local ok, kind = M.Guard("maps", MapKind, CurrentMap)
-
-    facts.map = ok and kind or nil
-  end
-
-  facts.clock, facts.offset = clock, state.offset
-  facts.hours, facts.brightness = M.settings.hours, M.settings.brightness
-  -- With the station facts off, a hook or name missing at load, the hooks' motion is not trusted:
-  -- the trains run as if always moving on open track.
-  facts.moving = not M.stations or state.moving
-  facts.hex_ms, facts.fade = state.hex_ms, state.fade
-
-  local targets = M.Decide(facts)
+  local targets = M.Decide(state)
 
   state.fade = targets.fade
 
-  if not state.targets or not table.equal_values(targets, state.targets, -1) then
+  if
+    targets ~= state.targets
+    and not (state.targets and table.equal_values(targets, state.targets, -1))
+  then
     state.targets = M.Dress(train, targets, state.targets) and targets or nil
   end
 
@@ -327,8 +340,16 @@ end
 
 -- Every train on the current map, each on its own.
 function M.UpdateAll(clock)
-  for _, train in ipairs(UIColony and UIColony.labels.Train or empty_table) do
-    M.Guard("update", M.Update, train, clock)
+  local trains = UIColony and UIColony.labels.Train or empty_table
+
+  if #trains == 0 or not (M.lamps and M.settings.enabled) then
+    return
+  end
+
+  local sky = Sky()
+
+  for _, train in ipairs(trains) do
+    M.Guard("update", M.Update, train, clock, sky)
   end
 end
 
@@ -350,7 +371,9 @@ function M.Moved(train, moving, stepped)
     state.hex_ms = moving and state.moving and state.moved and Max(1, now - state.moved) or nil
   end
 
-  state.moving, state.pos, state.moved = moving, pos, now
+  -- With the station facts off, a hook or name missing at load, the hooks' motion is not trusted:
+  -- trains always move, on open track.
+  state.moving, state.pos, state.moved = not M.stations or moving, pos, now
   M.Update(train)
 end
 

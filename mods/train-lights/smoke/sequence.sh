@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # Train Lights' smoke sequence, sourced by tools/game.sh smoke: each step is smoke/<step>.lua, and a
-# sleep lets game time run what a step started (smoke/motion.lua's and smoke/clock.lua's runs);
-# smoke/line.lua's build and the storm, night, drive and options steps' runs are waited on. The
-# saves and loads, between clock and loaded and inside options, leave the play harness, which a save
-# must not hold; each load must log no mod error.
+# sleep lets game time run what a step started (smoke/models.lua's build, smoke/motion.lua's runs);
+# smoke/line.lua's build and the storm, night, clock, drive and options steps' runs are waited on.
+# The saves and loads, between clock and loaded and inside options, leave the play harness, which a
+# save must not hold; each load must log no mod error.
 
 # Waits up to 30 s for the Lua condition to hold, a FAIL line naming it if it never does.
 await() {
@@ -45,13 +45,13 @@ step night
 await TrainLightsNight.ready
 step night
 step clock
-sleep 5
+await TrainLightsLine.ran
 step clock
-sleep 6
+await TrainLightsLine.ran
 step clock
-sleep 18
+await TrainLightsLine.ran
 step clock
-sleep 1
+await TrainLightsLine.ran
 step drive
 await TrainLightsMotion.pass.ready
 errors="$(mod_errors)"

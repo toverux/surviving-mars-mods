@@ -27,16 +27,7 @@ local function Run(hour, clock)
   Colony.hour, Colony.day = hour, UIColony.day
   RestartGlobalGameTimeThread("DateTimeThread")
 
-  local stop = GameTime() + (clock - hour * 60) * const.MinuteDuration
-
-  CreateRealTimeThread(function()
-    SetGameSpeed(const.fastGameSpeed)
-
-    while GameTime() < stop do
-      Sleep(10)
-    end
-
-    SetGameSpeed("pause")
+  TrainLightsRun(clock - hour * 60, const.fastGameSpeed, function()
     night.ready = true
   end)
 end
