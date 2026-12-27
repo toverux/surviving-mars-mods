@@ -103,3 +103,20 @@ git fetch --tags
 ```
 
 Report the GitHub release URL, the Workshop page (`https://steamcommunity.com/sharedfiles/filedetails/?id=<steam_id>`) and the Paradox page (`https://mods.paradoxplaza.com/mods/<pdx_id>/Any`).
+
+## 8. Draft the Steam comment
+
+End that report with a comment for the user to post on the Workshop page, in a code block, plain text, and put it on their clipboard with `wl-copy`, again after each rewording.
+It is the note told by its author to players, simpler and shorter: open on the version (`Version 1.05 is out.`), give the one to three changes that matter most in plain, casual sentences, with a concrete example where it helps, and fold the rest into a closing line.
+State what changed and stop there: a dev's update to people who already have the mod, with no pitch, no question to the reader and no benefit spelled out.
+A big release lists its main changes as short `- ` bullets, `<building>: <what you can set>`, and ends by sending readers to the change notes for the rest.
+
+The voice, from When Built 1.05:
+
+```
+Version 1.05 is out.
+
+The construction sites will reflect their settings on the model itself: the height of a triboelectric scrubber's ball, an opened stirling generator, a split pipe valve, etc.
+
+I also made a compatibility sweep with pretty much every mod that adds buildings. Overall the mod behaved without issues. A few fixes still for Nurseries Limit Births, Relaunched Fix Pack: Opt-In Modules (Elevator Depot) and WW Outpost Barrack.
+```
