@@ -38,6 +38,8 @@
 --   settles   the keys settle gives a value for.
 --   loses     loses(view, class): whether the building may lose the settled values by itself, which
 --             a site with nothing stored then hands it too.
+--   default   false: a default (Defaults.lua) leaves it out, as it names one object of the map.
+--   beside    the other keys its row writes, which are no setting's and a default takes with it.
 --   own       each of an elevator's two ends has its own, where they share every other setting.
 --   whole     also set from a site joining a built building as a part of it.
 --   shows     the building's getter whose result picks a PolicyRow's look (default: the value).
@@ -1239,6 +1241,7 @@ local function Settings()
       resources = DepotResources,
       modes = { "store", "auto", "stockpile", "remove" }, -- StorageDepotModes.
       mode = "GetResStorageMode",
+      beside = { "forbidden_resources" },
       write = function(params, view, resources, mode)
         local universal = Universal(g_Classes[view.class])
         local modes = table.copy(view.storage_modes or empty_table)
@@ -1511,6 +1514,7 @@ local function Settings()
       -- panel count it among the features that are off, where a row failing as it builds shows no
       -- note. Not in check, which would take the Link button too.
       spawns = true,
+      default = false,
       broadcast = false,
       toggle = "ToggleLinkInteractionMode",
       -- What the game's link mode asks of its controlled unit, which the site answers with

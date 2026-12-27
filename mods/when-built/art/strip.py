@@ -1,12 +1,14 @@
-"""The Notify When Built button of the When Built strip, on the game's own strip hexes.
-Usage: python3 mods/when-built/art/strip.py           writes mod/Images/{notify,notify_on}.png
+"""The mod's own buttons of the When Built strip, Notify When Built and Set as Default, on the
+game's own strip hexes, the blue one its green recoloured.
+Usage: python3 mods/when-built/art/strip.py           writes mod/Images/{notify,notify_on,default,
+                                                      default_on}.png
        python3 mods/when-built/art/strip.py --check   what the mod copies of the game's strip and
                                                       header images still holds, writing nothing
 A strip sprite is 144x84: an idle and a hovered column, each a hex with its glyph baked in. The bell
-is the one of icons.py, drawn at the strip's size with a shading of its own. The game's sprites are
-read from its packs."""
+and the stamp are those of icons.py, drawn at the strip's size, the bell with a shading of its own
+and the stamp, a flat-sided shape, with a bevel. The game's sprites are read from its packs."""
 
-import io, os, sys
+import colorsys, io, os, sys
 
 import numpy as np
 from PIL import Image, ImageColor
@@ -16,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, f'{HERE}/../../../art')
 
 import fpk
-from icons import BELL, IMAGES, prim, render
+from icons import BELL, IMAGES, STAMP, emboss, prim, render
 
 SPRITES = 'IconsRemaster/IPButtons'
 
@@ -31,6 +33,15 @@ TOGGLED, BLANK = 'turn_off', 'ip_buttons_on'  # Turn On/Off when on, and the bla
 HEADER = {'rollover_title_left': (128, 46), 'rollover_title_right': (316, 35),
           'rollover_background_2': (462, 254)}
 
+# The mod's buttons, by the name of their images, and the hexes they stand on, off then on. Set as
+# Default tells that the site matches its default, which is no switch of the building: its hex is
+# not the green one.
+BUTTONS = {'notify': ('plain', 'green'), 'default': ('plain', 'blue')}
+
+# The blue hex is the green one in the blue of the infopanel's workers: its hue, and what it does to
+# the green's saturation and brightness, a blue looking darker than a green as bright.
+BLUE_HUE, BLUE_SATURATION, BLUE_VALUE = .58, .88, 1.5
+
 # The bell on a strip column (72x84): the scale of the 48-unit box icons.py draws it in, and where
 # that box's centre lands. The bell stays under the boxes of the game's strip glyphs, a solid shape
 # weighing more than their open ones, its centre of mass where theirs sit: on the hex's axis, a
@@ -38,9 +49,9 @@ HEADER = {'rollover_title_left': (128, 46), 'rollover_title_right': (316, 35),
 SCALE = 1.17
 CENTRE = (36, 40.6)
 # The outline's width as drawn, which samples down to that of the game's strip glyphs, and its
-# colour, the one the game draws on each hex.
+# colour, the one the game draws on each hex. The blue one, the mod's own, has the plain's.
 OUTLINE_WIDTH = 1.9
-OUTLINES = {'plain': '#13212d', 'green': '#142c14'}
+OUTLINES = {'plain': '#13212d', 'green': '#142c14', 'blue': '#13212d'}
 # The arcs of a ringing bell, close enough to it to clear the hex's rim.
 ARCS = [('line', 'M8.1,8.5 Q3.4,15.5 4.9,24', 3.6), ('line', 'M39.9,8.5 Q44.6,15.5 43.1,24', 3.6)]
 
@@ -72,6 +83,12 @@ SHADOW = ('M34.55,13.05 L44,10 L44,38 L4,38 L4,34.9 L37,34.9 L32.9,29.3 L32.9,22
 
 # Each shape over the bell: its path, its tone and its blur.
 SHAPES = [(HIGHLIGHT, LIGHTEST, .5), (KNOB, 162, .3), (SHADOW, 142, .5)]
+
+# The scale of the stamp, which fits it in the boxes of the game's strip glyphs, its tones, and its
+# bevel.
+STAMP_SCALE = .92
+STAMP_TONES = ((10, 4, 190), (36, 44, 140))  # From a point to another, as TONES.
+STAMP_BEVEL = dict(width=1.8, hi=.2, lo=.25)
 
 # The game's hovered column redraws the idle glyph in place: its outline in one gold, whatever the
 # hex's colour, and its face lighter by the same step on every channel. --check pins both.
@@ -113,6 +130,19 @@ def green_hex(game):
 
   return np.where(inside(sheet)[..., None], blank, sheet)
 
+def blue_hex(game):
+  """The green hex in blue, its light and shade kept."""
+  sheet = green_hex(game)
+  rgb = sheet[..., :3]
+  value = rgb.max(axis=2, keepdims=True)
+  saturation = 1 - rgb.min(axis=2, keepdims=True) / np.maximum(value, 1)
+  hue = np.array(colorsys.hsv_to_rgb(BLUE_HUE, 1, 1))
+
+  sheet[..., :3] = (np.minimum(value * BLUE_VALUE, 255)
+                    * (1 - saturation * BLUE_SATURATION * (1 - hue)))
+
+  return sheet
+
 def tone(lum):
   """The face colour of a luminance, held inside the game's range: its cream, the same step apart
   on every channel."""
@@ -120,18 +150,35 @@ def tone(lum):
 
   return '#%02x%02x%02x' % tuple(round(lum + c) for c in (24, 5, -28))
 
-def drawing(ringing, outline):
-  """The bell as SVG: its outline, its parts in their tones, then the shading shapes, kept inside
-  the bell."""
+def gradient(name, start, end):
+  (x1, y1, a), (x2, y2, b) = start, end
+
+  return (f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}"'
+          f' x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{tone(a)}"/>'
+          f'<stop offset="1" stop-color="{tone(b)}"/></linearGradient>')
+
+def on_column(scale, defs, shapes):
+  """A strip column's SVG, the 48-unit box its shapes are drawn in centred on CENTRE."""
+  x, y = (centre - 24 * scale for centre in CENTRE)
+
+  return (f'<svg xmlns="http://www.w3.org/2000/svg" width="72" height="84" viewBox="0 0 72 84">'
+          f'<defs>{defs}</defs>'
+          f'<g transform="translate({x:.3f},{y:.3f}) scale({scale})">{shapes}</g></svg>')
+
+def stamp(outline):
+  """The stamp at the size render() draws: its outline, its parts in one tone, then its bevel."""
+  extra = 2 * OUTLINE_WIDTH / STAMP_SCALE
+  svg = on_column(STAMP_SCALE, gradient('stamp', *STAMP_TONES),
+                  ''.join(prim(part, outline, extra) for part in STAMP['prims'])
+                  + ''.join(prim(part, 'url(#stamp)', 0) for part in STAMP['prims']))
+
+  return emboss(render(svg, 72), **STAMP_BEVEL)
+
+def bell(ringing, outline):
+  """The bell at the size render() draws: its outline, its parts in their tones, then the shading
+  shapes, kept inside the bell."""
   knob, clapper, body = BELL['prims']
   extra = 2 * OUTLINE_WIDTH / SCALE
-
-  def gradient(name):
-    (x1, y1, a), (x2, y2, b) = TONES[name]
-
-    return (f'<linearGradient id="{name}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}"'
-            f' x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{tone(a)}"/>'
-            f'<stop offset="1" stop-color="{tone(b)}"/></linearGradient>')
 
   def shape(index, d, lum, blur):
     return (f'<filter id="blur{index}" x="-1" y="-1" width="3" height="3">'
@@ -140,16 +187,17 @@ def drawing(ringing, outline):
 
   parts = [(arc, 'url(#arcs)') for arc in (ARCS if ringing else [])]
   parts += [(knob, 'url(#body)'), (clapper, 'url(#clapper)'), (body, 'url(#body)')]
-  x, y = (centre - 24 * SCALE for centre in CENTRE)
 
-  return (f'<svg xmlns="http://www.w3.org/2000/svg" width="72" height="84" viewBox="0 0 72 84">'
-          f'<defs>{"".join(gradient(name) for name in TONES)}'
-          f'<clipPath id="face">{prim(knob, "#fff", 0)}{prim(body, "#fff", 0)}</clipPath></defs>'
-          f'<g transform="translate({x:.3f},{y:.3f}) scale({SCALE})">'
-          f'{"".join(prim(part, outline, extra) for part, _ in parts)}'
-          f'{"".join(prim(part, paint, 0) for part, paint in parts)}'
-          f'<g clip-path="url(#face)">'
-          f'{"".join(shape(i, *s) for i, s in enumerate(SHAPES))}</g></g></svg>')
+  svg = on_column(SCALE,
+                  ''.join(gradient(name, *ends) for name, ends in TONES.items())
+                  + f'<clipPath id="face">{prim(knob, "#fff", 0)}{prim(body, "#fff", 0)}'
+                  + '</clipPath>',
+                  ''.join(prim(part, outline, extra) for part, _ in parts)
+                  + ''.join(prim(part, paint, 0) for part, paint in parts)
+                  + '<g clip-path="url(#face)">'
+                  + ''.join(shape(i, *s) for i, s in enumerate(SHAPES)) + '</g>')
+
+  return render(svg, 72)
 
 def hovered(im, outline):
   """The glyph as the game's hovered column draws its own. A pixel is its face over its outline: the
@@ -171,21 +219,32 @@ def hovered(im, outline):
 
   return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
-def button(back, ringing, outline):
+def button(back, idle, outline):
   sheet = Image.fromarray(back.astype(np.uint8), 'RGBA')
-  idle = render(drawing(ringing, outline), 72)
 
   for column, im in enumerate((idle, hovered(idle, outline))):
     sheet.alpha_composite(im.reduce(8), (72 * column, 0))
 
   return sheet
 
+def images(game):
+  """The mod's button images: the name of each, its button, whether it is on, its hex, and the colour
+  of that hex."""
+  hexes = {'plain': plain_hex(game), 'green': green_hex(game), 'blue': blue_hex(game)}
+
+  for name, colours in BUTTONS.items():
+    for on, colour in enumerate(colours):
+      yield name + ('_on' if on else ''), name, bool(on), hexes[colour], colour
+
 def build():
   game = sprites([*PLAIN, TOGGLED, BLANK])
 
-  button(plain_hex(game), False, OUTLINES['plain']).save(f'{IMAGES}/notify.png')
-  button(green_hex(game), True, OUTLINES['green']).save(f'{IMAGES}/notify_on.png')
-  print('notify.png, notify_on.png in mod/Images')
+  for image, name, on, back, colour in images(game):
+    outline = OUTLINES[colour]
+    glyph = bell(on, outline) if name == 'notify' else stamp(outline)
+
+    button(back, glyph, outline).save(f'{IMAGES}/{image}.png')
+    print(f'{image}.png in mod/Images')
 
 class Unread(Exception):
   """A sprite of the game this script no longer reads: which, and what to do."""
@@ -211,17 +270,17 @@ def measure(name, sheet, back='plain'):
           np.median((hover - idle)[face][:, :3]))
 
 def restyled(game):
-  """The Notify images whose hex is not the one the game draws now, read where no bell reaches: the
+  """The mod's buttons whose hex is not the one the game draws now, read where no glyph reaches: the
   rim and the edge of the fill."""
   names = []
 
-  for name, back in (('notify', plain_hex(game)), ('notify_on', green_hex(game))):
+  for image, _, _, back, _ in images(game):
     back = back.astype(np.uint8)
     bare = (back[..., 3] > 0) & ~ndimage.binary_erosion(inside(back), iterations=2)
-    ours = np.asarray(Image.open(f'{IMAGES}/{name}.png').convert('RGBA'))
+    ours = np.asarray(Image.open(f'{IMAGES}/{image}.png').convert('RGBA'))
 
     if not np.array_equal(ours[bare], back[bare]):
-      names.append(name)
+      names.append(image)
 
   return names
 
@@ -235,11 +294,11 @@ def check():
     for name, sheet in game.items():
       if sheet.shape[:2] != (84, 72 if name == BLANK else 144):
         raise Unread(f"the strip's {name} is now {sheet.shape[1]}x{sheet.shape[0]}: redo the "
-                     "Notify images at the game's size, art/strip.py")
+                     "mod's button images at the game's size, art/strip.py")
 
     for name in restyled(game):
       lines.append(f"the hex of the game's strip buttons is no longer {name}.png's: run "
-                   'art/strip.py and compare the Notify button with the ones beside it')
+                   "art/strip.py and compare the mod's buttons with the ones beside them")
 
     measures = [measure(name, game[name]) for name in PLAIN]
     measures.append(measure(TOGGLED, game[TOGGLED], 'green'))

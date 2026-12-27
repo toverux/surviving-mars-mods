@@ -47,6 +47,10 @@ From a release with the uplink setting, also these, under the play harness, arou
 - **Ruin**: one of those two then destroyed (`Destroy`), its rebuild params (`orig_state[3]`) holding the handle.
 - **Link mode**: an extender site whose `interaction_mode` reads `set_uplink`: selection mode and `SelectObj` in one bridge call, its Link button clicked in the next (`LinkMode`, `smoke/uplink.lua`).
 
+From a release with Set as Default (`Defaults.lua`), also these:
+
+- **Defaults**: `UIColony.WhenBuiltDefaults` holding a default for `Farm` (`priority` 3, `notify` true), recorded by a click on a Farm site's button, and an empty one for `School`, recorded from an untouched site. Leave the Farm site unbuilt.
+
 From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left untouched beside those of the settings with a `pose`: loaded in the new code, every one stands as its settings say, the untouched one's ball at its default range's height.
 
 ## Check
@@ -61,6 +65,7 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 8. The counted sites complete into a hub and a station with the same counts, the station's `construction_queue` holding three `"Train"`.
 9. Project Complete still counts the pending projects, each named with its icon, and clicks view each on its map; the marked project, completed, joins it.
 10. Upgrade Complete still lists the upgrading factory's first upgrade, by both names, and a click selects it. Its second one's bell reads ON on its panel; completed, it joins the list, and `notify_upgrades` is gone from the building. The belled site completes into a factory holding both.
+11. A new Farm site starts with priority 3 and Notify on, its button and the saved site's blue, and an untouched School site's button is blue.
 
 ## Without the mod
 
@@ -72,5 +77,6 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 - The ordered bay completes with no order, and so do the counted hub and station.
 - Every extender completes unlinked, with the game's "not connected to an Uplink" warning. The waiting one keeps its `uplink_handle`, which the game never reads, and links by hand (`SetUplink`) as a fresh one does.
 - Selecting the site saved in link mode starts no link mode.
+- `UIColony` keeps its `WhenBuiltDefaults`, which the game never reads: a new Farm site starts with the game's settings, and the saved one completes with priority 3.
 - The pending Upgrade Complete is gone. The upgrading factory keeps its `notify_upgrades`, which the game never reads, and its second upgrade completes with no notification. The belled site's building starts neither upgrade.
 - The pending Project Complete is gone, and the marked project completes, with no notification.

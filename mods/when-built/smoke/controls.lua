@@ -41,12 +41,15 @@ function Panel.UplinkPill(window)
 end
 
 -- The settings' controls in window (an Open one, or a site's infopanel), in the panel's order. The
--- Work Shifts title over the shift rows, which the mod marks WhenBuiltTitle, is none of them.
+-- Work Shifts title over the shift rows, which the mod marks WhenBuiltTitle, is none of them, nor
+-- is the Set as Default button (Panel.DefaultButton).
 function Panel.Controls(window)
   local controls = {}
 
   local function walk(win)
-    if rawget(win, "WhenBuiltSetting") and not rawget(win, "WhenBuiltTitle") then
+    local key = rawget(win, "WhenBuiltSetting")
+
+    if key and key ~= "default" and not rawget(win, "WhenBuiltTitle") then
       controls[#controls + 1] = win
     end
     for _, child in ipairs(win) do
@@ -76,6 +79,20 @@ function Panel.ShiftsTitles(window)
   walk(window)
 
   return titles
+end
+
+-- The Set as Default button in window, or nil.
+function Panel.DefaultButton(window)
+  if rawget(window, "WhenBuiltSetting") == "default" then
+    return window
+  end
+
+  for _, child in ipairs(window) do
+    local button = Panel.DefaultButton(child)
+    if button then
+      return button
+    end
+  end
 end
 
 -- The setting's control in window, or nil: the one for item, or its first.

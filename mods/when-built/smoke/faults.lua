@@ -30,6 +30,8 @@
 --            its completion raising nothing, and a building's keeps Notify. A break in reading the
 --            project leaves it to complete, with one failure and one log line.
 --   empty    with every strip setting disabled, the section has no strip.
+--   default  a break in reading or drawing a building's default leaves its button alone out, a site
+--            placed starts with none, and the construction cursor shows as the game draws it.
 --   uplink   the game's Uplink section class gone, or raising an error as it builds, costs an
 --            extender's site that section alone, its Link button and the other controls in place,
 --            with one log line.
@@ -100,7 +102,7 @@ local function Shown(site)
   shown.note = note and TGetID(note:GetText())
   shown.note_first = note
     and shown.strip
-    and table.find(note.parent, note) < table.find(note.parent, section.idStrip)
+    and table.find(note.parent, note) < table.find(note.parent, section.idStrip.parent)
   window:delete()
 
   return shown
@@ -625,6 +627,47 @@ Expect(not shown.strip, "empty: the strip is still there")
 Expect(shown.note and shown.closed_shifts, "empty: the note or the rows are missing")
 Expect(#M.disabled == 0, "empty: still disabled after restoring")
 Expect(not next(M.failures), "empty: recorded a failure")
+
+-- default
+local function Injected()
+  error("injected default")
+end
+
+UIColony.WhenBuiltDefaults = { MachinePartsFactory = { priority = 3 } }
+config.DisableErrorReporting = true
+
+local params = M.DefaultParams
+M.DefaultParams = Injected
+local bare = PlaceConstructionSite(UICity, "MachinePartsFactory", point(100000, 470000), 0)
+
+local controller = GetConstructionController("construction")
+local drawn = pcall(controller.Activate, controller, "DroneHub")
+controller:Deactivate()
+M.DefaultParams = params
+
+local new_button = M.NewButton
+M.NewButton = function(parent, control, ...)
+  if control.setting.key == "default" then
+    Injected()
+  end
+
+  return new_button(parent, control, ...)
+end
+local window = WhenBuiltPanel.Open(bare)
+M.NewButton = new_button
+config.DisableErrorReporting = reporting
+
+Expect(IsValid(bare) and not bare.copy_params, "default: a break kept a site from starting bare")
+Expect(drawn, "default: a break reached the game's construction cursor")
+Expect(not WhenBuiltPanel.DefaultButton(window), "default: a button that broke is there")
+Expect(WhenBuiltPanel.Control(window, "notify"), "default: its break took the strip")
+Expect(WhenBuiltPanel.Control(window, "closed_shifts"), "default: its break took the rows")
+Expect(#table.keys(M.failures) == 4, "default: " .. #table.keys(M.failures) .. " failures, want 4")
+
+window:delete()
+DoneObject(bare)
+UIColony.WhenBuiltDefaults = nil
+M.failures = {}
 
 -- uplink
 local function ShownOnExtender()

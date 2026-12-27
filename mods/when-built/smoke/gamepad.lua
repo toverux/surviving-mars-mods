@@ -2,8 +2,9 @@
 -- each press sent as the game receives a controller's (terminal.Shortcut), its focus read after
 -- each:
 --   the way in    Down from the site's own strip reaches the When Built header, whose Right enters
---                 the strip and follows it to its last button, whose Left goes back to the header,
---                 and whose buttons' Down leaves for the next section.
+--                 the strip and follows it to its last button, then to the Set as Default button at
+--                 the end of its line, whose Left goes back the same way to the header, and whose
+--                 buttons' Down leaves for the next section.
 --   a button      focused, it is lit and its rollover opens beside it, as the site's own; A steps
 --                 its setting on the site.
 --   the site      Right on the map still enters the site's own strip and follows it; RT with the
@@ -150,13 +151,17 @@ Expect(progress ~= section, "no section between the site's own strip and the Whe
 
 -- The way in, along the strip, and out.
 Expected("DPadDown", section)
-for _, button in ipairs(strip) do
+local buttons = table.icopy(strip)
+buttons[#buttons + 1] = WhenBuiltPanel.DefaultButton(section)
+Expect(#buttons == #strip + 1, "no Set as Default button on the dome site's section")
+
+for _, button in ipairs(buttons) do
   Expected("DPadRight", button)
   Expect(Lit(button), Name(button) .. ": focused, it is not lit, or has no rollover on its left")
 end
-Expected("DPadRight", strip[#strip])
-for i = #strip - 1, 1, -1 do
-  Expected("DPadLeft", strip[i])
+Expected("DPadRight", buttons[#buttons])
+for i = #buttons - 1, 1, -1 do
+  Expected("DPadLeft", buttons[i])
 end
 Expected("DPadLeft", section)
 Expected("DPadRight", strip[1])

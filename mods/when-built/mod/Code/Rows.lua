@@ -159,7 +159,7 @@ end
 -- works out as it is built. A freight station stores what its lines do together. Nil where its
 -- panel hides the capacity.
 local function MaxStorage(view, class, setting)
-  local depot = setting.depot and setting.depot(view) or view
+  local depot = M.DepotOf(setting, view)
   if depot.hide_storage_amounts then
     return
   end
@@ -255,15 +255,8 @@ end
 local function ResourceRow(window, site, view, setting, res)
   local cycle = { values = setting.modes }
 
-  -- What draws the row: the building, or the depot it holds (setting.depot).
-  local function Depot(view)
-    return setting.depot and setting.depot(view) or view
-  end
-
   local function Mode(view)
-    local depot = Depot(view)
-
-    return depot[setting.mode](depot, res)
+    return M.ResourceMode(setting, view, res)
   end
 
   -- The mouse's hint, then the gamepad's. A depot row never reads sectionStorageRow, which only the
@@ -311,7 +304,7 @@ local function ResourceRow(window, site, view, setting, res)
     update = function(self, view)
       local mode = Mode(view)
 
-      DrawStorageRow(self, Depot(view), res, mode ~= setting.modes[#setting.modes])
+      DrawStorageRow(self, M.DepotOf(setting, view), res, mode ~= setting.modes[#setting.modes])
       if setting.row_title then
         self:SetTitle(setting.row_title(Resources[res].display_name, mode))
       end

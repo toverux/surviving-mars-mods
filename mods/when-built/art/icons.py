@@ -3,7 +3,7 @@ Usage: python3 mods/when-built/art/icons.py
 Writes mod/Images/{when_built,notification,notification_project,notification_upgrade,upgrade_bell,
 upgrade_bell_on}.png and, 8x for the store images, work/cuts/badge.png (the preview's logo glyph)
 and work/cuts/glyph-*.png (screenshot 4's).
-strip.py draws the strip's bell from the shapes here."""
+strip.py draws the strip's bell and stamp from the shapes here."""
 
 import os, subprocess, tempfile
 import numpy as np
@@ -37,6 +37,11 @@ STYLES = {
 BELL = dict(prims=[('circle', 24, 6, 3), ('path', 'M18.5,39 A5.5,5.5 0 0 0 29.5,39 Z'),
           ('path', 'M24,7 C15.5,7 11.5,13.5 11.5,22 L11.5,29 L6,36.5 L42,36.5 L36.5,29 L36.5,22 C36.5,13.5 32.5,7 24,7 Z')])
 
+# A rubber stamp: its handle, its block, and the line it leaves.
+STAMP = dict(prims=[('circle', 24, 10, 7.5), ('path', 'M20.5,14 H27.5 L30,26 H18 Z'),
+           ('path', 'M11,25 H37 A3,3 0 0 1 40,28 V35 H8 V28 A3,3 0 0 1 11,25 Z'),
+           ('path', 'M6,40.5 H42 V45 H6 Z')])
+
 # The rising steps of the build menu's Landscaping icon, their left sides on one slope.
 def steps(*tops):
   """tops: each step's height in the box, from the left."""
@@ -57,6 +62,7 @@ MOTIFS = {
   'bell-ringing': [dict(prims=[('line', 'M5.6,8 Q.4,15.5 2,24.5', 3.6),
                  ('line', 'M42.4,8 Q47.6,15.5 46,24.5', 3.6)]), BELL],
   'bell': [BELL],
+  'stamp': [STAMP],
   # A crane reduced to mast, jib, foot and counterweight; the check hangs where the load would.
   'crane-check': [dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5),
                 ('line', 'M8,11 H44', 5.5),
@@ -93,6 +99,7 @@ OUTPUTS = {  # File: motif, style, scale of the rendering.
   f'{IMAGES}/upgrade_bell_on.png': ('bell-ringing', 'cream', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
   f'{HERE}/work/cuts/glyph-notify.png': ('bell-ringing', 'cream', 8),
+  f'{HERE}/work/cuts/glyph-stamp.png': ('stamp', 'cream', 8),
   f'{HERE}/work/cuts/glyph-copy.png': ('copy', 'cream', 8),
   f'{HERE}/work/cuts/glyph-priority.png': ('priority', 'cream', 8),
   f'{HERE}/work/cuts/glyph-depot.png': ('depot', 'cream', 8),

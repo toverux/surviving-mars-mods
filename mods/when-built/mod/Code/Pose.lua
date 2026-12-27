@@ -72,11 +72,12 @@ M.PoseSite = M.Guarded("pose site", function(site)
   PoseBodies(site, { site, (GetConstructionProxy(site, "don't add")) })
 end)
 
--- Poses a construction controller's cursor as the site it would place.
-function M.PoseCursor(controller)
+-- Poses a construction controller's cursor as the site it would place, which starts from settings,
+-- or from none.
+function M.PoseCursor(controller, settings)
   local site = setmetatable({
     building_class = controller.template,
-    copy_params = controller.copy_params,
+    copy_params = settings,
     city = controller.city,
   }, { __index = ConstructionSite })
 

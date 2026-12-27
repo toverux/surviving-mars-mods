@@ -1251,6 +1251,33 @@ const pins: [boolean, string][] = [
       'smoke/uplink.lua set',
   ],
   [
+    flat(body('Lua/Construction/Construction.lua', 'ConstructionController:Place')).includes(
+      'if self.copy_params then bld:ApplyCopyParams(self.copy_params) end',
+    ),
+    'a building that stands as soon as it is placed no longer takes the copy its construction ' +
+      'controller holds, so it misses its default: check the InstantDefault hook, ' +
+      'mod/Code/Hooks.lua',
+  ],
+  [
+    count(body('Lua/Sequences/SA_Gameplay.lua', 'TryPlaceObject'), ':Place(class_name,') === 2 &&
+      body(
+        'Lua/Construction/Construction.lua',
+        'ConstructionModeDialog:OnMouseButtonDown',
+      ).includes(':Place(nil,') &&
+      body(
+        'Lua/Construction/LayoutConstruction.lua',
+        'LayoutConstructionController:PlaceCursors',
+      ).includes('controller:Place(false,'),
+    "naming the building to ConstructionController:Place no longer tells a script's placement " +
+      "from the player's, so a default goes to the wrong one: check the InstantDefault hook, " +
+      'mod/Code/Hooks.lua',
+  ],
+  [
+    body('Lua/Buildings/Building.lua', 'Building:Rebuild').includes('params.rebuild = self'),
+    'the site of a rebuild no longer names its ruin in rebuild, so it can start from a default: ' +
+      'check StartFromDefault, mod/Code/Defaults.lua',
+  ],
+  [
     /count_as_bld = template\.count_as_building or IsKindOf\(self, "StorageDepot"\)\s*\n/.test(
       body('Lua/Buildings/BaseBuilding.lua', 'BaseBuilding:CanCopy'),
     ) &&

@@ -80,6 +80,7 @@ step broadcast
 sleep 2
 step broadcast
 step filter
+step recorded
 step defaults
 sleep 3
 step defaults

@@ -99,15 +99,47 @@ local function AddHeader(window, site)
   return section
 end
 
--- Adds the strip to the section, spaced as the main header's is from its bar and its bottom edge.
+-- The margins of the strip's line, spaced as the main header's strip is from its bar and its bottom
+-- edge.
+local function LineMargins(right)
+  return box(2, 13, right, 10)
+end
+
+-- Adds the strip to the section, on a line of its own.
 local function AddStrip(section, site)
+  local line = XWindow:new({ Margins = LineMargins(0) }, InfopanelSection.__content(section, site))
+
   return XWindow:new({
     Id = "idStrip",
-    Margins = box(2, 13, 0, 10),
     HAlign = "left",
     LayoutMethod = "HList",
     LayoutHSpacing = 2,
-  }, InfopanelSection.__content(section, site))
+  }, line)
+end
+
+-- Where the button of the building's default goes, once the strip has its others: the window to add
+-- it to, and its properties. It acts on the section as a whole, so it stands apart at the right end
+-- of the strip's line, or is the strip's next button where too many leave no gap.
+local function DefaultPlace(section, strip)
+  local props = {
+    HAlign = "right",
+    VAlign = "center",
+    -- The hint opens beside the panel, where the button's own place would have it cover the panel.
+    ResolveRolloverAnchor = function(_, ...)
+      return section:ResolveRolloverAnchor(...)
+    end,
+  }
+
+  if #strip < 6 then
+    return strip.parent, props
+  end
+
+  -- The line runs into the section's right margin: a strip wider than its room would make the game
+  -- scale the whole panel down.
+  strip.parent:SetMargins(LineMargins(-12))
+  props.HAlign = "left"
+
+  return strip, props
 end
 
 ---- The strip's buttons --------------------------------------------------------
@@ -483,7 +515,7 @@ local function TrainButton(strip, site, view, class, setting)
   })
 end
 
-M.AddHeader, M.AddStrip = AddHeader, AddStrip
+M.AddHeader, M.AddStrip, M.DefaultPlace = AddHeader, AddStrip, DefaultPlace
 M.NewButton, M.StatusLine = NewButton, StatusLine
 M.NotifyButton, M.TraitsFilterButton, M.LinkButton = NotifyButton, TraitsFilterButton, LinkButton
 M.PriorityButton, M.ToggleButton, M.SwitchButton = PriorityButton, ToggleButton, SwitchButton

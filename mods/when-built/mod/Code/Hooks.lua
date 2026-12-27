@@ -89,8 +89,22 @@ local function AddSections(window, site)
     end
   end
 
+  -- A project leaves no building, and a line joining a built station takes that station's settings.
+  if not joins and not M.IsProject(site) then
+    local parent, props = M.DefaultPlace(section, strip)
+    local default = { key = "default", broadcast = false }
+
+    AddControls(parent, default, function()
+      M.DefaultButton(parent, site, default, props)
+    end)
+  end
+
+  local line = strip.parent
   if #strip == 0 then
     strip:delete()
+  end
+  if #line == 0 then
+    line:delete()
   end
 end
 
@@ -587,6 +601,9 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
   local group = site.construction_group
   local copy = site.copy_params or group and group[1].copy_params
   if not copy then
+    if not M.script_places then
+      M.StartFromDefault(site)
+    end
     return
   end
 
@@ -604,6 +621,39 @@ end)
 
 -- After the one above, which gives the site the settings it is posed by.
 OnMsg.ConstructionSitePlaced = M.PoseSite
+
+-- A building with nothing to clear under it can stand as soon as it is placed, with no site to
+-- start from its default: the game then applies the copy the controller holds, so the default
+-- stands in for one while it places.
+-- The game's scripts place through a controller too, naming the building. Theirs are no choice of
+-- the player's, so neither the building nor its site takes a default: M.script_places tells the
+-- handler above, and each placement sets it anew, should one end in an error.
+M.Hook("ConstructionController", "Place", "InstantDefault", function(controller, scripted)
+  local template = controller.template_obj
+
+  if not scripted and not controller.copy_params and template and template.instant_build then
+    return M.DefaultParams(controller.template)
+  end
+end, function(original, hook)
+  return function(controller, scripted, ...)
+    local ok, params = M.Guard("default of a building placed", hook, controller, scripted, ...)
+    local default = ok and params
+
+    if default then
+      controller.copy_params = default
+    end
+    M.script_places = not not scripted
+
+    local results = table.pack(original(controller, scripted, ...))
+
+    M.script_places = false
+    if default then
+      controller.copy_params = false
+    end
+
+    return table.unpack(results, 1, results.n)
+  end
+end)
 
 -- The sites of a save made without the mod, or by a release that did not pose them.
 OnMsg.LoadGame = M.Guarded("pose loaded sites", function()
@@ -749,11 +799,17 @@ OnMsg.AddNotificationObject = M.Guarded("notification cycles", function(notifica
   end)
 end)
 
+-- What a construction controller's next site starts from: the copy it holds, or the building's
+-- default.
+local function StartsFrom(controller)
+  return controller.copy_params or M.DefaultParams(controller.template)
+end
+
 -- Activate and RecreateCursorObj set the cursor's range from the template and draw it
 -- (Construction.lua); this runs after both and redraws it. They also make its model, which is then
 -- posed as the site's will be.
 local function CursorRange(controller)
-  local params, cursor = controller.copy_params, controller.cursor_obj
+  local params, cursor = StartsFrom(controller), controller.cursor_obj
   local range = params and StoredRange(function(key)
     return params[key]
   end)
@@ -766,7 +822,9 @@ end
 
 local function DressCursor(controller)
   M.Guard("cursor range", CursorRange, controller)
-  M.Guard("cursor pose", M.PoseCursor, controller)
+  M.Guard("cursor pose", function()
+    M.PoseCursor(controller, StartsFrom(controller))
+  end)
 end
 
 for _, method in ipairs { "Activate", "RecreateCursorObj" } do

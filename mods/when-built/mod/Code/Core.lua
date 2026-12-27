@@ -98,7 +98,7 @@ end
 -- (setting.whole). Other groups (an elevator's two ends) complete into a building each, from the
 -- table each site holds: a setting is written to all of them, but for what each end sets for itself
 -- (setting.own).
--- copy_params is false on a normally placed site.
+-- copy_params is false on a site never given a setting.
 local function JoinsBuilt(site)
   local leader = site.merge_leader
   return leader and IsValid(leader.merge_parent)
@@ -137,15 +137,19 @@ local function Stored(site)
   return Holder(site).copy_params or nil
 end
 
+-- The table of a site with no setting. Workplace and universal depot ApplyCopyParams iterate these
+-- two keys without a nil check.
+local function NewParams()
+  return { closed_workplaces = {}, forbidden_resources = {} }
+end
+
 -- Changes the site's settings by edit(params), run on the table of each site that shares them, or,
 -- under own, on this site's alone. Each is a copy, made on every call: in a save by an earlier
 -- release, the sites one Copy placed hold the same table, and writing it in place would change them
 -- all. A site's model follows its settings, whichever changed.
 local function Edit(site, edit, own)
   for _, holder in ipairs(own and { site } or Holders(site)) do
-    -- Workplace and universal depot ApplyCopyParams iterate these without a nil check.
-    local params = holder.copy_params and table.copy(holder.copy_params, true)
-      or { closed_workplaces = {}, forbidden_resources = {} }
+    local params = holder.copy_params and table.copy(holder.copy_params, true) or NewParams()
 
     edit(params)
     holder.copy_params = params
@@ -503,14 +507,15 @@ end
 -- setting's getter (setting.get) answers with the setting, and a per-resource getter it answers
 -- (setting.answers) with its function. A text bound to it (WithTags) fills its tags from it.
 -- A View reads the site's settings once, so it is made anew after a change.
+-- settings: those to read in place of the site's own, for what it would show with them.
 -- Returns view, class; nil for a site SiteClass leaves out.
-local function View(site)
+local function View(site, settings)
   local class, template = SiteClass(site)
   if not class then
     return
   end
 
-  local params = Stored(site) or empty_table
+  local params = settings or Stored(site) or empty_table
   local dome, dome_labels = DomeOf(site, class)
 
   local labels
@@ -661,6 +666,17 @@ local function NextValue(setting, value, step)
 
   local i = table.find(values, value) or 1
   return values[(i - 1 + step) % #values + 1]
+end
+
+-- What a setting's resource rows are read from: the building, or the depot it holds.
+local function DepotOf(setting, view)
+  return setting.depot and setting.depot(view) or view
+end
+
+local function ResourceMode(setting, view, res)
+  local depot = DepotOf(setting, view)
+
+  return depot[setting.mode](depot, res)
 end
 
 -- Same arithmetic as the buildings' ClosePositions/OpenPositions on an empty building:
@@ -1115,7 +1131,8 @@ M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER, M.SETTLED_BY = {}, {}, {}, 
 
 M.Has, M.Matches, M.View, M.WithTags, M.JoinsBuilt, M.Broadcast =
   Has, Matches, View, WithTags, JoinsBuilt, Broadcast
-M.Stored, M.Get, M.Set, M.Edit = Stored, Get, Set, Edit
+M.Holder, M.NewParams, M.Stored, M.Get, M.Set, M.Edit = Holder, NewParams, Stored, Get, Set, Edit
+M.DepotOf, M.ResourceMode = DepotOf, ResourceMode
 M.LabelSites, M.LabelBuilt = LabelSites, LabelBuilt
 M.UplinkClass, M.UplinkTarget, M.UplinkChain, M.UplinkLoops, M.LinkUplink =
   UplinkClass, UplinkTarget, UplinkChain, UplinkLoops, LinkUplink
