@@ -26,7 +26,7 @@ A `[mod]` argument names one mod's folder; with none, the command acts on every 
   - `errors`, `dismiss` (closes message boxes: Mod Flagged), `log [regex]`.
   - `watch file.lua`: runs a file starting `SmrPlay.Watch`, prints its lines until it ends, `end gone` where the game no longer answers: run it under Monitor.
   - `shot [name] [crop] [pad]`: prints the path of a 1280x720 JPEG of the screen, or with a crop, of a PNG at the game's own size cut to it and grown by `pad` pixels: `panel` (the infopanel, its icons' overhang included), `x1,y1,x2,y2` in the game's screen pixels, the pixels a window's `box` is in, or a Lua expression giving a window or a box (`'GetDialog("Infopanel").idContent'`).
-- `bun tools/bench.ts <mod>`: what the mod costs a frame, on against off in its `bench/` scene. On mains only, the frame rate uncapped during samples only. Leave the game on the workspace in view. Its header gives its options and what it sets, all put back on any exit, a killed run's on the next start.
+- `bun tools/bench.ts <mod>`: what the mod costs a frame, on against off in its `bench/` scene. On mains only, the frame rate uncapped during samples only. Leave the game on the workspace in view. Its header gives its options and what it sets, all put back on any exit, a killed run's on the next start. After an outright kill, stop the `game.sh fixture` it leaves: it polls the bridge for up to 4 minutes and can fail the next run.
 
 ## The dev loop
 
