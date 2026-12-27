@@ -18,9 +18,9 @@ return PlaceObj('ModDef', {
 		PlaceObj('ModScreenshot', { 'path', "Mod/WhenBuilt/Images/screenshot-4.jpg" }),
 	},
 	'version_major', 1,
-	'version_minor', 5,
-	'version', 11,
-	'last_changes', "- A construction site's model now shows its settings, as does the blueprint when you copy one: a Triboelectric Scrubber's range, an opened Stirling Generator, a power switch or a pipe valve set to split its grid.\n- Nurseries Limit Births: its birth policy can be chosen on a Dome's site.\n- Relaunched Fix Pack: Opt-In Modules: the Elevator Depot keeps the resource choices made on its site, and an upgrade a building already comes with is no longer offered.\n- WW Outpost Barrack: its site now counts the bonuses of the Dome it joins.",
+	'version_minor', 6,
+	'version', 12,
+	'last_changes', "- Order a Vehicle Bay's Drones, Biorobots and Rover, a Shuttle Hub's shuttles and a Station's trains from their construction site.\n- Set as Default: save a site's settings, and every new site of that building starts with them, for the rest of the game.\n- Notify When Upgraded: a bell on an upgrade's row, on the site and on the finished building, notifies you when that upgrade completes.\n- The site of a depot, dumping site, station or elevator now shows how much it will hold.\n- A mechanized depot's resource set to Remove now shows in red on its site, as on the finished depot.",
 	'lua_revision', 413407,
 	'saved_with_revision', 413407,
 	'code', {
@@ -42,7 +42,7 @@ return PlaceObj('ModDef', {
 	},
 	'steam_id', "3856617054",
 	'pdx_id', 172286,
-	'pdx_version', "9",
+	'pdx_version', "10",
 	'loctables', {
 		{ filename = "Mod/WhenBuilt/Localization/Brazilian.csv", language = "Brazilian" },
 		{ filename = "Mod/WhenBuilt/Localization/French.csv", language = "French" },
