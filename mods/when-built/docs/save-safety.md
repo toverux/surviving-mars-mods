@@ -59,6 +59,11 @@ From a release with Set as Default (`Defaults.lua`), also these:
 
 - **Defaults**: `UIColony.WhenBuiltDefaults` holding a default for `Farm` (`priority` 3, `notify` true), recorded by a click on a Farm site's button, and an empty one for `School`, recorded from an untouched site. Leave the Farm site unbuilt.
 
+From a release with stuck sites (`Stuck.lua`), also these, by a Drone Hub with no drones, `WhenBuiltWait.since` set 3 Sols back and `WhenBuilt.CheckSites()` run right before the save:
+
+- **Stuck**: two `MachinePartsFactory` sites, the first dismissed with its notification before the second is set back: Construction Site Stuck lists the second alone.
+- **Counting**: a `PolymerPlant` site whose wait game time started, not set back.
+
 From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left untouched beside those of the settings with a `pose`: loaded in the new code, every one stands as its settings say, the untouched one's ball at its default range's height.
 
 ## Check
@@ -77,6 +82,7 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 
 12. Waiting Upgrades Started still has its one entry, `Predictive Maintenance (3)`, and clicks go through the three buildings. The waiting building's rows show Material Flow Optimization as Waiting, its bell on. The queued site completes into a factory building Amplify and Predictive Maintenance, Material Flow Optimization waiting. Unlocking that one then starts it on both, and `queued_upgrades` is gone from them.
 13. From a release without waiting upgrades, the belled site completes into a factory with the locked upgrade waiting, its bell on, and unlocking it starts it.
+14. Construction Site Stuck still lists the second stuck site alone, and `WhenBuilt.CheckSites()` keeps it so. The counting site's `since` is the one it was saved with. A delivery to the dismissed one (`AddResource`) starts its wait again, its `dismissed` gone.
 
 ## Without the mod
 
@@ -91,4 +97,5 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 - `UIColony` keeps its `WhenBuiltDefaults`, which the game never reads: a new Farm site starts with the game's settings, and the saved one completes with priority 3.
 - The pending Upgrade Complete is gone. The upgrading factory keeps its `notify_upgrades`, which the game never reads, and its second upgrade completes with no notification. The belled site's building starts neither upgrade.
 - The pending Waiting Upgrades Started is gone, and the upgrades it lists go on. The waiting building keeps its `queued_upgrades`, which the game never reads: once unlocked, the upgrade starts by a click on the game's own row alone. The queued site's building starts none.
+- The pending Construction Site Stuck is gone. The sites keep their `WhenBuiltWait`, which the game never reads, and complete.
 - The pending Project Complete is gone, and the marked project completes, with no notification.

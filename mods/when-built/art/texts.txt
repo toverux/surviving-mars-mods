@@ -25,10 +25,11 @@ caption_3 = Universities, farms, residences, stations, depots and more
 # (art/work/game/IconsRemaster/Sections/). Add or remove also_N and safe_N lines freely.
 title_also = Also included
 also_1 = notify | Notify When Built or Upgraded | A notification when the site or an upgrade completes
-also_2 = upgrade | Queue upgrades | Even before they’re researched
-also_3 = stamp | Set as Default | New sites of a building start with your settings
-also_4 = copy | Copies (Ctrl+C) keep the settings | From a building or its site, and its site’s construction priority
-also_5 = depot | Copy a depot’s construction site | Dumping sites too, before they are built
+also_2 = stuck | Notify of Stuck Sites | When one gets no deliveries for 3 Sols (configurable)
+also_3 = upgrade | Queue upgrades | Even before they’re researched
+also_4 = stamp | Set as Default | New sites of a building start with your settings
+also_5 = copy | Copies (Ctrl+C) keep the settings | From a building or its site, and its site’s construction priority
+also_6 = depot | Copy a depot’s construction site | Dumping sites too, before they are built
 title_safe = Safe to use
 safe_1 = facility | Works with modded buildings
 safe_2 = auto_store | Safe to remove

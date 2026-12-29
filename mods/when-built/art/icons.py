@@ -1,8 +1,8 @@
 """The mod's own icons, drawn as SVG and rendered through inkscape.
 Usage: python3 mods/when-built/art/icons.py
 Writes mod/Images/{when_built,notification,notification_project,notification_upgrade,
-notification_started,upgrade_bell,upgrade_bell_on}.png and, 8x for the store images,
-work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's).
+notification_started,notification_stuck,upgrade_bell,upgrade_bell_on}.png and, 8x for the store
+images, work/cuts/badge.png (the preview's logo glyph) and work/cuts/glyph-*.png (screenshot 4's).
 strip.py draws the strip's bell and stamp from the shapes here."""
 
 import os, subprocess, tempfile
@@ -42,6 +42,10 @@ STAMP = dict(prims=[('circle', 24, 10, 7.5), ('path', 'M20.5,14 H27.5 L30,26 H18
            ('path', 'M11,25 H37 A3,3 0 0 1 40,28 V35 H8 V28 A3,3 0 0 1 11,25 Z'),
            ('path', 'M6,40.5 H42 V45 H6 Z')])
 
+# A crane reduced to mast, jib, foot and counterweight.
+CRANE = dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5),
+           ('line', 'M8,11 H44', 5.5), ('path', 'M2,8 H9 V20 H2 Z')])
+
 # The rising steps of the build menu's Landscaping icon, their left sides on one slope.
 def steps(*tops):
   """tops: each step's height in the box, from the left."""
@@ -63,11 +67,11 @@ MOTIFS = {
                  ('line', 'M42.4,8 Q47.6,15.5 46,24.5', 3.6)]), BELL],
   'bell': [BELL],
   'stamp': [STAMP],
-  # A crane reduced to mast, jib, foot and counterweight; the check hangs where the load would.
-  'crane-check': [dict(prims=[('line', 'M3,44 H18', 5.5), ('line', 'M10.5,44 V11', 5.5),
-                ('line', 'M8,11 H44', 5.5),
-                ('path', 'M2,8 H9 V20 H2 Z')]),
+  # The check hangs where the crane's load would.
+  'crane-check': [CRANE,
           dict(prims=[('line', 'M24,30 L30,37 L43,21', 7)], paint='b')],
+  'crane-warning': [CRANE, dict(prims=[('path', 'M29.5,17 H38.5 L36.5,33 H31.5 Z'),
+                                       ('circle', 34, 40.5, 4.2)], paint='b')],
   # The check nests on the low steps, its outline on theirs.
   'steps-check': steps(29, 20, 8) + [dict(prims=[('line', 'M4,14.5 L11,21.5 L25,5.5', 7)],
                                           paint='b')],
@@ -97,10 +101,12 @@ OUTPUTS = {  # File: motif, style, scale of the rendering.
   f'{IMAGES}/notification_project.png': ('steps-check', 'gold', 1),
   f'{IMAGES}/notification_upgrade.png': ('upgrade-check', 'gold', 1),
   f'{IMAGES}/notification_started.png': ('upgrade-start', 'gold', 1),
+  f'{IMAGES}/notification_stuck.png': ('crane-warning', 'gold', 1),
   f'{IMAGES}/upgrade_bell.png': ('bell', 'cream', 1),
   f'{IMAGES}/upgrade_bell_on.png': ('bell-ringing', 'cream', 1),
   f'{HERE}/work/cuts/badge.png': ('crane-check', 'cream', 8),
   f'{HERE}/work/cuts/glyph-notify.png': ('bell-ringing', 'cream', 8),
+  f'{HERE}/work/cuts/glyph-stuck.png': ('crane-warning', 'cream', 8),
   f'{HERE}/work/cuts/glyph-upgrade.png': ('upgrade-start', 'cream', 8),
   f'{HERE}/work/cuts/glyph-stamp.png': ('stamp', 'cream', 8),
   f'{HERE}/work/cuts/glyph-copy.png': ('copy', 'cream', 8),

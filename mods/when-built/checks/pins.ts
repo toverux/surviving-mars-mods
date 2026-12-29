@@ -988,12 +988,13 @@ const pins: [boolean, string][] = [
   [
     appliesByMessage,
     'the mod options applied no longer send ApplyModOptions: the panel follows the option Locked ' +
-      'Upgrades on it (mod/Code/Locked.lua)',
+      'Upgrades on it (mod/Code/Locked.lua), and the stuck sites theirs (mod/Code/Stuck.lua)',
   ],
   [
     readsDefaults,
     "the game no longer reads a mod's options from its metadata's default_options: check " +
-      'mod/metadata.lua, mod/items.lua, and Level, mod/Code/Locked.lua',
+      'mod/metadata.lua, mod/items.lua, Level, mod/Code/Locked.lua, and the options of ' +
+      'mod/Code/Stuck.lua',
   ],
   [
     takesPlainTexts,

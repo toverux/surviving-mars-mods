@@ -4,7 +4,8 @@
 -- it has several (WhenBuiltItem: a resource or its group, an upgrade, a shift, a slot, the uplink's
 -- "target" beside its Link button). An upgrade's bell sits inside its row, found by Panel.Bell. It
 -- holds what else several steps need: the upgrade rows and the mod option that hides some, a
--- notification's window, a wait on the camera, and a landscaping or Blast Mining project marked.
+-- notification's window, a wait on the camera, a landscaping or Blast Mining project marked, and a
+-- line of cables or pipes placed.
 
 local Panel = {}
 
@@ -180,9 +181,9 @@ function Panel.SetLevel(label)
   mod.options:SetProperty("LockedUpgrades", label)
 end
 
--- Waits until done() holds, for five seconds at most.
-function Panel.WaitFor(done)
-  local deadline = RealTime() + 5000
+-- Waits until done() holds, for five seconds of real time at most, or limit ms.
+function Panel.WaitFor(done, limit)
+  local deadline = RealTime() + (limit or 5000)
 
   while not done() and RealTime() < deadline do
     Sleep(50)
@@ -332,6 +333,38 @@ function Panel.MarkProject(tool, radius, taken)
         taken[#taken + 1] = pt
         return landscape.site
       end
+    end
+  end
+end
+
+-- Places a line of three cables or pipes (place, the game's own function), as their sites where
+-- unbuilt, on the next stretch of flat, clear ground of a scan of the map, spot holding where the
+-- scan is. Returns the line's first hex, or nothing with no ground left.
+function Panel.PlaceLine(place, spot, unbuilt)
+  while spot.y <= 340000 do
+    local q, r = WorldToHex(point(spot.x, spot.y))
+
+    spot.x = spot.x + 20000
+    if spot.x > 460000 then
+      spot.x, spot.y = 120000, spot.y + 10000
+    end
+
+    local _, tried = place(UICity, q, r, 0, 2, true, false)
+    local clear = true
+
+    for step = 0, 2 do
+      local cell = tried.data[step]
+      clear = clear
+        and cell.status == SupplyGridElementHexStatus.clear
+        and not cell.bld
+        and not cell.cable
+        and not cell.pipe
+        and #cell.rocks + #cell.stockpiles == 0
+    end
+
+    if clear then
+      place(UICity, q, r, 0, 2, false, unbuilt or false)
+      return q, r
     end
   end
 end

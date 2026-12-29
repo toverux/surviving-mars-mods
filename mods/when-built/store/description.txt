@@ -11,6 +11,7 @@ Ctrl+click sets the value on every construction site of the same building.
 <style ModManagerHeading2>Also included</style>
 - “Notify When Built” notifies you when the site completes, and “Notify When Done” when a landscaping or Blast Mining project does. Click to cycle through what was completed.
 - “Notify When Upgraded”, the bell on an upgrade’s row, notifies you when that upgrade completes. It’s on the finished building too.
+- Get notified of stuck sites: when one gets no deliveries for 3 Sols, a notification names what it’s missing. Mod options set how long, or turn it off.
 - Queue upgrades you haven’t researched yet: they start once their tech is. A mod option hides them.
 - “Set as Default” saves a site’s settings, and every new site of that building starts with them, for the rest of the game.
 - A copy (Ctrl+C) of a building or of its construction site starts with its settings.

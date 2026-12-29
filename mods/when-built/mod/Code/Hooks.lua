@@ -778,13 +778,21 @@ end)
 -- MarsNotifications.lua).
 local cycles = {}
 
+-- Those the game's own CycleItems goes round: the started upgrades' has its own (CycleStarted).
+local game_cycled = {
+  [M.NOTIFICATION] = true,
+  [M.PROJECT_NOTIFICATION] = true,
+  [M.UPGRADE_NOTIFICATION] = true,
+  [M.STUCK_NOTIFICATION] = true,
+}
+
 -- Runs fn on the window of each of the mod's notifications on screen, and its preset's id.
 local function OnNotifications(fn)
   for _, win in ipairs(GetGameNotificationsDlg() or empty_table) do
     local notification = ResolvePropObj(win.context, "NotificationPreset")
     local id = notification and notification.id
 
-    if id == M.NOTIFICATION or id == M.PROJECT_NOTIFICATION or id == M.UPGRADE_NOTIFICATION then
+    if game_cycled[id] then
       fn(win, id)
     end
   end

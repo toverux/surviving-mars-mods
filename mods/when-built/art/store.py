@@ -307,10 +307,10 @@ def balanced(s, f, max_w):
   return wrapped(s, f, max_w)
 
 def column(canvas, xy, lines, f, fill):
-  """Lines centred on xy's x, from its y down. Returns the y under the last."""
+  """Lines from xy down. Returns the y under the last."""
   x, y = xy
   for line in lines:
-    text(canvas, (x, y), line, f, fill, 'ma')
+    text(canvas, (x, y), line, f, fill)
     y += round(f.size * 1.2)
 
   return y
@@ -331,61 +331,69 @@ def section_icon(name):
   return canvas
 
 def included_and_safe():
-  """Screenshot 4. The also_N rows of texts.txt as cards, each `glyph | title | detail` under its
-    glyph, one of icons.py's work/cuts/glyph-*.png. Under them a band of the safe_N rows, each
-    `game icon | title`, then the call for reports."""
+  """Screenshot 4. The also_N rows of texts.txt in two columns, each `glyph | title | detail` beside
+    its glyph, one of icons.py's work/cuts/glyph-*.png. Under them a panel of two lines: the safe_N
+    rows, each `game icon | title`, and the call for reports."""
   c = background('dome-night-2', (1920, 1080), .3).filter(ImageFilter.GaussianBlur(6))
   shade(c, (0, 0, 1920, 1080), 170, 170)
   d = ImageDraw.Draw(c, 'RGBA')
-  left, right, deep, edge = 70, 1850, (8, 14, 30, 200), (70, 92, 140, 255)
+  left, right, edge = 70, 1850, (70, 92, 140, 255)
 
-  text(c, (80, 24), TEXTS['title_also'], font(90), TITLE_BLUE)
+  text(c, (left, 36), TEXTS['title_also'], font(96), TITLE_BLUE)
 
   also = rows('also_')
-  top, bottom, gap = 140, 668, 24
-  w = (right - left - (len(also) - 1) * gap) // len(also)
-  hexw = min(250, w - 60)
+  top, bottom, w = 172, 796, (right - left - 40) // 2
+  h = (bottom - top) // ((len(also) + 1) // 2)
+  gap = 30
+  hexw = min(186, round((h - 48) * 72 / 62))
   hexh = round(hexw * 62 / 72)
-  under = top + hexh + 26
+  room = w - hexw - gap
 
   def laid(size):
-    """Every card's title and detail lines at a title size, and the height of the tallest."""
+    """Every row's title and detail lines at a title size, with the height they take."""
     f, small = font(size), font(round(size * .72))
-    texts = [(balanced(title, f, w - 48), balanced(detail, small, w - 56))
+    texts = [(balanced(title, f, room), balanced(detail, small, room))
          for _, title, detail in also]
 
-    return texts, max(len(t) * round(f.size * 1.2) + 18 + len(s) * round(small.size * 1.2)
-              for t, s in texts)
+    return [(t, s, len(t) * round(f.size * 1.2) + 10 + len(s) * round(small.size * 1.2))
+            for t, s in texts]
 
-  # One text size for every card: the largest at which the fullest card holds its text.
-  size = 50
-  while laid(size)[1] > bottom - 24 - under:
+  # One text size for every row: the largest at which the fullest one holds its text.
+  size = 56
+  while max(height for _, _, height in laid(size)) > h - 28:
     size -= 2
 
-  for i, ((glyph, _, _), (title, detail)) in enumerate(zip(also, laid(size)[0])):
-    x = left + i * (w + gap)
-    d.rounded_rectangle((x, top + hexh // 2, x + w, bottom), 12, fill=(22, 34, 62, 225),
-              outline=(74, 150, 112, 255), width=2)
-    c.alpha_composite(hexagon('on', cut('glyph-' + glyph), hexw), (x + (w - hexw) // 2, top))
+  for i, ((glyph, _, _), (title, detail, height)) in enumerate(zip(also, laid(size))):
+    x, y = (left, right - w)[i % 2], top + i // 2 * h
+    c.alpha_composite(hexagon('on', cut('glyph-' + glyph), hexw), (x, y + (h - hexh) // 2))
 
-    y = column(c, (x + w // 2, under), title, font(size), CREAM)
-    column(c, (x + w // 2, y + 18), detail, font(round(size * .72)), SOFT)
+    x += hexw + gap
+    under = column(c, (x, y + (h - height) // 2), title, font(size), CREAM)
+    column(c, (x, under + 10), detail, font(round(size * .72)), SOFT)
 
-  d.rounded_rectangle((left, 696, right, 856), 14, fill=deep, outline=edge, width=2)
-  text(c, (left + 40, 776), TEXTS['title_safe'], font(76), TITLE_BLUE, 'lm')
+  # The panel's two lines, on either side of a rule: their titles, then what each says, both
+  # starting past the wider title.
+  top, bottom = 828, 1044
+  rule = (top + bottom) // 2
+  upper, lower = (top + rule) // 2, (rule + bottom) // 2
+  heads = font(56)
+  start = left + 100 + round(max(heads.getlength(TEXTS[k]) for k in ('title_safe', 'title_report')))
+  end = right - 40
 
-  # Each row on one line, the rows spread evenly over the band right of its title, at the largest
-  # size that keeps them apart.
+  d.rounded_rectangle((left, top, right, bottom), 14, fill=(8, 14, 30, 200), outline=edge, width=2)
+  d.line((left + 40, rule, end, rule), fill=edge, width=2)
+  text(c, (left + 40, upper), TEXTS['title_safe'], heads, TITLE_BLUE, 'lm')
+  text(c, (left + 40, lower), TEXTS['title_report'], heads, TITLE_BLUE, 'lm')
+
+  # The safe rows spread evenly over their line, at the largest size that keeps them apart.
   safe = rows('safe_')
-  start = left + 40 + round(font(76).getlength(TEXTS['title_safe'])) + 64
-
-  iconw = 100
+  iconw = 80
 
   def spare(size):
     """The room left between two rows at a text size."""
-    used = sum(iconw + 16 + font(size).getlength(title) for _, title in safe)
+    used = sum(iconw + 14 + font(size).getlength(title) for _, title in safe)
 
-    return (right - 40 - start - used) / max(len(safe) - 1, 1)
+    return (end - start - used) / max(len(safe) - 1, 1)
 
   size = 38
   while spare(size) < 24:
@@ -394,14 +402,11 @@ def included_and_safe():
   x = start
   for icon, title in safe:
     c.alpha_composite(hexagon('base', section_icon(icon), iconw),
-              (x, 776 - round(iconw * 62 / 72) // 2))
-    text(c, (x + iconw + 16, 776), title, font(size), CREAM, 'lm')
-    x += iconw + 16 + round(font(size).getlength(title) + spare(size))
+              (x, upper - round(iconw * 62 / 72) // 2))
+    text(c, (x + iconw + 14, upper), title, font(size), CREAM, 'lm')
+    x += iconw + 14 + round(font(size).getlength(title) + spare(size))
 
-  d.rounded_rectangle((left, 884, right, 1044), 14, fill=deep, outline=edge, width=2)
-  text(c, (left + 40, 964), TEXTS['title_report'], font(76), TITLE_BLUE, 'lm')
-  room = right - left - 80 - round(font(76).getlength(TEXTS['title_report'])) - 60
-  text(c, (right - 40, 964), TEXTS['report'], fitted(TEXTS['report'], 44, room), SOFT, 'rm')
+  text(c, (start, lower), TEXTS['report'], fitted(TEXTS['report'], 38, end - start), SOFT, 'lm')
 
   return c
 

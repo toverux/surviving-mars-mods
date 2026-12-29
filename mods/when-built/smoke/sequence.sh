@@ -84,6 +84,8 @@ sleep 2
 step waiting
 sleep 2
 step waiting
+step stuck
+step stuck
 step panels
 step gamepad
 step broadcast

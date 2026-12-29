@@ -79,6 +79,9 @@
 --            unlocked alone, with one log line. A break in the panel's height leaves the rows.
 --   started  with the notification of upgrades started gone, one waiting starts all the same. A
 --            break in its round of the buildings leaves its click to the game, with one log line.
+--   stuck    with the notification of stuck sites gone, or a site method it reads, an hour lists
+--            nothing and raises nothing, with one log line. One site raising an error costs the
+--            others nothing, with one log line, and one whose resources cannot be read is listed.
 
 local M = WhenBuilt
 
@@ -1436,5 +1439,93 @@ SelectObj(false)
 RemoveNotification(M.STARTED_NOTIFICATION)
 DoneObject(bells.site)
 DoneObject(bells.built)
+
+-- stuck
+local starved = {}
+for i = 1, 2 do
+  starved[i] =
+    PlaceConstructionSite(UICity, "MachinePartsFactory", point(55000 + 45000 * i, 470000), 0)
+  starved[i]:GatherConstructionResources()
+  starved[i].IsOutsideCommandRange = empty_func -- No drone hub stands here.
+end
+
+local function StuckCount()
+  local notification = FindNotification(M.STUCK_NOTIFICATION)
+  return notification and notification:GetObjectCount() or 0
+end
+
+-- Runs the hour's check on both sites, each past any wait, and returns how many it lists.
+local function StuckListed()
+  RemoveNotification(M.STUCK_NOTIFICATION)
+  for _, site in ipairs(starved) do
+    site.WhenBuiltWait = { delivered = 0, since = GameTime() - 11 * const.DayDuration }
+  end
+  Msg("NewHour", 1)
+
+  return StuckCount()
+end
+
+Expect(StuckListed() == 2, "stuck: working, it does not list both sites")
+
+local stuck_preset = NotificationPresets[M.STUCK_NOTIFICATION]
+RemoveNotification(M.STUCK_NOTIFICATION)
+NotificationPresets[M.STUCK_NOTIFICATION] = nil
+M.Validate()
+Expect(#M.disabled == 1, "stuck: no preset, disabled " .. #M.disabled .. " features")
+Expect(StuckListed() == 0, "stuck: no preset, it notified")
+NotificationPresets[M.STUCK_NOTIFICATION] = stuck_preset
+Expect(
+  SmrPlay.Logged("disabled notification of stuck sites: no notification preset") == 1,
+  "stuck: no preset, not one log line"
+)
+
+local restore = SmrPlay.Without(ConstructionSite, "IsHalted")()
+M.Validate()
+local method_listed = StuckListed()
+restore()
+M.Validate()
+Expect(method_listed == 0, "stuck: a site method gone, it notified")
+Expect(
+  SmrPlay.Logged("disabled notification of stuck sites: no ConstructionSite:IsHalted") == 1,
+  "stuck: a site method gone, not one log line"
+)
+Expect(#M.disabled == 0, "stuck: still disabled after restoring")
+Expect(not next(M.failures), "stuck: disabled, recorded a failure")
+
+-- The first is listed by the time it raises, and the second is not.
+starved[2].WhenBuiltWait = nil
+Msg("NewHour", 1)
+Expect(StuckCount() == 1, "stuck: one waiting, not listed alone")
+starved[2].WhenBuiltWait.since = GameTime() - 11 * const.DayDuration
+starved[1].IsHalted = function()
+  error("injected halt")
+end
+Msg("NewHour", 1)
+local others = FindNotification(M.STUCK_NOTIFICATION)
+Expect(
+  StuckCount() == 1 and others.objects[starved[2]],
+  "stuck: a site raising kept the other off the list"
+)
+starved[1].IsHalted = nil
+ExpectOneLine("stuck: a site raising")
+
+Expect(StuckListed() == 2, "stuck: restored, it does not list both sites")
+starved[1].GetConstructionGroupLeader = function()
+  error("injected resources")
+end
+local stuck = FindNotification(M.STUCK_NOTIFICATION)
+local item = stuck and stuck:GetObjectItem(starved[1])
+starved[1].GetConstructionGroupLeader = nil
+local row = item and TTranslate(item.ItemText, item)
+Expect(
+  row == TTranslate(starved[1]:GetDisplayName()) .. "<newline>",
+  "stuck: its resources unread, its row says " .. tostring(row)
+)
+ExpectOneLine("stuck: its resources unread")
+
+for _, site in ipairs(starved) do
+  DoneObject(site)
+end
+RemoveNotification(M.STUCK_NOTIFICATION)
 
 return (failed and "FAIL faults\n" .. table.concat(lines, "\n")) or "PASS faults"

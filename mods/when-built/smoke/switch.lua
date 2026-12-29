@@ -40,37 +40,6 @@ local CASES = { "built", "split", "connected", "reached" }
 
 local state = rawget(_G, "WhenBuiltSwitch")
 
--- Places a line of the kind on the next stretch of flat, clear ground of a scan of the map, spot
--- holding where the scan is. Returns the line's first hex, or nothing with no ground left.
-local function PlaceLine(kind, spot)
-  while spot.y <= 340000 do
-    local q, r = WorldToHex(point(spot.x, spot.y))
-
-    spot.x = spot.x + 20000
-    if spot.x > 460000 then
-      spot.x, spot.y = 120000, spot.y + 10000
-    end
-
-    local _, tried = kind.place(UICity, q, r, 0, 2, true, false)
-    local clear = true
-
-    for step = 0, 2 do
-      local cell = tried.data[step]
-      clear = clear
-        and cell.status == SupplyGridElementHexStatus.clear
-        and not cell.bld
-        and not cell.cable
-        and not cell.pipe
-        and #cell.rocks + #cell.stockpiles == 0
-    end
-
-    if clear then
-      kind.place(UICity, q, r, 0, 2, false, false)
-      return q, r
-    end
-  end
-end
-
 if not state then
   state = { run = 2 }
 
@@ -80,7 +49,7 @@ if not state then
     state[id] = {}
 
     for _, name in ipairs(CASES) do
-      local q, r = PlaceLine(kind, spot)
+      local q, r = WhenBuiltPanel.PlaceLine(kind.place, spot)
       if not q then
         return "FAIL switch: no clear ground for the line of " .. id .. " " .. name
       end

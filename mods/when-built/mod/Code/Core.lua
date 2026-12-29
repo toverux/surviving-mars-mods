@@ -1135,6 +1135,7 @@ function M.Validate()
   M.ValidateProjects()
   M.ValidateLocked()
   M.ValidateStarted()
+  M.ValidateStuck()
 
   M.Banner(string.format("%d settings, %d disabled", #M.SETTINGS, #M.disabled), skipped)
 end
