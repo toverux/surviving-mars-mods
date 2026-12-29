@@ -21,7 +21,7 @@ Bare paths in this file start from `mods/train-lights/`.
 - `mod/Code/Save.lua`: the bracket, and `M.dressed`, the dressed units it brackets.
 - `mod/Code/Decision.lua`: facts to targets, pure: the options read, the lamps' hours, storms and map kinds, each train's stagger, its motion and stations, the headlamp's fade.
 - `mod/Code/Driver.lua`: the game's events and motion hooks to facts; it dresses a train when its targets change, runs the fade loop, and checks at load the game names the lamps read.
-- `mod/items.lua`: the options, their defaults also in `mod/metadata.lua`'s `default_options`; names and descriptions are English, as the game shows them untranslated.
+- `mod/items.lua`: the options, their defaults also in `mod/metadata.lua`'s `default_options`.
 - `mod/Code/Dresser.lua`: targets onto a train's units, all or nothing: the lamps' values, the lens glows' particle presets, the models it knows.
 - `mod/Code/Entities.lua`: each lit entity takes its stock entity's `EntityData`, without which it fades with distance.
 - `mod/Code/Core.lua`: `Validate`, which hooks and checks each feature's game names, then the load banner.

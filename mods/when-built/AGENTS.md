@@ -49,7 +49,7 @@ Before adding or moving one, shoot the built panel beside the site's and compare
 - **Shared fields**: check a rule against the settings sharing its fields, and against a disabled setting's key a copied site still carries (the View returns it). Call a method only under the setting naming it.
 - **Other mods**: a building of another mod gets its settings from the general rules, by the game classes it inherits. A fix naming a mod, its ids or its classes is an entry of `Compat.lua`, with its case in `smoke/compat.lua`; the other files gain at most a general means the entry fills, naming no mod. To check a mod, or before adding or changing an entry: `docs/compatibility.md`.
 - **Section titles** belong to no one setting: the first row builder that shows adds it (`AddShiftsTitle`), under Guards of its own, and what it alone calls goes in no `needs` or `check`.
-- **The mod's own strings** are for its own concepts: When Built, Notify, Priority When Built, Set as Default, Ctrl+click on sites, an upgrade waiting, its failures. The mod option's texts (`mod/items.lua`) are plain English: the game translates none.
+- **The mod's own strings** are for its own concepts: When Built, Notify, Priority When Built, Set as Default, Ctrl+click on sites, an upgrade waiting, its failures.
 
 ## Save safety
 
