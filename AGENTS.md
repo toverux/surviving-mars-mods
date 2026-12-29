@@ -42,7 +42,7 @@ Bars every change is held to, in a review as much as in the work:
   - `README.md`; `.claude/skills/`: its own skills; `AGENTS.md`: what the mod is, then its Glossary, Structure, Commits, Code, Save safety, Benchmark, Test map, Decisions and After a game update (the steps `/smr-game-update` runs for it) sections, each only where the mod has some; `docs/`: what one of those sections points at.
 - `dev/`: the bridge (`DevBridge/`, mod `SmrDevBridge`, never published), the fixture, the test map builder (`testmap/`), the play harness and the release driver (`docs/agents/game.md`); `checks/`: the `mise check` pins of game rules the bridge and harness copy.
 - `lib/`: the shared library's source, which every mod ships a copy of (`docs/agents/code.md`).
-- `tools/`: the shared tools, each taking a `<mod>` (`mods.ts` reads a mod's facts), and `game-source.ts`, the game's Lua source a mod's `checks/` pin rules against. `art/`: the game-pack scripts every mod's art reads from, and the capture tools its store images start from.
+- `tools/`: the shared tools, each taking a `<mod>` (`mods.ts` reads a mod's facts), `game-source.ts`, the game's Lua source a mod's `checks/` pin rules against, and `mod-options.ts`, the game's mod option rules every mod with options pins. `art/`: the game-pack scripts every mod's art reads from, and the capture tools its store images start from.
 - `docs/adr/`, `docs/solutions/`: decisions and learnings, a record about one mod naming its folder in its `area`; search them before diagnosing or re-deciding. `docs/agents/`: the docs this file points at, and `cantrips-loop.md`, where the cantrips skills keep specs and tickets.
 
 Outside the repo:

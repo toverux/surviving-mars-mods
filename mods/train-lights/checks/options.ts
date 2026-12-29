@@ -5,6 +5,7 @@
 // Prints PASS, or FAIL with what to change. Exit 1 on FAIL. Needs no running game.
 
 import { body, file } from '../../../tools/game-source.ts';
+import { appliesByMessage, readsDefaults, takesPlainTexts } from '../../../tools/mod-options.ts';
 
 const MOD = 'CommonLua/Modding/Mod.lua';
 const DIALOG = 'Lua/XDef/OptionsContentWindow.generated.lua';
@@ -37,21 +38,17 @@ const pins: [boolean, string][] = [
       + `(M.HookOptions, ${DRIVER})`,
   ],
   [
-    /Msg\("ApplyModOptions", mod\.id\)/.test(body(MOD, 'ApplyModOptions')),
+    appliesByMessage,
     `ApplyModOptions no longer sends its message: the mod refreshes the trains on it (${DRIVER})`,
   ],
   [
-    /rawset\(self\.options, id, default_value\)/.test(body(MOD, 'ModDef:LoadOptions'))
-      && /next\(self\.default_options\)/.test(body(MOD, 'ModDef:HasOptions')),
+    readsDefaults,
     'the game no longer reads a mod\'s options from its metadata\'s default_options and sets every '
       + 'one on the options object: the mod lists them in mod/metadata.lua and reads the object '
       + `(M.Refresh, ${DRIVER})`,
   ],
   [
-    /name = T\(display_name\),/.test(body(MOD, 'ModItemOption:GetOptionMeta'))
-      && /help = self\.Help,/.test(body(MOD, 'ModItemOption:GetOptionMeta'))
-      && /\{ text = T\(item\), value = item \}/
-        .test(body(MOD, 'ModItemOptionChoice:GetOptionMeta')),
+    takesPlainTexts,
     'a mod option\'s name, description and choice labels may now take a T string, or a choice no '
       + 'longer stores its label: see whether mod/items.lua\'s English texts can be translated, '
       + 'keeping every stored value',
