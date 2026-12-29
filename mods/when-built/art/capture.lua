@@ -84,9 +84,20 @@ function A.Spot(class, near)
   return best[1], best[2], cells
 end
 
--- Step 1 of the scene: the drone hubs and the dome's site. The site needs a few seconds of game time
--- before Setup2 completes it.
+-- Sets the mod option Locked Upgrades, and returns the level it had.
+local function set_level(level)
+  local options = table.find_value(ModsLoaded, "id", "WhenBuilt").options
+  local before = options:GetProperty("LockedUpgrades")
+
+  options:SetProperty("LockedUpgrades", level)
+  return before
+end
+
+-- Step 1 of the scene: the drone hubs and the dome's site, the rows of locked upgrades hidden.
+-- The site needs a few seconds of game time before Setup2 completes it.
 function A.Setup()
+  A.level = A.level or set_level("Hidden")
+
   for _, offset in ipairs(HUBS) do
     build("DroneHub", DOME + offset)
   end
@@ -275,6 +286,10 @@ end
 -- Removes the scene, before art/capture.lua's End.
 function A.Teardown()
   SelectObj(false)
+  if A.level then
+    set_level(A.level)
+    A.level = nil
+  end
 
   local hubs = {}
   for _, key in ipairs { "factory", "panel", "unbuilt", "dome_site" } do

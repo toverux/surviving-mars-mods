@@ -395,18 +395,36 @@ local function FollowUplink(bld, handle)
   end)
 end
 
--- A finished building's upgrade rows get their bells as the game makes them.
+-- A finished building's upgrade rows get their bells as the game makes them, then the rows of the
+-- upgrades the colony has not unlocked.
 M.Hook(
   "sectionUpgrades",
   "Init",
   "UpgradeBells",
-  M.Guarded("upgrade bells", function(section, _, context)
-    M.AddBells(section, ResolvePropObj(context))
+  M.Guarded("upgrade rows", function(section, _, context)
+    local bld = ResolvePropObj(context)
+
+    if IsValid(bld) and M.IsBuilt(bld) then
+      M.Guard("upgrade bells", M.AddBells, section, bld)
+      M.Guard("add locked upgrades", M.AddLocked, section, bld)
+    end
   end),
   M.After
 )
 
 OnMsg.BuildingUpgraded = M.Guarded("upgrade complete", M.OnUpgraded)
+
+local StartWaiting = M.Guarded("start waiting upgrades", M.StartWaiting)
+
+-- Once the call that unlocks it is over: an upgrade applied by force is unlocked before the
+-- building has it, and one started in between would leave its deliveries to no upgrade (traced in
+-- Building:ApplyUpgrade). All those a tech unlocks start in one pass.
+function OnMsg.UpgradeUnlocked()
+  DelayedCall(0, StartWaiting)
+end
+
+-- Those unlocked while the mod was off, once the game has brought the save up to date.
+OnMsg.PostLoadGame = StartWaiting
 
 -- The sites completing, whose removal (ConstructionSite:Done, run by Complete) leaves no target
 -- gone.
@@ -797,6 +815,25 @@ OnMsg.AddNotificationObject = M.Guarded("notification cycles", function(notifica
       win:DestroyRolloverPopup()
     end
   end)
+end)
+
+-- A click on the notification of started upgrades goes through every building of its entries.
+M.Hook("XGameNotification", "CycleItems", "CycleStarted", function(window, step)
+  local notification = ResolvePropObj(window.context, "NotificationPreset")
+  if notification.id ~= M.STARTED_NOTIFICATION then
+    return false
+  end
+
+  M.CycleStarted(window, step or 1)
+  return true
+end, function(original, hook)
+  return function(window, ...)
+    local ok, cycled = M.Guard("cycle started upgrades", hook, window, ...)
+
+    if not (ok and cycled) then
+      return original(window, ...)
+    end
+  end
 end)
 
 -- What a construction controller's next site starts from: the copy it holds, or the building's

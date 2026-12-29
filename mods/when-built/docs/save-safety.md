@@ -32,6 +32,14 @@ From a release with the upgrades' bell (`notify_upgrades`), also these, the upgr
 - **Belled**: a `MachinePartsFactory` site with the first two in `queued_upgrades` and `notify_upgrades`, left unbuilt.
 - **Upgrading**: another completed from such a site, game time run until both upgrades are under construction, then the first one completed (`ApplyUpgrade`) right before the save: Upgrade Complete, which lasts a minute of real time, lists it, and the building's `notify_upgrades` holds the second alone.
 
+From a release with waiting upgrades (`Waiting.lua`), also these, `PolymerPlant_MaterialFlowOptimization` and `PolymerPlant_PredictiveMaintenance` locked, `PolymerPlant_Amplify` unlocked:
+
+- **Queued**: a `PolymerPlant` site with the three in `queued_upgrades`, left unbuilt.
+- **Waiting**: another completed from such a site, with the first of them in `notify_upgrades` too.
+- **Started**: two more completed with `PolymerPlant_PredictiveMaintenance` waiting, then that upgrade unlocked right before the save, the Waiting one's leaving with theirs: Waiting Upgrades Started, which lasts a minute of real time, has one entry counting three.
+
+From a release without them, the belled site above stands for the queued one: lock `MachinePartsFactory_Automation` once loaded, before completing it.
+
 From a release with a Vehicle Bay's orders, also these, the techs `DronePrinting`, `ThePositronicBrain` and `RoverPrinting` researched:
 
 - **Ordered**: a `DroneFactory` site with `construction_queue` set to `{ "Drone", "Android", "Drone" }` and `rover_construction_class` to `"RCTransportBuilding"`.
@@ -67,6 +75,9 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 10. Upgrade Complete still lists the upgrading factory's first upgrade, by both names, and a click selects it. Its second one's bell reads ON on its panel; completed, it joins the list, and `notify_upgrades` is gone from the building. The belled site completes into a factory holding both.
 11. A new Farm site starts with priority 3 and Notify on, its button and the saved site's blue, and an untouched School site's button is blue.
 
+12. Waiting Upgrades Started still has its one entry, `Predictive Maintenance (3)`, and clicks go through the three buildings. The waiting building's rows show Material Flow Optimization as Waiting, its bell on. The queued site completes into a factory building Amplify and Predictive Maintenance, Material Flow Optimization waiting. Unlocking that one then starts it on both, and `queued_upgrades` is gone from them.
+13. From a release without waiting upgrades, the belled site completes into a factory with the locked upgrade waiting, its bell on, and unlocking it starts it.
+
 ## Without the mod
 
 - Every site completes, the ruin's `Rebuild()` site too, each building holding only what the game copies itself (`ApplyCopyParams`).
@@ -79,4 +90,5 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 - Selecting the site saved in link mode starts no link mode.
 - `UIColony` keeps its `WhenBuiltDefaults`, which the game never reads: a new Farm site starts with the game's settings, and the saved one completes with priority 3.
 - The pending Upgrade Complete is gone. The upgrading factory keeps its `notify_upgrades`, which the game never reads, and its second upgrade completes with no notification. The belled site's building starts neither upgrade.
+- The pending Waiting Upgrades Started is gone, and the upgrades it lists go on. The waiting building keeps its `queued_upgrades`, which the game never reads: once unlocked, the upgrade starts by a click on the game's own row alone. The queued site's building starts none.
 - The pending Project Complete is gone, and the marked project completes, with no notification.

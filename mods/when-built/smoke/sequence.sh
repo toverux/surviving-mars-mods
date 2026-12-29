@@ -74,6 +74,16 @@ sleep 2
 step upgrades
 sleep 2
 step upgrades
+step locked
+sleep 2
+step locked
+sleep 2
+step locked
+step waiting
+sleep 2
+step waiting
+sleep 2
+step waiting
 step panels
 step gamepad
 step broadcast

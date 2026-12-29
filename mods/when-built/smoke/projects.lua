@@ -113,41 +113,15 @@ local function Want(...)
   return table.concat(want, "\n")
 end
 
--- The window of the notification, Project Complete by default, which the player clicks.
+-- The window of the notification, Project Complete by default.
 local function Window(id)
-  local notification = FindNotification(id or M.PROJECT_NOTIFICATION)
-
-  for _, win in ipairs(GetGameNotificationsDlg()) do
-    if ResolvePropObj(win.context, "NotificationPreset") == notification then
-      return win
-    end
-  end
+  return WhenBuiltPanel.NotificationWindow(id or M.PROJECT_NOTIFICATION)
 end
 
 local function Count()
   local win = Window()
 
   return win and TTranslate(win.context:GetNotificationRightTitle(), win.context)
-end
-
--- Where the camera looks once it rests on the place on its map with the object selected, or nothing
--- where object is nil, or else after ten seconds. A view on another map starts once its loading
--- screen closes, however long it takes. That map may already show the place, from the last time
--- there, before the game selects the object.
-local function LookOn(place, map, object)
-  local deadline = RealTime() + 10000
-  local look
-  local rests = 0
-
-  repeat
-    Sleep(100)
-    look = select(2, cameraRTS.GetPosLookAt())
-    local resting = not CameraTransitionThread and not cameraRTS.IsMoving()
-    local there = CurrentMap == map and look:Dist2D(place) < 5000 and (SelectedObj or nil) == object
-    rests = resting and there and not GetLoadingScreenDialog() and rests + 1 or 0
-  until rests == 2 or RealTime() > deadline
-
-  return look
 end
 
 local function MapOf(name)
@@ -180,7 +154,7 @@ local function Turn(case, how, name, bld)
     end
   end
 
-  local look = LookOn(place, map, bld)
+  local look = WhenBuiltPanel.LookOn(place, map, bld)
 
   Expect(CurrentMap == map, case .. ": shows another map")
   Expect(

@@ -106,18 +106,7 @@ end
 -- Sets whether projects can notify (M.projects_notify), without which they have no button. What
 -- breaks it goes in M.disabled, once: a hook left out (M.PROJECT_HOOK, Hooks.lua) is there already.
 function M.ValidateProjects()
-  M.projects_notify = M.PROJECT_HOOK ~= nil
-  if not M.projects_notify then
-    return
-  end
-
-  local ok, why = M.Guard("validate project notification", ProjectsBroken)
-
-  why = ok and why or not ok and "validation failed"
-  if why then
-    M.projects_notify = false
-    M.disabled[#M.disabled + 1] = { what = "notification of projects", why = why }
-  end
+  M.projects_notify = M.PROJECT_HOOK ~= nil and M.Works("notification of projects", ProjectsBroken)
 end
 
 M.IsProject, M.ReadProject = IsProject, ReadProject

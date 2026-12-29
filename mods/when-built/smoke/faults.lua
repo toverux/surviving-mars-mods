@@ -68,12 +68,17 @@
 --            hook with the building and its settings alone: they are applied, with no failure, and
 --            an extender's site with no uplink stays without one.
 --   upgrades a queued id the template lacks is skipped and named in the log line while the others
---            start, an upgrade locked again before completion is skipped, and a queue of another
---            shape is ignored, logged.
+--            start, an upgrade locked again before completion waits, and a queue of another shape
+--            is ignored, logged, on a finished building dropped.
 --   bells    with the upgrades' notification gone, or a bell's draw raising an error, an upgrade's
 --            row on a site and on a finished building is as the game or the mod draws it with no
 --            bell, still taking clicks, the other features on. A building that was asked for its
 --            upgrade completes it, listing nothing. A broken draw is one log line.
+--   locked   with what unlocks an upgrade unreadable, or a break in reading, building or drawing
+--            the rows of locked upgrades, a site and a finished building show those of the
+--            unlocked alone, with one log line. A break in the panel's height leaves the rows.
+--   started  with the notification of upgrades started gone, one waiting starts all the same. A
+--            break in its round of the buildings leaves its click to the game, with one log line.
 
 local M = WhenBuilt
 
@@ -1169,17 +1174,37 @@ local function Queued(queued, x)
   return site:Complete(true)
 end
 
+-- Expects a failure since the last call, and one log line for each kind.
+local logged = #ModMessageLog
+local function ExpectOneLine(case)
+  Expect(next(M.failures), case .. ": no failure")
+  for context, count in sorted_pairs(M.failures) do
+    Expect(
+      SmrPlay.Logged(context .. " failed", logged) == 1,
+      case .. ": " .. context .. ", " .. count .. " failures, not one log line"
+    )
+  end
+  M.failures, logged = {}, #ModMessageLog
+end
+
 local known = Queued({ [AI] = true, [AUTOMATION] = true, WhenBuiltNoSuchUpgrade = true }, 100000)
 local shaped = Queued({ [AI] = "yes" }, 145000)
 Sleep(1000)
-UIColony:UnlockUpgrade(AUTOMATION)
 
 Expect(known:IsUpgradeBeingConstructed(AI), "upgrades: a known id did not start")
 Expect(not known:IsUpgradeBeingConstructed(AUTOMATION), "upgrades: a locked id started")
 Expect(
-  SmrPlay.Logged("applied, skipped WhenBuiltNoSuchUpgrade") > 0,
-  "upgrades: the unknown id is not named"
+  SmrPlay.Logged("skipped WhenBuiltNoSuchUpgrade, waiting for research " .. AUTOMATION) > 0,
+  "upgrades: the unknown id and the one waiting are not named"
 )
+shaped.queued_upgrades = "yes"
+UIColony:UnlockUpgrade(AUTOMATION)
+WhenBuiltPanel.WaitFor(function()
+  return known:IsUpgradeBeingConstructed(AUTOMATION) and not rawget(shaped, "queued_upgrades")
+end)
+Expect(known:IsUpgradeBeingConstructed(AUTOMATION), "upgrades: one waiting did not start")
+Expect(rawget(shaped, "queued_upgrades") == nil, "upgrades: a field of another shape stays")
+RemoveNotification(M.STARTED_NOTIFICATION)
 Expect(not shaped:IsUpgradeBeingConstructed(AI), "upgrades: a queue of another shape applied")
 Expect(SmrPlay.Logged(AI .. ' = "yes", } ignored') > 0, "upgrades: no log line for the other shape")
 DoneObject(known)
@@ -1260,14 +1285,155 @@ local plain_ok, plain = pcall(ExpectPlain, "a draw broken")
 XTextButton.SetRolloverTitle = set_title
 
 Expect(plain_ok, "bells: a draw broken: " .. tostring(plain))
-Expect(next(M.failures), "bells: a draw broken, no failure")
-for context, count in sorted_pairs(M.failures) do
-  Expect(
-    SmrPlay.Logged(context .. " failed") == 1,
-    "bells: " .. context .. ", " .. count .. " failures, not one log line"
-  )
+ExpectOneLine("bells: a draw broken")
+
+-- locked
+local locked_id = "MachinePartsFactory_Automation"
+UIColony:LockUpgrade(locked_id)
+WhenBuiltPanel.SetLevel("All")
+
+-- Expects both to show the unlocked upgrades and, where locked, the locked one.
+local function ExpectLocked(case, locked)
+  for name, obj in sorted_pairs(bells) do
+    local window = WhenBuiltPanel.OpenUpgradeRows(obj)
+
+    Expect(
+      WhenBuiltPanel.UpgradeRow(window, obj, AI),
+      "locked: " .. case .. ", no row of an unlocked one on the " .. name
+    )
+    Expect(
+      (WhenBuiltPanel.UpgradeRow(window, obj, locked_id) ~= nil) == locked,
+      "locked: " .. case .. ", a row of a locked one, or none, on the " .. name
+    )
+    window:delete()
+  end
 end
-M.failures = {}
+
+-- Runs fn with owner[name] replaced, and puts it back.
+local function Replaced(owner, name, value, fn)
+  local own = rawget(owner, name)
+
+  rawset(owner, name, value)
+  local ok, problem = pcall(fn)
+  rawset(owner, name, own)
+
+  Expect(ok, "locked: " .. name .. ": " .. tostring(problem))
+end
+
+ExpectLocked("whole", true)
+
+Replaced(Effect_UnlockUpgrade, "Upgrade", false, function()
+  M.Validate()
+  ExpectLocked("no techs", false)
+  Expect(#M.disabled == 1, "locked: no techs, disabled " .. #M.disabled .. " features")
+end)
+M.Validate()
+Expect(#M.disabled == 0, "locked: still disabled after restoring")
+Expect(not next(M.failures), "locked: no techs, recorded a failure")
+
+Replaced(UIColony, "TechAvailableCondition", function()
+  error("injected techs")
+end, function()
+  ExpectLocked("techs raising", false)
+end)
+ExpectOneLine("locked: techs raising")
+
+Replaced(XImage, "new", function(...)
+  local props = select(2, ...)
+  if props and props.Id == "idPadlock" then
+    error("injected padlock")
+  end
+
+  return XWindow.new(...)
+end, function()
+  ExpectLocked("its build raising", false)
+end)
+ExpectOneLine("locked: its build raising")
+
+local set_back = InfopanelActiveSection.SetIconBack
+Replaced(InfopanelActiveSection, "SetIconBack", function(row, ...)
+  if rawget(row, "WhenBuiltLocked") then
+    error("injected icon")
+  end
+
+  return set_back(row, ...)
+end, function()
+  ExpectLocked("its draw raising", false)
+end)
+ExpectOneLine("locked: its draw raising")
+
+local set_margins = ipBuilding.SetMargins
+Replaced(ipBuilding, "SetMargins", function(panel, ...)
+  if rawget(panel, "WhenBuiltMargins") then
+    error("injected margins")
+  end
+
+  return set_margins(panel, ...)
+end, function()
+  GetInGameInterface():SetMode("selection")
+  SelectObj(bells.built)
+  WhenBuiltPanel.WaitFor(function()
+    return next(M.failures) ~= nil
+  end)
+
+  local panel = GetDialog("Infopanel")
+  Expect(
+    panel and WhenBuiltPanel.UpgradeRow(panel, bells.built, locked_id),
+    "locked: its height raising, no row"
+  )
+  SelectObj(false)
+end)
+ExpectOneLine("locked: its height raising")
+WhenBuiltPanel.SetLevel("Known Techs")
+
+-- started
+local started_preset = NotificationPresets[M.STARTED_NOTIFICATION]
+RemoveNotification(M.STARTED_NOTIFICATION)
+NotificationPresets[M.STARTED_NOTIFICATION] = nil
+M.Validate()
+Expect(#M.disabled == 1, "started: no preset, disabled " .. #M.disabled .. " features")
+M.Queue(bells.built, locked_id, true)
+UIColony:UnlockUpgrade(locked_id)
+WhenBuiltPanel.WaitFor(function()
+  return bells.built:IsUpgradeBeingConstructed(locked_id)
+end)
+Expect(bells.built:IsUpgradeBeingConstructed(locked_id), "started: no preset, it did not start")
+NotificationPresets[M.STARTED_NOTIFICATION] = started_preset
+M.Validate()
+Expect(#M.disabled == 0, "started: still disabled after restoring")
+Expect(not next(M.failures), "started: no preset, recorded a failure")
+Expect(not FindNotification(M.STARTED_NOTIFICATION), "started: no preset, it notified")
+
+bells.built:StopUpgradeConstruction(locked_id)
+UIColony:LockUpgrade(locked_id)
+M.Queue(bells.built, locked_id, true)
+UIColony:UnlockUpgrade(locked_id)
+WhenBuiltPanel.WaitFor(function()
+  return WhenBuiltPanel.NotificationWindow(M.STARTED_NOTIFICATION)
+end)
+
+local started = WhenBuiltPanel.NotificationWindow(M.STARTED_NOTIFICATION)
+Expect(started, "started: not on screen")
+if started then
+  local cycle = M.CycleStarted
+
+  M.CycleStarted = function()
+    error("injected cycle")
+  end
+  SelectObj(false)
+  local ok, problem = pcall(started.CycleItems, started, 1)
+  M.CycleStarted = cycle
+
+  Expect(ok, "started: its round raising: " .. tostring(problem))
+  WhenBuiltPanel.WaitFor(function()
+    return SelectedObj == bells.built
+  end)
+  Expect(SelectedObj == bells.built, "started: its round raising, the game's own views nothing")
+  ExpectOneLine("started: its round raising")
+end
+
+SelectObj(false)
+RemoveNotification(M.STARTED_NOTIFICATION)
 DoneObject(bells.site)
 DoneObject(bells.built)
 

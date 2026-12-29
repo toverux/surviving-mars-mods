@@ -1083,6 +1083,19 @@ local function Broken(setting)
   return setting.check and setting.check()
 end
 
+-- Whether a feature works: broken(...) tells what breaks it, or nothing. That goes in M.disabled,
+-- under the feature's name.
+function M.Works(what, broken, ...)
+  local ok, why = M.Guard("validate " .. what, broken, ...)
+  why = ok and why or not ok and "validation failed"
+
+  if why then
+    M.disabled[#M.disabled + 1] = { what = what, why = why }
+  end
+
+  return not why
+end
+
 -- Splits M.ALL into the working M.SETTINGS and M.disabled, logs the load banner. Runs once the game
 -- has built its classes and building templates, and every mod has loaded: at ModsReloaded on
 -- startup, at once on a code reload (Hooks.lua).
@@ -1095,14 +1108,12 @@ function M.Validate()
 
   local skipped = {}
   for _, setting in ipairs(M.ALL or empty_table) do
-    local ok, why = M.Guard("validate " .. setting.key, Broken, setting)
-    why = ok and why or not ok and "validation failed"
-    if why then
-      M.disabled[#M.disabled + 1] = { what = "setting " .. setting.key, why = why }
-    elseif setting.dlc and not IsDlcAvailable(setting.dlc) then
+    local works = M.Works("setting " .. setting.key, Broken, setting)
+
+    if works and setting.dlc and not IsDlcAvailable(setting.dlc) then
       skipped[#skipped + 1] =
         string.format("skipped setting %s: needs DLC %s", setting.key, setting.dlc)
-    else
+    elseif works then
       M.SETTINGS[#M.SETTINGS + 1] = setting
       M.SETTINGS_BY_KEY[setting.key] = setting
       if setting.get then
@@ -1122,6 +1133,8 @@ function M.Validate()
   end
 
   M.ValidateProjects()
+  M.ValidateLocked()
+  M.ValidateStarted()
 
   M.Banner(string.format("%d settings, %d disabled", #M.SETTINGS, #M.disabled), skipped)
 end

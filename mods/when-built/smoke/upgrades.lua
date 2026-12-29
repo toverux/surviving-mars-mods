@@ -59,8 +59,7 @@ end
 
 -- Runs fn on the bell of an upgrade, on obj's panel, and on its row.
 local function OnBell(obj, id, fn)
-  local site = IsKindOf(obj, "ConstructionSite")
-  local window = site and Panel.Open(obj) or Panel.OpenUpgrades(obj)
+  local window = Panel.OpenUpgradeRows(obj)
   local bell = Panel.Bell(window, id)
 
   Expect(bell, id .. ": no bell")
@@ -196,13 +195,7 @@ end
 
 -- What Upgrade Complete lists, latest first.
 local function Listed()
-  local notification, listed = Notification(), {}
-
-  for i, item in ipairs(notification and notification:GetItems() or empty_table) do
-    listed[i] = TTranslate(item.ItemText, item)
-  end
-
-  return table.concat(listed, ", ")
+  return Panel.Listed(M.UPGRADE_NOTIFICATION)
 end
 
 if state.run == 3 then
@@ -269,12 +262,8 @@ for i, name in ipairs(names) do
 end
 Expect(Listed() == table.concat(names, ", "), "three completed, it lists " .. Listed())
 
-local notification, window = Notification(), nil
-for _, win in ipairs(GetGameNotificationsDlg()) do
-  if notification and ResolvePropObj(win.context, "NotificationPreset") == notification then
-    window = win
-  end
-end
+local notification = Notification()
+local window = Panel.NotificationWindow(M.UPGRADE_NOTIFICATION)
 
 Expect(window, "Upgrade Complete is not on screen")
 if window then
@@ -292,10 +281,9 @@ if window then
     window:CreateRolloverPopup()
     window:OnMouseButtonDown(nil, "L")
 
-    local deadline = RealTime() + 5000
-    while SelectedObj ~= bld and RealTime() < deadline do
-      Sleep(50)
-    end
+    Panel.WaitFor(function()
+      return SelectedObj == bld
+    end)
     Expect(SelectedObj == bld, "a click selects " .. tostring(SelectedObj and SelectedObj.handle))
   end
   SelectObj(false)

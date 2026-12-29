@@ -389,36 +389,55 @@ local function Settings()
         "CanBuildOnlyOnce",
       },
       check = function()
+        if g_Classes.Building.queued_upgrades ~= nil then
+          return "Building:queued_upgrades is taken"
+        end
+
         return type(rawget(_G, "UISetupUpgradeButtonRollover")) ~= "function"
           and "no UISetupUpgradeButtonRollover"
       end,
       valid = UpgradeSet,
       -- ConstructUpgrade toggles, so an upgrade the building already has or constructs is left
       -- alone, and it does not check the id is the building's: an id the template lacks (an update
-      -- renamed it) is skipped and named. It refuses an upgrade locked again, as the game's button.
+      -- renamed it) is skipped and named. It refuses one the colony has not unlocked, which waits
+      -- on the building for its research (Waiting.lua).
       apply = function(bld, value)
-        local skipped = {}
+        local skipped, waiting = {}, {}
         for id in sorted_pairs(value) do
           if not bld:GetUpgradeTier(id) then
             skipped[#skipped + 1] = id
-          elseif not bld:HasUpgrade(id) and not bld:IsUpgradeBeingConstructed(id) then
-            bld:ConstructUpgrade(id)
+          elseif not M.IsStarted(bld, id) then
+            if UIColony:IsUpgradeUnlocked(id) then
+              bld:ConstructUpgrade(id)
+            else
+              waiting[#waiting + 1] = id
+              M.Queue(bld, id, true)
+            end
           end
         end
 
+        local notes = {}
         if #skipped > 0 then
-          return "skipped " .. table.concat(skipped, " ")
+          notes[#notes + 1] = "skipped " .. table.concat(skipped, " ")
         end
+        if #waiting > 0 then
+          notes[#notes + 1] = "waiting for research " .. table.concat(waiting, " ")
+        end
+
+        return #notes > 0 and table.concat(notes, ", ") or nil
       end,
       -- What sectionUpgrades shows working (a built upgrade that cannot be turned off counts as
-      -- on), and what is under construction and not canceled, less what comes with the building.
+      -- on), what is under construction and not canceled, less what comes with the building, and
+      -- what waits for its research.
       gather = function(bld)
         local queued = {}
         for _, upgrade in ipairs(bld.upgrades or empty_table) do
           local id = upgrade.id
           local on = bld:HasUpgrade(id) and (not bld:CanDisableUpgrade(id) or bld:IsUpgradeOn(id))
 
-          if (on or bld:IsUpgradeBeingConstructed(id)) and not M.ComesInstalled(upgrade) then
+          local coming = on or bld:IsUpgradeBeingConstructed(id) or M.Queued(bld, id)
+
+          if coming and not M.ComesInstalled(upgrade) then
             queued[id] = true
           end
         end
@@ -1122,7 +1141,8 @@ local function Settings()
       needs = { "GetInfopanelSelectorItems", "SetTrait" },
       settles = { "trait1", "trait2", "trait3" },
       -- A Sanatorium drops a trait it can no longer cure, a repealed law having let it. What a
-      -- queued upgrade will let it cure stays. No need names ValidateTraits, which a School does
+      -- queued upgrade will let it cure stays, once the colony has unlocked it: until then, the
+      -- building can stand without it for long. No need names ValidateTraits, which a School does
       -- without: with it gone, a Sanatorium's traits stay as stored.
       settle = function(choices, class)
         if not IsKindOf(class, "SanatoriumBase") then
@@ -1133,7 +1153,7 @@ local function Settings()
         local sanatorium = setmetatable({
           UpdateVisitors = empty_func,
           IsUpgradeOn = function(_, id)
-            return queued[id]
+            return queued[id] and UIColony:IsUpgradeUnlocked(id)
           end,
         }, { __index = choices })
 

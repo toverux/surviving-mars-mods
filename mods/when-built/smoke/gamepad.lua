@@ -25,6 +25,8 @@
 --                 the upgrade left as it is, X does nothing, and Left goes back to the row. Down
 --                 from the bell reaches the next upgrade's row. The bell of an upgrade not turned
 --                 on does nothing. Under the mouse's pointer, the bell is lit and its row is not.
+--   locked        on both too, the row of an upgrade not researched: A queues it, Right reaches its
+--                 bell, where A asks, and A on the row again takes both off.
 
 local failures = {}
 local function Expect(ok, text)
@@ -337,8 +339,11 @@ Expect(
 
 -- The bells.
 local AI, AMPLIFY = "MachinePartsFactory_FactoryAI", "MachinePartsFactory_Amplify"
+local AUTOMATION = "MachinePartsFactory_Automation"
 UIColony:UnlockUpgrade(AI)
 UIColony:UnlockUpgrade(AMPLIFY)
+UIColony:LockUpgrade(AUTOMATION)
+WhenBuiltPanel.SetLevel("All")
 WhenBuilt.Set(factory, "queued_upgrades", { [AI] = true })
 factory_built:ConstructUpgrade(AI)
 
@@ -400,7 +405,36 @@ for _, obj in ipairs { factory, factory_built } do
     end
     Expect(not Asked(AMPLIFY), name .. "disabled, it asked")
   end
+
+  -- An upgrade not researched.
+  local locked = WhenBuiltPanel.UpgradeRow(panel, obj, AUTOMATION)
+  name = obj == factory and "a site's locked upgrade: " or "a building's locked upgrade: "
+  Expect(locked and rawget(locked, "WhenBuiltLocked"), name .. "no row")
+
+  if locked then
+    local function Is(queued, asked, press)
+      local source = WhenBuilt.Source(obj)
+      local got_queued = WhenBuilt.Queued(source, AUTOMATION)
+      local got_asked = (source.notify_upgrades or empty_table)[AUTOMATION] or false
+
+      Expect(
+        got_queued == queued and got_asked == asked,
+        name .. press .. ", queued " .. tostring(got_queued) .. ", asked " .. tostring(got_asked)
+      )
+    end
+
+    locked:SetFocus()
+    Press("ButtonA")
+    Is(true, false, "A")
+    Expected("DPadRight", WhenBuiltPanel.Bell(locked, AUTOMATION))
+    Press("ButtonA")
+    Is(true, true, "A on its bell")
+    Expected("DPadLeft", locked)
+    Press("ButtonA")
+    Is(false, false, "A again")
+  end
 end
+WhenBuiltPanel.SetLevel("Known Techs")
 
 Close()
 

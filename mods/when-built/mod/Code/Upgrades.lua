@@ -3,7 +3,8 @@
 -- buttons, the bell the second one. An upgrade not turned on has it dimmed; one built has none.
 -- What is asked is { [upgrade id] = true } under notify_upgrades: a setting of the site's
 -- (Settings.lua), then the finished building's own field, each id leaving it as its upgrade
--- completes. A save keeps both.
+-- completes. A save keeps both. The upgrades queued are held the same way, under queued_upgrades:
+-- on a finished building, those waiting for their research (Waiting.lua).
 
 local M = WhenBuilt
 local View, Set = M.View, M.Set
@@ -11,31 +12,33 @@ local NewControl, NewButton, StatusLine = M.NewControl, M.NewButton, M.StatusLin
 
 M.UPGRADE_NOTIFICATION = "WhenBuiltUpgradeComplete"
 
----- What is asked --------------------------------------------------------------
+---- What is queued and asked --------------------------------------------------
 
 local function IsBuilt(obj)
   return not IsKindOf(obj, "ConstructionSite")
 end
 
--- What the upgrades asked for are read from: the finished building, or the site's View.
+-- What the upgrades queued and asked for are read from: the finished building, or the site's View.
 local function Source(obj)
   return IsBuilt(obj) and obj or View(obj)
 end
 
+-- Whether the upgrade is queued: on a site, or on a finished building waiting for its research.
+-- view is the obj's Source, here and below.
 local function Queued(view, id)
   local queued = view.queued_upgrades
 
-  return queued and queued[id] or false
+  return type(queued) == "table" and queued[id] or false
 end
 
--- Whether the upgrade is to come: queued on a site, or under construction on a building. view is
--- the obj's Source, as for IsAsked.
+-- Whether the upgrade is to come: queued, or under construction on a building.
 local function IsComing(obj, view, id)
-  if IsBuilt(obj) then
-    return obj:IsUpgradeBeingConstructed(id)
-  end
+  return Queued(view, id) or IsBuilt(obj) and obj:IsUpgradeBeingConstructed(id)
+end
 
-  return Queued(view, id)
+-- Whether the building has the upgrade, or is constructing it.
+local function IsStarted(bld, id)
+  return bld:HasUpgrade(id) or bld:IsUpgradeBeingConstructed(id)
 end
 
 local function IsAsked(view, id)
@@ -45,24 +48,37 @@ local function IsAsked(view, id)
 end
 
 -- A copy of a set of upgrades, { [id] = true } or nil, with the id in it or out: nil once empty.
+-- A save can hold anything under the set's name: what is no table counts as none.
 local function WithUpgrade(set, id, on)
-  local ids = table.copy(set or empty_table)
+  local ids = table.copy(type(set) == "table" and set or empty_table)
   ids[id] = on or nil
 
   return next(ids) and ids or nil
 end
 
-local function Ask(obj, id, on)
-  local view = Source(obj)
-  if IsAsked(view, id) == on then
-    return
-  end
+-- Puts the upgrade in obj's set under key, or takes it out.
+local function Keep(obj, key, id, on)
+  local value = WithUpgrade(Source(obj)[key], id, on)
 
-  local value = WithUpgrade(view.notify_upgrades, id, on)
   if IsBuilt(obj) then
-    obj.notify_upgrades = value
+    obj[key] = value
   else
-    Set(obj, "notify_upgrades", value)
+    Set(obj, key, value)
+  end
+end
+
+local function Ask(obj, id, on)
+  if IsAsked(Source(obj), id) ~= on then
+    Keep(obj, "notify_upgrades", id, on)
+  end
+end
+
+-- Queues the upgrade, or takes it off with its bell.
+local function Queue(obj, id, on)
+  Keep(obj, "queued_upgrades", id, on)
+
+  if not on and M.SETTINGS_BY_KEY.notify_upgrades then
+    Ask(obj, id, false)
   end
 end
 
@@ -141,7 +157,7 @@ local function DrawBell(bell, view, margins, obj, id)
   local status
   if coming then
     status = StatusLine(on)
-  elseif IsBuilt(obj) then
+  elseif IsBuilt(obj) and UIColony:IsUpgradeUnlocked(id) then
     status = T(594802000065, "Start the upgrade first.")
   else
     status = T(594802000064, "Turn on the upgrade first.")
@@ -265,15 +281,13 @@ local function AddBell(row, obj, id)
     return bell
   end
 
-  for i = #row, first, -1 do
-    row[i]:delete()
-  end
+  M.DeleteFrom(row, first)
   M.Guard(context, FitRow, row, margins, false)
 end
 
 -- Adds the bells of a finished building's upgrade section, whose rows hold their upgrade's tier.
 local function AddBells(section, bld)
-  if not M.SETTINGS_BY_KEY.notify_upgrades or not IsValid(bld) or not IsBuilt(bld) then
+  if not M.SETTINGS_BY_KEY.notify_upgrades then
     return
   end
 
@@ -349,6 +363,7 @@ local function UpgradesBroken()
   } or M.MissingMethod("NotificationPreset", "GetCountWhenMany")
 end
 
-M.Queued, M.WithUpgrade = Queued, WithUpgrade
-M.AskForUpgrade, M.CarryAsked, M.UpgradesBroken = Ask, CarryAsked, UpgradesBroken
+M.IsBuilt, M.IsStarted, M.Source = IsBuilt, IsStarted, Source
+M.Queued, M.Queue, M.WithUpgrade = Queued, Queue, WithUpgrade
+M.CarryAsked, M.UpgradesBroken = CarryAsked, UpgradesBroken
 M.AddBell, M.AddBells, M.OnUpgraded = AddBell, AddBells, OnUpgraded

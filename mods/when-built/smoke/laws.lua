@@ -255,8 +255,18 @@ local CASES = {
     context = "",
     template = "Sanatorium",
     inside = true,
+    upgrade = { "Sanatorium_JumboCave", unlocked = true },
     set = { trait1 = "Renegade", queued_upgrades = { Sanatorium_JumboCave = true } },
     want = { trait1 = "Renegade" },
+  },
+  {
+    "a Sanatorium set to cure Renegades, the upgrade for it waiting for its research",
+    context = "",
+    template = "Sanatorium",
+    inside = true,
+    upgrade = { "Sanatorium_JumboCave", unlocked = false },
+    set = { trait1 = "Renegade", queued_upgrades = { Sanatorium_JumboCave = true } },
+    want = { trait1 = "auto" },
   },
   {
     "a station without the resource of the rule leaving it out",
@@ -411,7 +421,17 @@ for _, case in ipairs(CASES) do
   if case.mod and not BuildingTemplates[case.template] then
     skipped = skipped .. ", without " .. case[1] .. " (" .. case.mod .. " not loaded)"
   elseif not case.dlc or IsDlcAvailable(case.dlc) then
+    local unlocked, id = UIColony.unlocked_upgrades, case.upgrade and case.upgrade[1]
+    local before = id and unlocked[id]
+
+    if id then
+      unlocked[id] = case.upgrade.unlocked
+    end
     local ok, problem = pcall(RunCase, case)
+    if id then
+      unlocked[id] = before
+    end
+
     Expect(ok, case[1] .. ": " .. tostring(problem))
   end
 end

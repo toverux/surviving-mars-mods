@@ -61,30 +61,32 @@ end
 
 -- What the finished building's panel shows, read off the game: Notify first, the buttons of its
 -- strip from the left, the mod's order buttons moved last, then the sections under it from the top.
--- checks/order.ts pins the order for every building.
+-- checks/order.ts pins the order for every building. The upgrades still locked count, as a player
+-- knows of a tech for one of each building here that has some.
 local ORDERS = {
   DomeBasic = "notify traits_filter priority ui_working birth_policy allow_work_in_connected "
     .. "allow_service_in_connected accept_colonists",
   DroneFactory = "notify priority ui_working specialist_enforce_mode construction_queue "
-    .. "rover_construction_class construction_queue overtime closed_shifts",
+    .. "queued_upgrades rover_construction_class construction_queue overtime closed_shifts",
   DroneHubExtender = "notify uplink_handle priority ui_working uplink_handle",
   Elevator = "notify priority ui_working user_include_in_lrt UIWorkRadius resource_storage_states",
-  Farm = "notify priority ui_working specialist_enforce_mode selected_crop overtime closed_shifts",
+  Farm = "notify priority ui_working specialist_enforce_mode queued_upgrades selected_crop "
+    .. "overtime closed_shifts",
   ForestationPlant = "notify priority ui_working harvest_type UIRange",
   MicroGHabitat = "notify traits_filter priority ui_working accept_colonists "
     .. "closed_residence_slots",
   NaturalistHabitat = "notify traits_filter priority ui_working accept_colonists "
     .. "closed_residence_slots",
-  Hotel = "notify priority ui_working filter_residents closed_residence_slots",
-  InsidePasture = "notify priority ui_working specialist_enforce_mode harvest_type overtime "
-    .. "closed_shifts",
+  Hotel = "notify priority ui_working filter_residents queued_upgrades closed_residence_slots",
+  InsidePasture = "notify priority ui_working specialist_enforce_mode queued_upgrades "
+    .. "harvest_type overtime closed_shifts",
   MachinePartsFactory = "notify priority ui_working specialist_enforce_mode queued_upgrades "
     .. "overtime closed_shifts",
   MartianUniversity = "notify priority ui_working training_policy specialization closed_shifts",
   MechanizedDepotConcrete = "notify priority ui_working user_include_in_lrt storage_mode",
   ShuttleHub = "notify transport_mode priority ui_working queued_shuttles_for_construction",
   StationSmall = "notify priority ui_working user_include_in_lrt trains_in_construction "
-    .. "transport_states",
+    .. "queued_upgrades trains_in_construction transport_states",
   TradePad = "notify export_resource import_resource TradeAmount",
 }
 

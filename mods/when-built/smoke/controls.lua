@@ -2,8 +2,9 @@
 -- first by sequence.sh: the global WhenBuiltPanel. The mod marks each window it adds for a setting
 -- with the setting's key (WhenBuiltSetting), and with which of the setting's controls it is where
 -- it has several (WhenBuiltItem: a resource or its group, an upgrade, a shift, a slot, the uplink's
--- "target" beside its Link button). An upgrade's bell sits inside its row, found by Panel.Bell. Its
--- MarkProject marks a landscaping or Blast Mining project for the steps that need one.
+-- "target" beside its Link button). An upgrade's bell sits inside its row, found by Panel.Bell. It
+-- holds what else several steps need: the upgrade rows and the mod option that hides some, a
+-- notification's window, a wait on the camera, and a landscaping or Blast Mining project marked.
 
 local Panel = {}
 
@@ -128,6 +129,107 @@ function Panel.Bell(window, id)
       return bell
     end
   end
+end
+
+-- obj's upgrade rows, a site's or a finished building's, built off screen: the caller deletes the
+-- window.
+function Panel.OpenUpgradeRows(obj)
+  return IsKindOf(obj, "ConstructionSite") and Panel.Open(obj) or Panel.OpenUpgrades(obj)
+end
+
+-- The upgrade rows on obj's panel, window, top to bottom, the mod's and the game's:
+-- { id, row, locked }. The mod marks the row of an upgrade the colony has not unlocked with its id
+-- (WhenBuiltLocked), and the game's own rows run ProcessUpgrade on a click.
+function Panel.UpgradeRows(window, obj)
+  local rows = {}
+
+  local function walk(win)
+    local locked = rawget(win, "WhenBuiltLocked")
+    local id = locked
+
+    if not id and rawget(win, "WhenBuiltSetting") == "queued_upgrades" then
+      id = rawget(win, "WhenBuiltItem")
+    elseif not id and rawget(win, "ProcessUpgrade") then
+      id = obj:GetUpgradeID(win.context.i)
+    end
+
+    if id then
+      rows[#rows + 1] = { id = id, row = win, locked = locked ~= nil }
+      return
+    end
+    for _, child in ipairs(win) do
+      walk(child)
+    end
+  end
+  walk(window)
+
+  return rows
+end
+
+-- The row of an upgrade on obj's panel, window, or nil.
+function Panel.UpgradeRow(window, obj, id)
+  local found = table.find_value(Panel.UpgradeRows(window, obj), "id", id)
+
+  return found and found.row
+end
+
+-- Sets the mod's option Locked Upgrades, a label of its, as its dialog does before it applies it.
+function Panel.SetLevel(label)
+  local mod = table.find_value(ModsLoaded, "id", "WhenBuilt")
+
+  mod.options:SetProperty("LockedUpgrades", label)
+end
+
+-- Waits until done() holds, for five seconds at most.
+function Panel.WaitFor(done)
+  local deadline = RealTime() + 5000
+
+  while not done() and RealTime() < deadline do
+    Sleep(50)
+  end
+end
+
+-- The window of a notification on screen, which the player clicks, or nil.
+function Panel.NotificationWindow(id)
+  local notification = FindNotification(id)
+
+  for _, win in ipairs(notification and GetGameNotificationsDlg() or empty_table) do
+    if ResolvePropObj(win.context, "NotificationPreset") == notification then
+      return win
+    end
+  end
+end
+
+-- What a notification lists, latest first, as the player reads it.
+function Panel.Listed(id)
+  local notification = FindNotification(id)
+  local listed = {}
+
+  for i, item in ipairs(notification and notification:GetItems() or empty_table) do
+    listed[i] = TTranslate(item.ItemText, item)
+  end
+
+  return table.concat(listed, ", ")
+end
+
+-- Where the camera looks once it rests on the place on its map with the object selected, or nothing
+-- where object is nil, or else after ten seconds. A view on another map starts once its loading
+-- screen closes, however long it takes. That map may already show the place, from the last time
+-- there, before the game selects the object.
+function Panel.LookOn(place, map, object)
+  local deadline = RealTime() + 10000
+  local look
+  local rests = 0
+
+  repeat
+    Sleep(100)
+    look = select(2, cameraRTS.GetPosLookAt())
+    local resting = not CameraTransitionThread and not cameraRTS.IsMoving()
+    local there = CurrentMap == map and look:Dist2D(place) < 5000 and (SelectedObj or nil) == object
+    rests = resting and there and not GetLoadingScreenDialog() and rests + 1 or 0
+  until rests == 2 or RealTime() > deadline
+
+  return look
 end
 
 -- The first of the shift settings' controls in window, or nil.

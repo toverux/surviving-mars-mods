@@ -9,7 +9,7 @@ local ShiftState, ShiftSlots = M.ShiftState, M.ShiftSlots
 local CanUseRobots, NightBanned = M.CanUseRobots, M.NightBanned
 local Text, GuardContext = M.Text, M.GuardContext
 local NewControl, CycleControl = M.NewControl, M.CycleControl
-local Queued, WithUpgrade = M.Queued, M.WithUpgrade
+local Queued = M.Queued
 
 local SECTIONS = "UI/IconsRemaster/Sections/"
 
@@ -73,7 +73,8 @@ end
 
 -- Adds a clickable row showing control. look.update(self, view) draws all but the hints from the
 -- View; look.class is the window class (default: the game's active section), look.title_align the
--- title's (default: center), look.build(row) sets up what no update redoes. Returns the row.
+-- title's (default: center), look.build(row) sets up what no update redoes. Returns the row, and
+-- whether it drew.
 local function AddRow(parent, control, look)
   local class = g_Classes[look.class or "InfopanelActiveSection"]
 
@@ -81,7 +82,7 @@ local function AddRow(parent, control, look)
     WhenBuiltItem = control.item,
     TitleHAlign = look.title_align or "center",
     OnContextUpdate = function(self)
-      control:Draw(self, look.update)
+      return control:Draw(self, look.update)
     end,
     OnActivate = function(self, context, gamepad)
       control:Press(gamepad, self)
@@ -99,8 +100,14 @@ local function AddRow(parent, control, look)
     look.build(row)
   end
 
-  row:OnContextUpdate(control.site)
-  return row
+  return row, row:OnContextUpdate(control.site)
+end
+
+-- Takes the windows from index first on out of parent.
+local function DeleteFrom(parent, first)
+  for i = #parent, first, -1 do
+    parent[i]:delete()
+  end
 end
 
 -- fn(view, ...), a window's GetRolloverText, under Guard and on the site's View of the moment: a
@@ -1130,9 +1137,7 @@ local function AddBlackMarket(window, site)
   end)
 
   if not ok then
-    for i = #window, first, -1 do
-      window[i]:delete()
-    end
+    DeleteFrom(window, first)
   end
 end
 
@@ -1385,70 +1390,101 @@ local function ComesInstalled(upgrade)
     and not next(upgrade.upgrade_cost or empty_table)
 end
 
--- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has unlocked
--- and the player installs, in the template's order, a queued one drawn as under construction on the
--- lit background, each with its bell (Upgrades.lua).
-local function UpgradeRows(window, site, view, class, setting)
+-- The control of an upgrade's row, queueing it on a site, or on a finished building until its
+-- research. CanQueueLocked (Locked.lua) says which finished buildings a click reaches.
+local function UpgradeControl(obj, id)
+  return NewControl(obj, M.SETTINGS_BY_KEY.queued_upgrades, {
+    item = id,
+    built = M.IsBuilt(obj),
+    hint = T(981073571813), -- <left_click> Toggle
+    change = function()
+      local queue = not Queued(M.Source(obj), id)
+
+      return function(target)
+        if not M.IsBuilt(target) or M.CanQueueLocked(target, id) then
+          M.Queue(target, id, queue)
+        end
+      end
+    end,
+  })
+end
+
+-- A name too long for what the bell, or the padlock, leaves it ends in an ellipsis, the rollover's
+-- title giving it whole.
+local function ShortenTitle(row)
+  row.idSectionTitleRight:SetDock("right")
+  row.idSectionTitle:SetWordWrap(false)
+  row.idSectionTitle:SetShorten(true)
+end
+
+-- Draws an upgrade's row but for what it says at its right, back being its icon's background. An
+-- upgrade to come has its lit icon.
+local function DrawUpgrade(row, view, tier, coming, back)
+  local icon = view:GetUpgradeIcon(tier) or "UI/IconsRemaster/Upgrades/amplify_01"
+
+  row:SetIcon(coming and (icon:gsub("_01", "_02")) or icon)
+  row:SetIconBack(SECTIONS .. back)
+  row:SetTitle(T { 11444, name = view:GetUpgradeDisplayName(tier) }) -- Upgrade: <name>
+end
+
+local function UnlockedRow(window, site, view, tier, id)
   local guard = GuardContext("rollover")
+
+  local row = AddRow(window, UpgradeControl(site, id), {
+    title_align = "left",
+    update = function(self, view)
+      local queued = Queued(view, id)
+
+      DrawUpgrade(
+        self,
+        view,
+        tier,
+        queued,
+        queued and "ip_sections_on.png" or "ip_sections_base.png"
+      )
+      self:SetTitleRight(YesNo(queued))
+    end,
+  })
+
+  -- Installed once, as sectionUpgrades does. The game's hints start or cancel the upgrade's
+  -- construction: the row keeps its own.
+  M.Guard(guard, UISetupUpgradeButtonRollover, row, view, tier)
+  row.GetRolloverHint, row.GetRolloverHintGamepad = nil, nil
+
+  local game = row.GetRolloverText
+  row.GetRolloverText = GuardedText(guard, site, function(view, win)
+    return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
+  end)
+
+  if M.AddBell(row, site, id) then
+    ShortenTitle(row)
+  end
+end
+
+-- As the building's upgrade sections (sectionUpgrades): one row per upgrade the colony has unlocked
+-- and the player installs, a queued one drawn as under construction on the lit background, each
+-- with its bell (Upgrades.lua). Those it has not unlocked stand among them (Locked.lua), in the
+-- template's order.
+local function UpgradeRows(window, site, view, class, setting)
+  local locked = M.LockedUpgrades(site, view)
 
   for tier, upgrade in ipairs(view.upgrades or empty_table) do
     local id = upgrade.id
 
-    -- One the building will have without being asked, as every one of its kind shares it, is left
-    -- out too.
-    local offered = UIColony:IsUpgradeUnlocked(id)
+    if locked[tier] then
+      M.LockedRow(window, site, locked[tier])
+    elseif
+      -- One the building will have without being asked, as every one of its kind shares it, is left
+      -- out too.
+      UIColony:IsUpgradeUnlocked(id)
       and not ComesInstalled(upgrade)
       and not view:HasUpgrade(id)
-
-    if offered then
-      local control = NewControl(site, setting, {
-        item = id,
-        hint = T(981073571813), -- <left_click> Toggle
-        change = function()
-          local queue = not Queued(View(site), id)
-
-          return function(target)
-            Set(target, "queued_upgrades", WithUpgrade(View(target).queued_upgrades, id, queue))
-
-            if not queue and M.SETTINGS_BY_KEY.notify_upgrades then
-              M.AskForUpgrade(target, id, false)
-            end
-          end
-        end,
-      })
-
-      local row = AddRow(window, control, {
-        title_align = "left",
-        update = function(self, view)
-          local queued = Queued(view, id)
-          local icon = view:GetUpgradeIcon(tier) or "UI/IconsRemaster/Upgrades/amplify_01"
-
-          self:SetIcon(queued and (icon:gsub("_01", "_02")) or icon)
-          self:SetIconBack(SECTIONS .. (queued and "ip_sections_on.png" or "ip_sections_base.png"))
-          self:SetTitle(T { 11444, name = view:GetUpgradeDisplayName(tier) }) -- Upgrade: <name>
-          self:SetTitleRight(YesNo(queued))
-        end,
-      })
-
-      -- Installed once, as sectionUpgrades does. The game's hints start or cancel the upgrade's
-      -- construction: the row keeps its own.
-      M.Guard(guard, UISetupUpgradeButtonRollover, row, view, tier)
-      row.GetRolloverHint, row.GetRolloverHintGamepad = nil, nil
-
-      local game = row.GetRolloverText
-      row.GetRolloverText = GuardedText(guard, site, function(view, win)
-        return Queued(view, id) and QueuedRollover(view, tier, id) or game(win)
-      end)
-
-      -- A name too long for what the bell leaves it ends in an ellipsis, the rollover's title
-      -- giving it whole.
-      if M.AddBell(row, site, id) then
-        row.idSectionTitleRight:SetDock("right")
-        row.idSectionTitle:SetWordWrap(false)
-        row.idSectionTitle:SetShorten(true)
-      end
+    then
+      UnlockedRow(window, site, view, tier, id)
     end
   end
+
+  M.GrowPanel(window)
 end
 
 M.HARVEST_SLOTS = HARVEST_SLOTS
@@ -1476,3 +1512,5 @@ M.ShuttleSection = ShuttleSection
 M.TrainSection = TrainSection
 M.RefuelRow = RefuelRow
 M.UpgradeRows = UpgradeRows
+M.AddRow, M.DeleteFrom, M.YesNo = AddRow, DeleteFrom, YesNo
+M.UpgradeControl, M.DrawUpgrade, M.ShortenTitle = UpgradeControl, DrawUpgrade, ShortenTitle

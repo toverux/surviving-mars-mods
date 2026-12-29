@@ -6,6 +6,7 @@
 // Prints PASS, or FAIL with those lines. Exit 1 on FAIL. Needs no running game.
 
 import { body, digest, file, files, isKind, params, xdefs } from '../../../tools/game-source.ts';
+import { appliesByMessage, readsDefaults, takesPlainTexts } from '../../../tools/mod-options.ts';
 import { entries } from './lib/settings.ts';
 
 const failures: string[] = [];
@@ -509,6 +510,23 @@ const NOTIFICATIONS = 'CommonLua/Libs/Notifications/Notifications.lua';
 const NOTIFICATION_UI = 'CommonLua/Libs/Notifications/NotificationUI.lua';
 const IN_GAME = 'Lua/UI/InGameInterface.lua';
 
+// The upgrades a tech unlocks by code, which no effect of it names, as "tech:upgrade".
+const BUILDING = 'Lua/Buildings/Building.lua';
+const UNLOCKS = 'Lua/UpgradeUnlocks.lua';
+const techs = flat(
+  ['Data/Tech.lua', ...[...files.keys()].filter(path => /^DLC\/.+\/Tech\.lua$/.test(path))]
+    .map(file)
+    .join('\n'),
+);
+const byCode = techs
+  .split("PlaceObj('Tech', {")
+  .flatMap(tech =>
+    [...tech.matchAll(/:UnlockUpgrade\("(\w+)"\)/g)].map(
+      match => `${tech.match(/ id = "(\w+)"/)?.[1]}:${match[1]}`,
+    ),
+  )
+  .sort();
+
 const ownCompletes = [...files.values()]
   .flatMap(text => [...text.matchAll(/^function (\w+):Complete\(/gm)].map(match => match[1]!))
   .filter(name => isKind(name, 'LandscapeConstructionSiteBase'))
@@ -792,7 +810,8 @@ const pins: [boolean, string][] = [
         'if item.obj then return item.obj end',
       ),
     'a notification no longer takes an entry that is no object, or tells entries apart by their ' +
-      'obj: check the notifications of mod/Code/Projects.lua and mod/Code/Upgrades.lua',
+      'obj: check the notifications of mod/Code/Projects.lua, mod/Code/Upgrades.lua and ' +
+      'mod/Code/Waiting.lua',
   ],
   [
     body(IN_GAME, 'ViewObjectMars').includes(
@@ -894,14 +913,100 @@ const pins: [boolean, string][] = [
   [
     sectionUpgrades.includes('local cond = UIColony:IsUpgradeUnlocked(context:GetUpgradeID(i))'),
     'sectionUpgrades no longer offers only unlocked upgrades: check which upgrades UpgradeRows ' +
-      'offers, mod/Code/Rows.lua',
+      'offers, mod/Code/Rows.lua, and the rows AddLocked puts among them, mod/Code/Locked.lua',
+  ],
+  [
+    body(BUILDING, 'Building:ConstructUpgrade').includes(
+      'if UIColony:IsUpgradeUnlocked(id) and not self:HasUpgrade(id) then',
+    ),
+    'a building no longer refuses an upgrade the colony has not unlocked ' +
+      '(Building:ConstructUpgrade): check StartOn, mod/Code/Waiting.lua, and apply in ' +
+      'queued_upgrades, mod/Code/Settings.lua',
+  ],
+  [
+    ['UnlockUpgrade', 'IsUpgradeUnlocked'].every(name => body(UNLOCKS, `UpgradeUnlocks:${name}`)) &&
+      body(UNLOCKS, 'UpgradeUnlocks:UnlockUpgrade').includes('Msg("UpgradeUnlocked", id, self)') &&
+      body(UNLOCKS, 'UpgradeUnlocks:IsUpgradeUnlocked').includes(
+        'self.force_locked_upgrades and self.force_locked_upgrades[id]',
+      ),
+    'an upgrade unlocked no longer sends UpgradeUnlocked, or one locked by force no longer stays ' +
+      'locked (Lua/UpgradeUnlocks.lua): check what runs StartWaiting, mod/Code/Hooks.lua, and ' +
+      'UnlockingTech, mod/Code/Locked.lua',
+  ],
+  [
+    flat(body('CommonLua/Savegame.lua', 'UnpersistGame')).includes(
+      'FixupSavegame(metadata, LoadData) ' +
+        '--@@@msg PostLoadGame, metadata, version - fired after LoadGame and with fixups.',
+    ),
+    'the game no longer sends PostLoadGame once it has brought a save up to date: check what ' +
+      'runs StartWaiting on a load, mod/Code/Hooks.lua',
+  ],
+  [
+    byCode.join(' ') === 'DeepSpaceScanning:ReconCenter_Slot3 ReconCenter:ReconCenter_Slot2' &&
+      count(techs, 'if AsteroidsNeverLeave107 then UIColony:UnlockUpgrade("') === byCode.length,
+    `the techs that unlock an upgrade by code are ${byCode.join(' ') || 'gone'}, or do so in ` +
+      'another game: check UNLOCKED_BY_CODE and UnlockingTech, mod/Code/Locked.lua',
+  ],
+  [
+    /state == "locked" then(?:(?!elseif state).)*if context\.Unknown and not in_editor then/.test(
+      flat(file('Lua/XDef/XTechNode.generated.lua')),
+    ) &&
+      body('Lua/TechTree.lua', 'Tech:IsVisibleOnMap').includes(
+        'return GetTechState(self.id, UIPlayer) ~= "hidden"',
+      ),
+    'the tech tree no longer leaves a hidden tech out, or draws a locked one as unknown by its ' +
+      'Unknown: check IsSecret, mod/Code/Locked.lua',
+  ],
+  [
+    body('Lua/Research.lua', 'Research:TechAvailableCondition').includes(
+      'return (tech.Mystery or current_mystery) == current_mystery and tech:Condition()',
+    ),
+    'TechAvailableCondition no longer says a tech is in this game by its mystery and its ' +
+      'Condition: check UnlockingTech, mod/Code/Locked.lua',
+  ],
+  [
+    file('Lua/XDef/Infopanel.generated.lua').includes('\tMargins = box(0, 80, -8, 130),'),
+    "an infopanel's margins are no longer 80 above and 130 below: check LEAST_BOTTOM, " +
+      'mod/Code/Locked.lua, against the room a gamepad hint list or the HUD takes there',
+  ],
+  [
+    body(NOTIFICATION_UI, 'XGameNotification:SelectItem').includes('return self:ViewItem(item)') &&
+      body(NOTIFICATION_UI, 'XGameNotification:ViewItem').includes(
+        'procall(ViewFunc, notification, obj, item)',
+      ) &&
+      count(file(NOTIFICATION_UI), 'self:CycleItems(-1)') === 2,
+    'a click on a notification no longer goes through CycleItems, backwards by -1, then ViewFunc ' +
+      'with the entry: check CycleStarted, mod/Code/Waiting.lua, and its hook, mod/Code/Hooks.lua',
+  ],
+  [
+    file('CommonLua/Features/LockablePreset.lua').includes(
+      'Msg("PresetLockStateChanged", preset, old_state, state, owner)',
+    ),
+    'a tech revealed no longer sends PresetLockStateChanged with the tech first: check what ' +
+      'refreshes an open panel as one is, mod/Code/Locked.lua',
+  ],
+  [
+    appliesByMessage,
+    'the mod options applied no longer send ApplyModOptions: the panel follows the option Locked ' +
+      'Upgrades on it (mod/Code/Locked.lua)',
+  ],
+  [
+    readsDefaults,
+    "the game no longer reads a mod's options from its metadata's default_options: check " +
+      'mod/metadata.lua, mod/items.lua, and Level, mod/Code/Locked.lua',
+  ],
+  [
+    takesPlainTexts,
+    'a mod option may now take translated texts, or a choice no longer stores its label: see ' +
+      "whether mod/items.lua's texts can be translated, keeping every value LEVELS reads, " +
+      'mod/Code/Locked.lua',
   ],
   [
     ['"_01", "_02"', '"_01", "_03"'].every(swap =>
       sectionUpgrades.includes(`string.gsub(icon,${swap})`),
     ),
     "sectionUpgrades no longer swaps an upgrade icon's _01 for _02 or _03: check the icon in " +
-      'UpgradeRows, mod/Code/Rows.lua',
+      'DrawUpgrade, mod/Code/Rows.lua',
   ],
   [
     [
