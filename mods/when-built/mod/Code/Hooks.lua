@@ -724,7 +724,7 @@ M.Hook("ConstructionController", "Place", "InstantDefault", function(controller,
   local template = controller.template_obj
 
   if not scripted and not controller.copy_params and template and template.instant_build then
-    return M.DefaultParams(controller.template)
+    return M.CursorSite(controller).copy_params
   end
 end, function(original, hook)
   return function(controller, scripted, ...)
@@ -925,17 +925,11 @@ end, function(original, hook)
   end
 end)
 
--- What a construction controller's next site starts from: the copy it holds, or the building's
--- default.
-local function StartsFrom(controller)
-  return controller.copy_params or M.DefaultParams(controller.template)
-end
-
 -- Activate and RecreateCursorObj set the cursor's range from the template and draw it
 -- (Construction.lua); this runs after both and redraws it. They also make its model, which is then
 -- posed as the site's will be.
 local function CursorRange(controller)
-  local params, cursor = StartsFrom(controller), controller.cursor_obj
+  local params, cursor = M.CursorSite(controller).copy_params, controller.cursor_obj
   local range = params and StoredRange(function(key)
     return params[key]
   end)
@@ -948,9 +942,7 @@ end
 
 local function DressCursor(controller)
   M.Guard("cursor range", CursorRange, controller)
-  M.Guard("cursor pose", function()
-    M.PoseCursor(controller, StartsFrom(controller))
-  end)
+  M.Guard("cursor pose", M.PoseCursor, controller)
 end
 
 for _, method in ipairs { "Activate", "RecreateCursorObj" } do

@@ -186,11 +186,30 @@ function Panel.UpgradeRow(window, obj, id)
   return found and found.row
 end
 
--- Sets the mod's option Locked Upgrades, a label of its, as its dialog does before it applies it.
-function Panel.SetLevel(label)
+-- Sets an option of the mod, as its dialog does before it applies it.
+function Panel.SetOption(name, value)
   local mod = table.find_value(ModsLoaded, "id", "WhenBuilt")
 
-  mod.options:SetProperty("LockedUpgrades", label)
+  mod.options:SetProperty(name, value)
+end
+
+-- Sets the option Locked Upgrades, to a label of its.
+function Panel.SetLevel(label)
+  Panel.SetOption("LockedUpgrades", label)
+end
+
+-- Clicks the site's Set as Default button, keeping nothing for the player's next games.
+function Panel.SetAsDefault(site)
+  local window = Panel.Open(site)
+
+  Panel.SetOption("KeepDefaults", false)
+  local ok, err = pcall(Panel.Click, Panel.DefaultButton(window))
+  Panel.SetOption("KeepDefaults", true)
+
+  window:delete()
+  if not ok then
+    error(err, 0)
+  end
 end
 
 -- Waits until done() holds, for five seconds of real time at most, or limit ms.

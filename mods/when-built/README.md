@@ -39,7 +39,7 @@ Ctrl+click sets the value on every construction site of the same building.
 - Get notified of stuck sites: when one gets no deliveries for 3 Sols, a notification names what it's missing. Mod options set how long, or turn it off.
 - Queue upgrades you haven't researched yet: they start once their tech is. A mod option hides them.
 - "Build After" holds a site until another one completes. You pick the other site on the map, and it can wait for a third.
-- "Set as Default" saves a site's settings, and every new site of that building starts with them, for the rest of the game.
+- "Set as Default" saves a site's settings, and every new site of that building starts with them, in this game and those you start later.
 - A copy (Ctrl+C) of a building or of its construction site starts with its settings.
 - Copy a construction site and the new sites inherit its construction priority.
 - You can copy the construction site of a depot or a dumping site, which the game only allows once it's built.

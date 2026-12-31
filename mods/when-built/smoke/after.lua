@@ -452,9 +452,7 @@ function cases.default()
   local site, other = Place(FACTORY), Place(PLANT)
   Pick(site, other)
 
-  local window = Panel.Open(site)
-  Panel.Click(Panel.DefaultButton(window))
-  window:delete()
+  Panel.SetAsDefault(site)
   Waits(Place(FACTORY), nil, "default: a new site")
   UIColony.WhenBuiltDefaults[FACTORY] = nil
 end

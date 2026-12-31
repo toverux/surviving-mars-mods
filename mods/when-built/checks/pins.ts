@@ -384,6 +384,8 @@ const TITLE_READS = [
   'self.idSectionTitle',
 ];
 
+const schoolPicker = body('Lua/Buildings/School.lua', 'SchoolBase:GetInfopanelSelectorItems');
+
 // A shift row's rollover, up to the lines of a running building's performance, which ShiftRollover
 // (mod/Code/Rows.lua) composes again.
 const shiftRollover = flat(`self.GetRolloverText = function (self)
@@ -1064,6 +1066,62 @@ const pins: [boolean, string][] = [
       'refreshes an open panel as one is, mod/Code/Locked.lua',
   ],
   [
+    /if not MainMap and map\.City then[^]*?Msg\("CityStart", MainCity\)/.test(
+      file('Lua/_init.lua'),
+    ) &&
+      /function OnMsg\.NewGame\(\)\s+Colony:new\(UIColony\)/.test(file('Lua/Colony.lua')) &&
+      [...files.values()].join('\n').match(/\bMsg\("CityStart"/g)?.length === 1,
+    'CityStart is no longer sent once per new game, its colony made: check StartColony, ' +
+      'mod/Code/Defaults.lua',
+  ],
+  [
+    /return nil, AccountStorage\.ModPersistentData and AccountStorage\.ModPersistentData\[mod\.id\]/.test(
+      body('CommonLua/Modding/Mod.lua', 'ReadModPersistentData'),
+    ) &&
+      /return "data must be a string\/pstr"[^]*#data > max_data_length[^]*SaveAccountStorage\(/.test(
+        body('CommonLua/Modding/Mod.lua', 'WriteModPersistentData'),
+      ),
+    "a mod's storage no longer takes a string, answers an error for one too long, or gives it " +
+      'back: check ReadKept and Keep, mod/Code/Defaults.lua',
+  ],
+  [
+    /g_Tutorial = \{[^]*?ChangeMap\(def\.map\)/.test(body('Lua/Tutorial.lua', 'StartTutorial')),
+    'a tutorial no longer sets g_Tutorial before its map is made: check Keeps, ' +
+      'mod/Code/Defaults.lua',
+  ],
+  [
+    /if crop and IsCropAvailable\(crop\) then/.test(
+      body('Lua/Buildings/Farm.lua', 'FarmBase:GetInfopanelSelectorItems'),
+    ) &&
+      /self:GetCropPresets\(\)[^]*min_terraforming_param1/.test(
+        body('Lua/Buildings/TerraformingBuilding.lua', 'VegetationPlant:GetInfopanelSelectorItems'),
+      ) &&
+      /GetPresetLockStateAndText\(recipe, self\.player\)\s+local enabled = state == "enabled"/.test(
+        body(
+          'Lua/Buildings/RecipeProductionBuilding.lua',
+          'RecipeProductionBuilding:GetInfopanelSelectorItems',
+        ),
+      ),
+    "a farm's, a plant building's or a recipe building's picker no longer offers what it did: " +
+      'check the offered of selected_crop, harvest_type and selected_recipes, ' +
+      'mod/Code/Settings.lua',
+  ],
+  [
+    [
+      'SchoolTraitsCombo(self)',
+      'IsTechResearched("InterplanetaryLearning")',
+      'BuildingTraitsCombo(self, const.SchoolExtraTraits)',
+      'IsTechResearched("DreamSimulation")',
+      '{{value = "Dreamer"',
+    ].every(text => schoolPicker.includes(text)) &&
+      schoolPicker.split('FillTraitSelectorItems(').length === 4 &&
+      body('Lua/X/InfopanelItems.lua', 'FillTraitSelectorItems').includes(
+        'if IsTraitAvailable(trait) then',
+      ),
+    "a School's picker no longer offers the traits it did: check OfferedTrait, " +
+      'mod/Code/Settings.lua',
+  ],
+  [
     appliesByMessage,
     'the mod options applied no longer send ApplyModOptions: the panel follows the option Locked ' +
       'Upgrades on it (mod/Code/Locked.lua), and the stuck sites theirs (mod/Code/Stuck.lua)',
@@ -1071,8 +1129,8 @@ const pins: [boolean, string][] = [
   [
     readsDefaults,
     "the game no longer reads a mod's options from its metadata's default_options: check " +
-      'mod/metadata.lua, mod/items.lua, Level, mod/Code/Locked.lua, and the options of ' +
-      'mod/Code/Stuck.lua',
+      'mod/metadata.lua, mod/items.lua, Level, mod/Code/Locked.lua, Keeps, ' +
+      'mod/Code/Defaults.lua, and the options of mod/Code/Stuck.lua',
   ],
   [
     takesPlainTexts,
@@ -1663,7 +1721,9 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
       body(robots, 'OnMsg.WorkshiftClose'),
     ],
     hash: 'fcdf05f707359c0d',
-    check: 'OpenState, SettleShifts, CycledStates and PowerShifts, mod/Code/Shifts.lua',
+    check:
+      'OpenState, SettleShifts, CycledStates and PowerShifts, mod/Code/Shifts.lua, and ' +
+      'RobotsUnlocked, mod/Code/Settings.lua',
   },
   {
     what: "a click on a shift, Full Automation's second one included",
@@ -1691,7 +1751,7 @@ const groups: { what: string; texts: string[]; hash: string; check: string }[] =
       body(robots, 'RobotWorkplace:SetShiftRobots'),
     ],
     hash: 'b6ffe9f998f0341d',
-    check: 'StoreShifts and SettleShifts, mod/Code/Shifts.lua',
+    check: 'StoreShifts and SettleShifts, mod/Code/Shifts.lua, and Offered, mod/Code/Defaults.lua',
   },
   {
     what: 'the slots a click opens or closes',

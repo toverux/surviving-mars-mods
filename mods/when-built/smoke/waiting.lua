@@ -83,9 +83,7 @@ if not state then
 
   -- A default holds a locked upgrade as it does any other.
   UIColony.WhenBuiltDefaults = nil
-  local window = Panel.Open(state.late)
-  Panel.Click(Panel.DefaultButton(window))
-  window:delete()
+  Panel.SetAsDefault(state.late)
   local default = (UIColony.WhenBuiltDefaults or empty_table)[PLANT] or empty_table
   Is(Ids(default.queued_upgrades), FLOW, "a default holds")
 

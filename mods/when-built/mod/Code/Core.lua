@@ -352,7 +352,7 @@ local function DomeOf(site, class)
   end
 
   for name, joined in pairs(M.JOINED_DOMES) do
-    -- The cursor's stand-in (Pose.lua) is no placed object: it has no Dome near it.
+    -- The cursor's stand-in (Defaults.lua) is no placed object: it has no Dome near it.
     if IsKindOf(class, name) and IsValid(site) then
       local ok, dome, labels = M.Guard("dome of " .. class.class, joined, site)
 
@@ -1159,6 +1159,7 @@ function M.Validate()
   M.ValidateLocked()
   M.ValidateStarted()
   M.ValidateStuck()
+  M.ValidateDefaults()
   M.ValidateBuildAfter()
 
   M.Banner(string.format("%d settings, %d disabled", #M.SETTINGS, #M.disabled), skipped)
@@ -1167,8 +1168,8 @@ end
 -- Until Validate runs.
 M.SETTINGS, M.SETTINGS_BY_KEY, M.SETTINGS_BY_GETTER, M.SETTLED_BY = {}, {}, {}, {}
 
-M.Has, M.Matches, M.View, M.WithTags, M.JoinsBuilt, M.Broadcast =
-  Has, Matches, View, WithTags, JoinsBuilt, Broadcast
+M.Has, M.Matches, M.Valid, M.View, M.WithTags, M.JoinsBuilt, M.Broadcast =
+  Has, Matches, Valid, View, WithTags, JoinsBuilt, Broadcast
 M.Holder, M.NewParams, M.Stored, M.Get, M.Set, M.Edit = Holder, NewParams, Stored, Get, Set, Edit
 M.DepotOf, M.ResourceMode = DepotOf, ResourceMode
 M.LabelSites, M.LabelBuilt = LabelSites, LabelBuilt

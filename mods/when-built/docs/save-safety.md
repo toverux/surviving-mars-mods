@@ -57,7 +57,7 @@ From a release with the uplink setting, also these, under the play harness, arou
 
 From a release with Set as Default (`Defaults.lua`), also these:
 
-- **Defaults**: `UIColony.WhenBuiltDefaults` holding a default for `Farm` (`priority` 3, `notify` true), recorded by a click on a Farm site's button, and an empty one for `School`, recorded from an untouched site. Leave the Farm site unbuilt.
+- **Defaults**: `UIColony.WhenBuiltDefaults` holding a default for `Farm` (`priority` 3, `notify` true), recorded from a Farm site by `WhenBuiltPanel.SetAsDefault(site)` (`smoke/controls.lua`), which leaves the account's kept defaults alone, and an empty one for `School`, recorded the same way from an untouched site. Leave the Farm site unbuilt.
 
 From a release with stuck sites (`Stuck.lua`), also these, by a Drone Hub with no drones, `WhenBuiltWait.since` set 3 Sols back and `WhenBuilt.CheckSites()` run right before the save:
 

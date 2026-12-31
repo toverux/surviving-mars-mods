@@ -39,6 +39,10 @@
 --   loses     loses(view, class): whether the building may lose the settled values by itself, which
 --             a site with nothing stored then hands it too.
 --   default   false: a default (Defaults.lua) leaves it out, as it names one object of the map.
+--   offered   offered(value, view, class): what of a default's value the player could set by hand
+--             as the colony stands, or nil for none of it (default: a value it takes, whole). For
+--             a value naming what a tech, a DLC or a rule can lock, or a number that can be more
+--             than the colony allows.
 --   beside    the other keys its row writes, which are no setting's and a default takes with it.
 --   own       each of an elevator's two ends has its own, where they share every other setting.
 --   whole     also set from a site joining a built building as a part of it.
@@ -128,6 +132,10 @@ local function Settings()
 
   local function ServiceAreaRange(view)
     return view.service_area_min, view.service_area_max
+  end
+
+  local function OfferedRange(value, view)
+    return Clamp(value, ServiceAreaRange(view))
   end
 
   -- The rollovers of sectionDome's connected-Domes rows, worded for the DLC's trains when it is on.
@@ -330,6 +338,67 @@ local function Settings()
     return true
   end
 
+  -- What a list of slots, each holding an id or none, keeps of those offers(id, slot) tells the
+  -- game's picker offers. Nil where it keeps none: the building then starts with the game's own.
+  local function OfferedSlots(value, slots, none, offers)
+    if type(value) ~= "table" then
+      return
+    end
+
+    local kept, any, lost = table.copy(value), false, false
+
+    for slot = 1, slots do
+      local id = kept[slot]
+
+      if id and id ~= none then
+        if offers(id, slot) then
+          any = true
+        else
+          kept[slot], lost = none, true
+        end
+      end
+    end
+
+    return (any or not lost) and kept or nil
+  end
+
+  local function OfferedUpgrades(value)
+    local offered = {}
+    for id in pairs(value) do
+      offered[id] = M.IsUpgradeOffered(id) or nil
+    end
+
+    return next(offered) and offered or nil
+  end
+
+  -- The traits a School's picker offers (SchoolBase:GetInfopanelSelectorItems). A Sanatorium's are
+  -- settled as the game validates them.
+  local function OfferedTrait(value, view, class)
+    if not IsKindOf(class, "SchoolBase") then
+      return value
+    end
+
+    local lists = { SchoolTraitsCombo(view) }
+    if M.IsResearched(view, "InterplanetaryLearning") then
+      lists[#lists + 1] = BuildingTraitsCombo(view, const.SchoolExtraTraits)
+    end
+    if M.IsResearched(view, "DreamSimulation") then
+      lists[#lists + 1] = BuildingTraitsCombo(view, { "Dreamer" })
+    end
+
+    for _, list in ipairs(lists) do
+      if table.find(list, "value", value) then
+        return value
+      end
+    end
+  end
+
+  -- Whether the colony lets the building have Robots shifts. Its CanUseRobots answers yes as well
+  -- where it already has one, as under a default.
+  local function RobotsUnlocked(class)
+    return RobotWorkCategoryUnlocked(RobotWorkCategory(class))
+  end
+
   local TRADE_METHODS =
     { "GetTradeResources", "SetTradeOfferResource", "GetInfopanelSelectorItems" }
 
@@ -362,6 +431,7 @@ local function Settings()
         "IsUpgradeBeingConstructed",
       },
       valid = UpgradeSet,
+      offered = OfferedUpgrades,
       apply = M.CarryAsked,
       gather = false,
       check = M.UpgradesBroken,
@@ -397,6 +467,7 @@ local function Settings()
           and "no UISetupUpgradeButtonRollover"
       end,
       valid = UpgradeSet,
+      offered = OfferedUpgrades,
       -- ConstructUpgrade toggles, so an upgrade the building already has or constructs is left
       -- alone, and it does not check the id is the building's: an id the template lacks (an update
       -- renamed it) is skipped and named. It refuses one the colony has not unlocked, which waits
@@ -455,6 +526,7 @@ local function Settings()
         return view.show_service_area
       end,
       range = ServiceAreaRange,
+      offered = OfferedRange,
       initial = function(view, class) -- DroneHubBase:GameInit opens hubs at their maximum.
         if IsKindOf(class, "DroneHubBase") then
           return view.service_area_max
@@ -711,6 +783,13 @@ local function Settings()
         end
         return {}
       end,
+      offered = function(value, view)
+        local crops = view:GetCropsAvailable()
+
+        return OfferedSlots(value, M.HARVEST_SLOTS, false, function(id)
+          return table.find(crops, id) and IsCropAvailable(id)
+        end)
+      end,
       apply = function(bld, value)
         for slot = 1, M.HARVEST_SLOTS do
           bld:SetCrop(slot, value[slot] or false)
@@ -737,6 +816,14 @@ local function Settings()
           end
         end
         return {}
+      end,
+      offered = function(value, view)
+        return OfferedSlots(value, #view.RecipeSlots, false, function(id, slot)
+          local recipes = view:GetRecipes(view.RecipeSlots[slot].id)
+          local recipe = table.find_value(recipes or empty_table, "id", id)
+
+          return recipe and GetPresetLockStateAndText(recipe, view.player) == "enabled"
+        end)
       end,
       apply = function(bld, value)
         for slot = 1, #bld.RecipeSlots do
@@ -796,6 +883,19 @@ local function Settings()
         local none = view.no_harvest_type_id
         return { view:GetDefaultHarvestTypeId(), none, none }
       end,
+      -- A Ranch lists every breed of its kind, and none is locked.
+      offered = function(value, view, class)
+        local plants = IsKindOf(class, "VegetationPlant") and view:GetCropPresets()
+        if not plants then
+          return value
+        end
+
+        return OfferedSlots(value, M.HARVEST_SLOTS, view.no_harvest_type_id, function(id)
+          local plant = table.find_value(plants, "id", id)
+
+          return plant and view:CheckHarvestRequirements(plant)
+        end)
+      end,
       apply = function(bld, value)
         for slot = 1, M.HARVEST_SLOTS do
           if bld.harvest_type[slot] ~= value[slot] then
@@ -846,6 +946,7 @@ local function Settings()
       section = "customRobotCenterBase",
       row = M.RangeSection,
       range = ServiceAreaRange,
+      offered = OfferedRange,
       set = "SetUIWorkRadius",
     },
     {
@@ -874,6 +975,11 @@ local function Settings()
       broadcast = false,
       when = M.HasOwnPanel,
       valid = M.IsCount,
+      offered = function(value, view)
+        local orders = Min(value, M.ShuttleRoom(view))
+
+        return orders > 0 and orders or nil
+      end,
       set = "QueueConstructShuttle",
       gather = false,
       needs = {
@@ -1086,6 +1192,14 @@ local function Settings()
         return {}
       end,
       valid = M.IsQueue,
+      offered = function(value, view)
+        local orders = M.ResearchedOrders(view)
+        local offered = table.ifilter(value, function(id)
+          return table.find(orders, "id", id)
+        end)
+
+        return next(offered) and offered or nil
+      end,
       apply = M.PlaceOrders,
       gather = false,
       needs = {
@@ -1139,6 +1253,7 @@ local function Settings()
       section = "sectionTraits",
       row = M.TraitRows,
       needs = { "GetInfopanelSelectorItems", "SetTrait" },
+      offered = OfferedTrait,
       settles = { "trait1", "trait2", "trait3" },
       -- A Sanatorium drops a trait it can no longer cure, a repealed law having let it. What a
       -- queued upgrade will let it cure stays, once the colony has unlocked it: until then, the
@@ -1166,8 +1281,8 @@ local function Settings()
         }
       end,
     },
-    { key = "trait2", class = SCHOOLS },
-    { key = "trait3", class = SCHOOLS },
+    { key = "trait2", class = SCHOOLS, offered = OfferedTrait },
+    { key = "trait3", class = SCHOOLS, offered = OfferedTrait },
     {
       key = "closed_residence_slots",
       class = "Residence",
@@ -1469,6 +1584,9 @@ local function Settings()
         "GetWorkshiftUIRow",
       },
       valid = IsTable,
+      offered = function(value, _, class)
+        return RobotsUnlocked(class) and value or nil
+      end,
       initial = function()
         return {}
       end,

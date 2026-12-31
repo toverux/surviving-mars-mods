@@ -92,6 +92,18 @@ local function Level()
   return LEVELS[(CurrentModOptions or empty_table).LockedUpgrades] or LEVELS["Known Techs"]
 end
 
+-- Whether a locked upgrade shows by the option, given what UnlockingTech says of it.
+local function Shows(tech, secret)
+  local level = Level()
+
+  return tech and level.shows and (level.secret or not secret)
+end
+
+-- Whether a new site's panel lets the player queue the upgrade.
+local function IsUpgradeOffered(id)
+  return UIColony:IsUpgradeUnlocked(id) or M.locked_rows and Shows(UnlockingTech(id)) or false
+end
+
 -- What the row of an upgrade says of it, or nil where obj's panel has none:
 --   tier, id
 --   tech     the tech it waits for, nil where none can unlock it.
@@ -108,11 +120,10 @@ local function ReadLocked(obj, view, tier, upgrade)
     return
   end
 
-  local level = Level()
   local tech, secret = UnlockingTech(id)
 
   -- One already queued always shows, so that it can be canceled.
-  if Queued(view, id) or tech and level.shows and (level.secret or not secret) then
+  if Queued(view, id) or Shows(tech, secret) then
     return { tier = tier, id = id, tech = tech, secret = secret }
   end
 end
@@ -390,4 +401,5 @@ function M.ValidateLocked()
 end
 
 M.LockedUpgrades, M.CanQueueLocked = LockedUpgrades, CanQueueLocked
+M.IsUpgradeOffered = IsUpgradeOffered
 M.LockedRow, M.AddLocked, M.GrowPanel = LockedRow, AddLocked, GrowPanel
