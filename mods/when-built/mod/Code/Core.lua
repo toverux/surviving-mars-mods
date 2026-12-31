@@ -657,6 +657,29 @@ local function UplinkLoops(target, extender)
   return table.find(UplinkChain(target), extender) ~= nil
 end
 
+-- Draws the game's selection arrow over obj, built or a site.
+-- A site clips what is attached to it as a part not built yet, but for the game's signs
+-- (DoUpdateSignsVisibility), which leave its clip plane as this does. The arrow then stands over
+-- what the site shows: its model and its sign.
+local function ArrowOver(obj)
+  SelectionArrowAdd(obj)
+
+  local arrow = SelectionArrowsOwners[obj]
+  if not arrow or not IsKindOf(obj, "ConstructionSite") then
+    return
+  end
+
+  local ground, top = obj:GetVisualPos():z(), 0
+  obj:ForEachAttach(function(part)
+    if part ~= arrow and part:GetVisible() then
+      top = Max(top, part:GetObjectBBox():maxz() - ground)
+    end
+  end)
+
+  arrow:DisableInheritedClipPlane()
+  arrow:SetAttachOffset(point(0, 0, Max(0, top - arrow:GetEntityBBox():minz() + 100)))
+end
+
 -- The value after value in the setting's cycle (setting.values, or booleans), step 1 or -1.
 local function NextValue(setting, value, step)
   local values = setting.values
@@ -1150,6 +1173,7 @@ M.DepotOf, M.ResourceMode = DepotOf, ResourceMode
 M.LabelSites, M.LabelBuilt = LabelSites, LabelBuilt
 M.UplinkClass, M.UplinkTarget, M.UplinkChain, M.UplinkLoops, M.LinkUplink =
   UplinkClass, UplinkTarget, UplinkChain, UplinkLoops, LinkUplink
+M.ArrowOver = ArrowOver
 M.NextValue, M.SlotsClosedAfterToggle, M.ClickHome = NextValue, SlotsClosedAfterToggle, ClickHome
 M.SlotLimit, M.FitClosed = SlotLimit, FitClosed
 M.HandOver, M.ApplyExtras, M.GatherSettings, M.AfterGameInit, M.applying =

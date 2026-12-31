@@ -692,7 +692,7 @@ OnMsg.SelectionChange = M.Guarded("uplink arrows", function()
 
   for i, target in ipairs(M.UplinkChain(obj)) do
     if i > 1 then
-      SelectionArrowAdd(target)
+      M.ArrowOver(target)
     end
   end
 end)

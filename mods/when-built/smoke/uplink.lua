@@ -548,10 +548,12 @@ if not state.acted then
   return #failures == 0 and "uplink: acted" or "FAIL uplink\n" .. table.concat(failures, "\n")
 end
 
--- Each object of the chain from the selected arrows' owner, reading its arrow.
+-- Each object of the chain from the selected arrows' owner, reading its arrow. A site hides an
+-- arrow left under its clip plane: a plane of the arrow's own takes it out.
 local function Arrowed(objs)
   for _, obj in ipairs(objs) do
-    if not SelectionArrowsOwners[obj] then
+    local arrow = SelectionArrowsOwners[obj]
+    if not arrow or obj:GetClipPlane() ~= 0 and arrow:GetClipPlane() == 0 then
       return false
     end
   end
@@ -570,7 +572,7 @@ if not state.checked then
       state.near,
       state.hub,
     },
-    "arrows: selecting the site did not draw arrows up its chain"
+    "arrows: selecting the site did not draw arrows in sight up its chain"
   )
   SelectObj()
 
