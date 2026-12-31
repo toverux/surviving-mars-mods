@@ -70,7 +70,8 @@ for (const path of [
   }
 }
 
-// The game's link mode on an extender's site (LinkButton, mod/Code/Header.lua): the site stands
+// The game's link mode on an extender's site (LinkButton, mod/Code/Header.lua), and on any site
+// picking the one it waits for (TogglePick, mod/Code/BuildAfter.lua): the site stands
 // in for the mode dialog's controlled unit, so every member the unit-control code reads from its
 // unit (or its target, also named obj there), and the extender methods the site runs as its own
 // (its CanBeControlled, the Link button's toggle and update, and InteractionController's) read from
@@ -105,7 +106,8 @@ for (const line of file('Lua/UnitControl.lua').split('\n')) {
     if (!UNIT_MEMBERS.has(match[1]!)) {
       failures.push(
         `the unit-control code now uses its unit in Lua/UnitControl.lua: ${line.trim()}: check ` +
-          "that an extender's site answers it in the link mode (SITE_METHODS, mod/Code/Hooks.lua)",
+          "that a site answers it in the link mode, an extender's or one picking the site it " +
+          'waits for (SITE_METHODS, mod/Code/Hooks.lua)',
       );
     }
   }
@@ -342,8 +344,9 @@ const UPLINK_TEXTS = [
   '14531, "Select <ButtonA>"',
 ];
 const UPLINK_FALLBACK =
-  'check UplinkSection, mod/Code/Rows.lua, and if the section no longer fits a site, fall back ' +
-  'to one built from the generic controls (InfopanelSection), as RangeSection is there';
+  'check AddPill, mod/Code/BuildAfter.lua, and UplinkSection, mod/Code/Rows.lua, and if the ' +
+  'section no longer fits a site, fall back to one built from the generic controls ' +
+  '(InfopanelSection), as RangeSection is there';
 
 // The game's Work Shifts title, which AddShiftsTitle (mod/Code/Rows.lua) builds again: the first
 // window of its section, over Heavy Workload and the shifts. Its icons are the game's own update,
@@ -554,6 +557,22 @@ const orderCopies = [...files].flatMap(([path, text]) =>
     ),
 );
 
+// The methods by which nanites work on a site, which its hooks (mod/Code/Hooks.lua) name.
+const nanites = [...files]
+  .flatMap(([path, text]) =>
+    [...text.matchAll(/^function (\w+:BuildingUpdate\w*)\(/gm)]
+      .map(match => match[1]!)
+      .filter(name => {
+        const code = body(path, name);
+        return (
+          isKind(name.split(':')[0]!, 'ConstructionSite') &&
+          /nanites/i.test(code) &&
+          !code.includes('self:BuildingUpdateNanites(')
+        );
+      }),
+  )
+  .sort();
+
 const pins: [boolean, string][] = [
   [
     orderCopies.length === 0,
@@ -694,7 +713,66 @@ const pins: [boolean, string][] = [
     'a completing site is no longer removed during its Complete, or a removed site no longer ' +
       'sends ConstructionSiteRemoved: check the completing sites and ' +
       'OnMsg.ConstructionSiteRemoved, mod/Code/Hooks.lua, which end the wait of the built ' +
-      'extenders on a site gone',
+      'extenders on a site gone, and SiteGone, mod/Code/BuildAfter.lua',
+  ],
+  [
+    flat(body('Lua/Buildings/ConstructionSite.lua', 'ConstructionSite:SetUIWorking')).includes(
+      'self.construction_group[1]:SetUIWorking(working) else Building.SetUIWorking(self, working)',
+    ) &&
+      flat(
+        body('Lua/Buildings/ConstructionSite.lua', 'ConstructionGroupLeader:SetUIWorking'),
+      ).endsWith('Building.SetUIWorking(self, working)') &&
+      body('Lua/Buildings/BaseBuilding.lua', 'BaseBuilding:SetUIWorking').includes(
+        'self:OnSetUIWorking(work)',
+      ),
+    "a site is no longer turned on and off through its group's leader, or no longer calls " +
+      'OnSetUIWorking: check Defer and Start, mod/Code/BuildAfter.lua, and the ForgetDeferred ' +
+      'hook, mod/Code/Hooks.lua',
+  ],
+  [
+    [
+      'self.auto_connect = working and',
+      'self:InterruptDrones(',
+      'self:InterruptRovers(',
+      'self:DisconnectFromCommandCenters(',
+    ].every(text =>
+      body('Lua/Buildings/ConstructionSite.lua', 'ConstructionSite:OnSetWorking').includes(text),
+    ),
+    'a site turned off may be served all the same: check what keeps a deferred site from being ' +
+      'built, Defer, mod/Code/BuildAfter.lua',
+  ],
+  [
+    nanites.join() ===
+      [
+        'ClearWasteRockConstructionSite:BuildingUpdateNanites',
+        'ConstructionSite:BuildingUpdate',
+        'LandscapeConstructionSite:BuildingUpdateNanites',
+        'TerrainPaintConstructionSite:BuildingUpdate',
+      ].join(),
+    `the methods by which nanites work on a site are now ${nanites.join(', ')}: hook those, ` +
+      'mod/Code/Hooks.lua, to keep them off a deferred site',
+  ],
+  [
+    body('Lua/Buildings/ConstructionSite.lua', 'ConstructionSite:Cancel')
+      .split('DoneObject(')[0]!
+      .includes('Msg("ConstructionSiteCanceled", self)'),
+    'a site canceled is no longer announced before it is removed: check SiteCanceled, ' +
+      'mod/Code/BuildAfter.lua, which hands on what it waited for',
+  ],
+  [
+    ['CanInteractWithObject', 'InteractWithObject'].every(method =>
+      body('Lua/UnitControl.lua', `UnitController:${method}`).includes(
+        'if not self.unit:CanBeControlled(m) then return false end',
+      ),
+    ) &&
+      body('Lua/UnitControl.lua', 'UnitController:CanInteractWithObject').includes(
+        'return self.unit:CanInteractWithObject(o, m)',
+      ) &&
+      body('Lua/UnitControl.lua', 'UnitController:InteractWithObject').includes(
+        'return self.unit:InteractWithObject(o, m, p)',
+      ),
+    'the unit-control code no longer hands its mode to its unit, by which a site tells a pick of ' +
+      'Build After from a link: check SITE_METHODS, mod/Code/Hooks.lua',
   ],
   [
     ['RolloverText = T(12867,', 'RolloverTitle = T(12868,'].every(text =>

@@ -81,6 +81,15 @@ local function AddSections(window, site)
 
   local strip, joins = M.AddStrip(section, site), JoinsBuilt(site)
 
+  -- It acts on the site, not on the building, so it stands apart: right under the strip.
+  if M.picks_after then
+    local setting = { key = "build_after" }
+
+    AddControls(window, setting, function()
+      M.BuildAfterRow(window, site, setting)
+    end)
+  end
+
   for _, form in ipairs { "button", "row" } do
     for _, setting in ipairs(form == "row" and RowOrder(class) or ButtonOrder()) do
       if setting[form] and (not joins or setting.whole) then
@@ -144,7 +153,8 @@ end
 
 -- The game's link mode, run on an extender's site by its Link button (LinkButton, Header.lua),
 -- makes the site its controlled unit (UnitDirectionModeDialog), which it asks what it asks of a
--- built extender: the extender class's own answer, run on the site.
+-- built extender: the extender class's own answer, run on the site. Run on any site by the row of
+-- Build After, in modes of its own (M.IsPick), it gets that row's answers (BuildAfter.lua).
 local function LinkMethod(name)
   return function(site, ...)
     local class = Extender(site)
@@ -167,17 +177,32 @@ local function UplinkRadius(target)
   return radius and Matches(radius, view, class) and view.UIWorkRadius or view.work_radius
 end
 
+local LinkMode = LinkMethod("OnInteractionModeChanged")
+local LinkCursor, LinkControlled = LinkMethod("GetCursor"), LinkMethod("CanBeControlled")
+
 local SITE_METHODS = {
   SetInteractionState = LinkMethod("SetInteractionState"),
-  OnInteractionModeChanged = LinkMethod("OnInteractionModeChanged"),
-  GetCursor = LinkMethod("GetCursor"),
+  -- A mode of Build After never goes in the site's interaction_mode, which a save holds.
+  OnInteractionModeChanged = function(site, old, new)
+    LinkMode(site, old, not M.IsPick(new) and new)
+    ObjModified(site)
+  end,
+  GetCursor = function(site)
+    return M.PickingSite(site) and const.DefaultInteractionCursor or LinkCursor(site)
+  end,
   ResolveObjAt = LinkMethod("ResolveObjAt"),
-  CanBeControlled = LinkMethod("CanBeControlled"),
+  CanBeControlled = function(site, mode)
+    return M.IsPick(mode) or LinkControlled(site, mode)
+  end,
   -- DroneHubExtenderBase:CanInteractWithObject's rule, whose range and loop checks read fields of a
   -- built extender: a hub or extender, built (a ruin included) or a site; not the site itself; the
   -- site in the target's radius, a site's read through its View; no link up the target's chain back
   -- to the site. With the game's texts.
-  CanInteractWithObject = function(site, obj)
+  CanInteractWithObject = function(site, obj, mode)
+    if M.IsPick(mode) then
+      return M.CanPick(site, obj, mode)
+    end
+
     local class = M.UplinkClass(obj)
     if
       not Extender(site)
@@ -203,7 +228,11 @@ local SITE_METHODS = {
     return true, IsKindOf(class, "DroneHubExtenderBase") and T(13054) or T(13055) -- Connect to ...
   end,
   -- DroneHubExtenderBase:InteractWithObject, the link kept for completion.
-  InteractWithObject = function(site, obj)
+  InteractWithObject = function(site, obj, mode)
+    if M.IsPick(mode) then
+      return M.PickSite(site, obj, mode)
+    end
+
     local class = Extender(site)
     if not class then
       return false
@@ -531,6 +560,45 @@ OnMsg.ConstructionSiteRemoved = M.Guarded("uplink gone", function(site)
   end
 end)
 
+-- The sites waiting on one gone, completed or canceled (BuildAfter.lua): the game announces a
+-- site's canceling before it removes the site.
+OnMsg.ConstructionSiteCanceled = M.Guarded("build after", M.SiteCanceled)
+OnMsg.ConstructionSiteRemoved = M.Guarded("build after", M.SiteGone)
+
+-- A deferred site turned on, by its button or another site's Ctrl+click, waits no more.
+M.Hook(
+  "ConstructionSite",
+  "OnSetUIWorking",
+  "ForgetDeferred",
+  M.Guarded("build after", function(site, work)
+    if work and M.defers then
+      M.Forget(site)
+    end
+  end),
+  M.After
+)
+
+-- The nanites of two breakthroughs work on a site even turned off: not on a deferred one. Each of
+-- these methods does nothing but their work.
+for class, method in sorted_pairs {
+  ConstructionSite = "BuildingUpdate",
+  ClearWasteRockConstructionSite = "BuildingUpdateNanites",
+  LandscapeConstructionSite = "BuildingUpdateNanites",
+  TerrainPaintConstructionSite = "BuildingUpdate",
+} do
+  M.Hook(class, method, "Hold" .. class, function(site)
+    local ok, waits = M.Guard("build after", M.IsDeferred, site)
+
+    return ok and waits
+  end, function(original, hook)
+    return function(site, ...)
+      if not hook(site) then
+        return original(site, ...)
+      end
+    end
+  end)
+end
+
 -- A dump's requests ignore a pending removal in storage_modes, which its getter reads as Remove
 -- while the dump stores: it is applied as the requests are created, after a site's completion as
 -- after an instant placement (ConstructionController:Place), where the mod's apply never runs.
@@ -574,14 +642,17 @@ M.TRAITS_GUARD = M.Hook(
   end
 )
 
--- Copying a site carries the settings set on it, and its construction priority to the sites placed
--- from the copy. The game puts the construction priority under priority, the key the building's is
--- applied from (Building:GatherCopyParams), so it moves out to here, keyed by the copy's table.
+-- Copying a site carries the settings set on it, and to the sites placed from the copy what holds
+-- for a site alone: its construction priority, and the site it waits for (Build After).
+-- The game puts the construction priority under priority, the key the building's is applied from
+-- (Building:GatherCopyParams), so they are here, keyed by the copy's table.
 local copied_priority = setmetatable({}, { __mode = "k" })
+local copied_after = setmetatable({}, { __mode = "k" })
 
 local function CopySettings(site, params)
   copied_priority[params] = params.priority
   params.priority = nil
+  copied_after[params] = M.DeferredHandle(site)
 
   for key, value in pairs(table.copy(M.Stored(site) or empty_table, true)) do
     params[key] = value
@@ -635,6 +706,9 @@ OnMsg.ConstructionSitePlaced = M.Guarded("copied site", function(site)
   if priority then
     site:SetPriority(priority)
   end
+  if copied_after[copy] then
+    M.DeferCopy(site, copied_after[copy])
+  end
 end)
 
 -- After the one above, which gives the site the settings it is posed by.
@@ -678,6 +752,8 @@ OnMsg.LoadGame = M.Guarded("pose loaded sites", function()
   AllMapsForEach(true, "ConstructionSite", M.PoseSite)
 end)
 
+OnMsg.LoadGame = M.Guarded("read deferred sites", M.ReadDeferred)
+
 -- Selecting a built extender draws arrows up its uplink chain (DroneHubExtender.lua's
 -- OnMsg.SelectionChange), whose walk stops at an extender waiting on a site; selecting an extender
 -- or its site draws them up the chain by the game's walk through built links, waits and site
@@ -695,6 +771,11 @@ OnMsg.SelectionChange = M.Guarded("uplink arrows", function()
       M.ArrowOver(target)
     end
   end
+end)
+
+-- Selecting a site draws them over what it waits for, up to the first to complete.
+OnMsg.SelectionChange = M.Guarded("build after arrows", function()
+  M.DrawDeferredArrows(SelectedObj)
 end)
 
 -- CanCopy, which the Copy shortcut and button ask, lets a template not counted as a building
@@ -888,9 +969,12 @@ end
 
 -- Validation needs built classes and the building templates (a broadcast label). At startup the
 -- templates fill after DataLoaded, so it waits for ModsReloaded; a code reload runs after both.
-function OnMsg.ModsReloaded()
+local function Ready()
   M.Guard("validate", M.Validate)
+  M.Guard("read deferred sites", M.ReadDeferred)
 end
+
+OnMsg.ModsReloaded = Ready
 if next(BuildingTemplates) then
-  M.Guard("validate", M.Validate)
+  Ready()
 end

@@ -44,14 +44,17 @@ end
 
 -- The settings' controls in window (an Open one, or a site's infopanel), in the panel's order. The
 -- Work Shifts title over the shift rows, which the mod marks WhenBuiltTitle, is none of them, nor
--- is the Set as Default button (Panel.DefaultButton).
+-- are the Set as Default button (Panel.DefaultButton) and the row of Build After
+-- (Panel.BuildAfterRow).
+local NO_SETTING = { default = true, build_after = true }
+
 function Panel.Controls(window)
   local controls = {}
 
   local function walk(win)
     local key = rawget(win, "WhenBuiltSetting")
 
-    if key and key ~= "default" and not rawget(win, "WhenBuiltTitle") then
+    if key and not NO_SETTING[key] and not rawget(win, "WhenBuiltTitle") then
       controls[#controls + 1] = win
     end
     for _, child in ipairs(win) do
@@ -83,18 +86,27 @@ function Panel.ShiftsTitles(window)
   return titles
 end
 
--- The Set as Default button in window, or nil.
-function Panel.DefaultButton(window)
-  if rawget(window, "WhenBuiltSetting") == "default" then
+local function Marked(window, key)
+  if rawget(window, "WhenBuiltSetting") == key then
     return window
   end
 
   for _, child in ipairs(window) do
-    local button = Panel.DefaultButton(child)
-    if button then
-      return button
+    local marked = Marked(child, key)
+    if marked then
+      return marked
     end
   end
+end
+
+-- The Set as Default button in window, or nil.
+function Panel.DefaultButton(window)
+  return Marked(window, "default")
+end
+
+-- The row of Build After in window, or nil.
+function Panel.BuildAfterRow(window)
+  return Marked(window, "build_after")
 end
 
 -- The setting's control in window, or nil: the one for item, or its first.

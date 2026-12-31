@@ -33,8 +33,11 @@
 --   default  a break in reading or drawing a building's default leaves its button alone out, a site
 --            placed starts with none, and the construction cursor shows as the game draws it.
 --   uplink   the game's Uplink section class gone, or raising an error as it builds, costs an
---            extender's site that section alone, its Link button and the other controls in place,
---            with one log line.
+--            extender's site that section and the row of Build After, whose button is that
+--            section's, its Link button and the other controls in place, with one log line each.
+--   after    with the game's Uplink section gone, a site waiting still starts. With a site's
+--            SetUIWorking gone, Build After is disabled whole, with one log line: the site stays
+--            off with what it waits for, and a copy of it keeps its other settings.
 --   refused  validation disables a setting whose site method the mod could not add (another mod's
 --            stands there): the uplink, one log line.
 --   carried  with robot_shifts disabled, a site placed by Copy still carries its key: its Robots
@@ -664,6 +667,7 @@ local function ShownOnExtender()
   local shown = {
     count = #window,
     section = WhenBuiltPanel.UplinkPill(window) ~= nil,
+    after = WhenBuiltPanel.BuildAfterRow(window) ~= nil,
   }
   for _, control in ipairs(WhenBuiltPanel.Controls(window)) do
     shown[control.WhenBuiltSetting] = true
@@ -687,6 +691,7 @@ local uplink = g_Classes.sectionUplink
 local whole = ShownOnExtender()
 
 Expect(whole.section, "uplink: no section in the working game")
+Expect(whole.after, "uplink: no row of Build After in the working game")
 
 g_Classes.sectionUplink = nil
 M.Validate()
@@ -709,7 +714,10 @@ broken = { gone = gone_ok and gone or nil, raising = raising_ok and raising or n
 for how, shown in sorted_pairs(broken) do
   local name = "uplink: with the section's class " .. how
 
-  Expect(not shown.section and shown.count == whole.count - 1, name .. ", a part of it is there")
+  Expect(
+    not shown.section and not shown.after and shown.count == whole.count - 2,
+    name .. ", a part of it or of Build After is there"
+  )
   Expect(shown.mode == "set_uplink", name .. ", the Link button does not start the link mode")
   Expect(
     shown.notify and shown.priority and shown.ui_working,
@@ -717,15 +725,64 @@ for how, shown in sorted_pairs(broken) do
   )
 end
 
-local context = "build uplink_handle (DroneHubExtender)"
-Expect(
-  SmrPlay.Logged("disabled section of uplink_handle: no class sectionUplink") == 1,
-  "uplink: not one log line for the class gone"
-)
-Expect(M.failures[context] == 1, "uplink: raising, not recorded once")
-Expect(SmrPlay.Logged(context .. " failed") == 1, "uplink: raising, not one log line")
-M.failures[context] = nil
+for key, what in pairs {
+  uplink_handle = "section of uplink_handle",
+  build_after = "row of Build After",
+} do
+  local context = "build " .. key .. " (DroneHubExtender)"
+  Expect(
+    SmrPlay.Logged("disabled " .. what .. ": no class sectionUplink") == 1,
+    "uplink: not one log line for the class gone, " .. key
+  )
+  Expect(M.failures[context] == 1, "uplink: raising, not recorded once, " .. key)
+  Expect(SmrPlay.Logged(context .. " failed") == 1, "uplink: raising, not one log line, " .. key)
+  M.failures[context] = nil
+end
 Expect(#M.disabled == 0, "uplink: still disabled after restoring")
+
+-- after
+local waiting = {}
+for i, id in ipairs { "MachinePartsFactory", "PolymerPlant", "PolymerPlant" } do
+  waiting[i] = PlaceConstructionSite(UICity, id, point(55000 + 45000 * i, 470000), 0)
+end
+WhenBuiltPanel.Params(waiting[1]).notify = true
+
+local function PickFirst(other)
+  M.PickSite(waiting[1], other, "WhenBuiltAfter")
+end
+
+PickFirst(waiting[2])
+g_Classes.sectionUplink = nil
+local canceled, problem = pcall(function()
+  M.Validate()
+  waiting[2]:Cancel()
+end)
+g_Classes.sectionUplink = uplink
+M.Validate()
+Expect(canceled, "after: the row out: " .. tostring(problem))
+Expect(waiting[1].ui_working, "after: the row out, a site waiting did not start")
+
+PickFirst(waiting[3])
+local restore = SmrPlay.Without(ConstructionSite, "SetUIWorking")()
+local ok, copied = pcall(function()
+  M.Validate()
+  waiting[3]:Cancel()
+
+  return waiting[1]:GetCopyParams()
+end)
+local held = waiting[1].WhenBuiltAfter
+restore()
+Expect(ok and copied.notify, "after: disabled, a copy lost its settings: " .. tostring(copied))
+Expect(held and not waiting[1].ui_working, "after: disabled, the site forgot its wait")
+Expect(
+  SmrPlay.Logged("disabled turning on the sites of Build After: no ConstructionSite:SetUIWorking")
+    == 1,
+  "after: not one log line"
+)
+M.Validate()
+Expect(#M.disabled == 0, "after: still disabled after restoring")
+Expect(not next(M.failures), "after: disabled, recorded a failure")
+DoneObject(waiting[1])
 
 -- refused
 local refused = M.site_refused

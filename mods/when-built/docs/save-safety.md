@@ -64,6 +64,11 @@ From a release with stuck sites (`Stuck.lua`), also these, by a Drone Hub with n
 - **Stuck**: two `MachinePartsFactory` sites, the first dismissed with its notification before the second is set back: Construction Site Stuck lists the second alone.
 - **Counting**: a `PolymerPlant` site whose wait game time started, not set back.
 
+From a release with Build After (`BuildAfter.lua`), also these `PolymerPlant` sites and an `Elevator`, each made to wait by `WhenBuilt.PickSite(site, target, "WhenBuiltAfter")`:
+
+- **Deferred**: a site and the elevator waiting for one `MachinePartsFactory` site, and another site waiting for the first.
+- **Orphan**: a site waiting for a second `MachinePartsFactory` site.
+
 From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left untouched beside those of the settings with a `pose`: loaded in the new code, every one stands as its settings say, the untouched one's ball at its default range's height.
 
 ## Check
@@ -83,6 +88,8 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 12. Waiting Upgrades Started still has its one entry, `Predictive Maintenance (3)`, and clicks go through the three buildings. The waiting building's rows show Material Flow Optimization as Waiting, its bell on. The queued site completes into a factory building Amplify and Predictive Maintenance, Material Flow Optimization waiting. Unlocking that one then starts it on both, and `queued_upgrades` is gone from them.
 13. From a release without waiting upgrades, the belled site completes into a factory with the locked upgrade waiting, its bell on, and unlocking it starts it.
 14. Construction Site Stuck still lists the second stuck site alone, and `WhenBuilt.CheckSites()` keeps it so. The counting site's `since` is the one it was saved with. A delivery to the dismissed one (`AddResource`) starts its wait again, its `dismissed` gone.
+15. The deferred sites are off, their rows naming what they wait for. The target completed, the first site and the elevator are on with no `WhenBuiltAfter`, the second site still off; the first completed, the second is on.
+16. From the save written again without the mod, below: every site is on as it loads, with no `WhenBuiltAfter`.
 
 ## Without the mod
 
@@ -98,4 +105,5 @@ From a release without poses (`Pose.lua`), a Triboelectric Scrubber site left un
 - The pending Upgrade Complete is gone. The upgrading factory keeps its `notify_upgrades`, which the game never reads, and its second upgrade completes with no notification. The belled site's building starts neither upgrade.
 - The pending Waiting Upgrades Started is gone, and the upgrades it lists go on. The waiting building keeps its `queued_upgrades`, which the game never reads: once unlocked, the upgrade starts by a click on the game's own row alone. The queued site's building starts none.
 - The pending Construction Site Stuck is gone. The sites keep their `WhenBuiltWait`, which the game never reads, and complete.
+- The deferred sites are off, and stay so once the target completes. They keep their `WhenBuiltAfter`, which the game never reads; one click on the On/Off button starts each, and it completes. Turn the elevator on by hand, complete the first site, remove the orphan's target, then save again for check 16.
 - The pending Project Complete is gone, and the marked project completes, with no notification.

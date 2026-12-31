@@ -13,10 +13,14 @@
 --   the filter    X on a dome site's Filter by Traits button clears the filter, and Y opens the
 --                 dialog to set for all, the filter kept.
 --   the uplink    on an extender's site, a link pick names its target on the open panel's pill.
---                 Down from the strip reaches the Uplink section, whose Right enters the pill,
---                 which follows the target once built, and whose Left goes back; a mouse click on
---                 the pill, given to the game's desktop at its place on the screen, selects the
---                 target, the strip and the link mode untouched.
+--                 Down from the strip reaches the row of Build After, then the Uplink section,
+--                 whose Right enters the pill, which follows the target once built, and whose Left
+--                 goes back; a mouse click on the pill, given to the game's desktop at its place on
+--                 the screen, selects the target, the strip and the link mode untouched.
+--   build after   on a factory's site, A on the row starts the pick with the map in focus, where A
+--                 takes the other site. Right from the row reaches the button naming it, whose
+--                 rollover opens and whose Left goes back, and X on the row clears it. A on
+--                 the button selects the other site and starts no pick.
 --   the title     on a factory's site, the Work Shifts title takes the focus as the built factory's
 --                 own does, each press on it going where the same press goes there, and A on it
 --                 changes nothing.
@@ -249,6 +253,7 @@ else
   Expected("DPadRight", section.idStrip[1])
   Expected("DPadRight", link)
   Expect(Lit(link), "the Link button: focused, it is not lit, or has no rollover on its left")
+  Expected("DPadDown", WhenBuiltPanel.BuildAfterRow(panel))
   Expected("DPadDown", uplink)
   Expected("DPadRight", pill)
 
@@ -262,6 +267,7 @@ else
   target = hub
 
   Expected("DPadLeft", uplink)
+  Expected("DPadUp", WhenBuiltPanel.BuildAfterRow(panel))
   Expected("DPadUp", section)
 
   Press("ButtonA") -- On the header: nothing to act on.
@@ -285,6 +291,56 @@ else
     "a click on the pill reached the strip, or started the link mode"
   )
 end
+
+-- Build After.
+local other = PlaceConstructionSite(UICity, "PolymerPlant", point(200000, 670000), 0)
+
+-- Shows the factory's site, and answers its row and the button in it.
+local function ShowRow()
+  Show(factory)
+  local row = panel and WhenBuiltPanel.BuildAfterRow(panel)
+
+  return row, row and GetFirstChildOfKind(row, "XTextButton", true)
+end
+
+local row, named = ShowRow()
+Expect(row and named, "Build After: no row on a site's infopanel")
+
+if row and named then
+  local dlg = GetInGameInterfaceModeDlg()
+
+  row:SetFocus()
+  Press("ButtonA")
+  Expect(WhenBuilt.IsPick(dlg.interaction_mode), "Build After: A started no pick")
+  Expect(Focus() == dlg, "Build After: picking, the focus is on " .. Name(Focus()))
+
+  -- As the cursor over the other site leaves it.
+  dlg:UpdateInteractionObj(other, other:GetPos())
+  dlg:InteractWithPos(other:GetPos(), "keep_control")
+  Expect(factory.WhenBuiltAfter == other.handle, "Build After: A over a site did not take it")
+  Expect(not dlg.interaction_mode, "Build After: the pick goes on once a site is taken")
+
+  row, named = ShowRow()
+  row:SetFocus()
+  Expected("DPadRight", named)
+  Expect(RolloverControl == named and RolloverWin, "Build After: the button has no rollover")
+  Expected("DPadLeft", row)
+
+  Press("ButtonX")
+  Expect(factory.ui_working and not factory.WhenBuiltAfter, "Build After: X did not clear")
+
+  WhenBuiltPanel.Click(row)
+  dlg:UpdateInteractionObj(other, other:GetPos())
+  dlg:InteractWithPos(other:GetPos())
+  row, named = ShowRow()
+  row:SetFocus()
+  Expected("DPadRight", named)
+  Press("ButtonA")
+  Expect(SelectedObj == other, "Build After: A on the button did not select the other site")
+  Expect(not dlg.interaction_mode, "Build After: the button started a pick")
+end
+SelectObj()
+DoneObject(other)
 
 -- The Work Shifts title, on the built factory's panel, then on its site's: where each press lands.
 local PRESSES = {
