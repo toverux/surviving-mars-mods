@@ -80,6 +80,26 @@ end
 
 rawset(_G, "DevBridgeHandle", Handle) -- _G is this mod's env, where the inbox file runs.
 
+-- Makes a test game's map (dev/fixture.lua, dev/testmap/build.lua), every mod's
+-- ReadModPersistentData answering nothing meanwhile. Returns what sprocall does.
+rawset(_G, "DevBridgeNewMap", function()
+  local reads = {}
+  for _, mod in ipairs(ModsLoaded) do
+    if mod.env then
+      reads[mod.env] = rawget(mod.env, "ReadModPersistentData")
+      rawset(mod.env, "ReadModPersistentData", empty_func)
+    end
+  end
+
+  local ok, err = sprocall(GenerateCurrentRandomMap)
+
+  for env, read in pairs(reads) do
+    rawset(env, "ReadModPersistentData", read)
+  end
+
+  return ok, err
+end)
+
 local def = table.find_value(ModsLoaded, "id", CurrentModId)
 local inbox_def = setmetatable({ code = { INBOX } }, { __index = def })
 

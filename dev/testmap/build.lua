@@ -52,7 +52,7 @@ local function NewMap()
   g_CurrentMapParams.Seed = SEED
 
   table.change(config, "SmrMapBuild", { StartGameOnPause = true })
-  local ok, err = sprocall(GenerateCurrentRandomMap)
+  local ok, err = DevBridgeNewMap()
   table.restore(config, "SmrMapBuild")
   if not ok then
     return "map generation failed: " .. tostring(err)
